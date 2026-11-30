@@ -210,6 +210,10 @@ int invoke_AssociationLogicalName(
 {
     int ret = 0;
     gxAssociationLogicalName* object = (gxAssociationLogicalName*)e->target;
+    if (e->index < 1 || e->index > obj_methodCount(e->target))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     // Check reply_to_HLS_authentication
     if (e->index == 1)
     {

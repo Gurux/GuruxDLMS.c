@@ -39,6 +39,138 @@
 #include "../include/errorcodes.h"
 #include "../include/asn1Parser.h"
 
+#include "../include/gxecdsa.h"
+
+/* Bounded DER views never outlive this call and never modify the input. */
+typedef struct { const unsigned char* begin; const unsigned char* value; const unsigned char* end; unsigned char tag; } gx509Der;
+
+static int gx509_derRead(const unsigned char** cursor, const unsigned char* end, gx509Der* item)
+{
+    const unsigned char* p = *cursor;
+    size_t length = 0, bytes, pos;
+    if (p >= end) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    item->begin = p; item->tag = *p++;
+    /* X.509 fields used here have single-octet identifiers. */
+    if ((item->tag & 31) == 31 || p >= end) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    length = *p++;
+    if (length & 128) {
+        bytes = length & 127;
+        if (!bytes || bytes > sizeof(size_t) || (size_t)(end-p) < bytes || *p == 0)
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        length = 0;
+        for (pos = 0; pos < bytes; ++pos) length = (length << 8) | *p++;
+        if (length < 128) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (length > (size_t)(end-p)) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    item->value = p; item->end = p + length; *cursor = item->end;
+    return 0;
+}
+
+static int gx509_derTree(const unsigned char* p, const unsigned char* end, unsigned int depth)
+{
+    gx509Der item;
+    if (depth > 16) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    while (p < end) {
+        if (gx509_derRead(&p, end, &item)) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        if (item.tag == 0 || item.tag == 0xff) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        if (item.tag & 32) {
+            if (gx509_derTree(item.value, item.end, depth+1)) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        } else if (item.tag == 2) {
+            size_t size = item.end-item.value;
+            if (!size || (size>1 && ((item.value[0]==0 && !(item.value[1]&128)) ||
+                (item.value[0]==255 && (item.value[1]&128))))) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        } else if (item.tag == 3) {
+            size_t size = item.end-item.value;
+            if (!size || item.value[0]>7 || (size==1 && item.value[0]) ||
+                (size>1 && item.value[0] && (item.end[-1]&((1<<item.value[0])-1))))
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        } else if (item.tag == 1 && ((item.end-item.value)!=1 || (item.value[0]!=0 && item.value[0]!=255)))
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    return 0;
+}
+
+static int gx509_derAlgorithm(gx509Der* algorithm, ECC scheme)
+{
+    static const unsigned char prefix[] = {6,8,0x2a,0x86,0x48,0xce,0x3d,4,3};
+    if (algorithm->tag != 0x30 || algorithm->end-algorithm->value != 10 ||
+        memcmp(algorithm->value,prefix,sizeof(prefix)) != 0 ||
+        algorithm->value[9] != (scheme == ECC_P256 ? 2 : scheme == ECC_P384 ? 3 : 0))
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    return 0;
+}
+
+static int gx509_derScalar(const unsigned char** p, const unsigned char* end, unsigned char* output, unsigned int width)
+{
+    gx509Der integer;
+    size_t size;
+    if (gx509_derRead(p,end,&integer) || integer.tag!=2) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    size=integer.end-integer.value;
+    if (!size || (integer.value[0]&128)) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    if (size>1 && integer.value[0]==0) {
+        if (!(integer.value[1]&128)) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        ++integer.value; --size;
+    }
+    if (size>width) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    memset(output,0,width); memcpy(output+width-size,integer.value,size);
+    return 0;
+}
+
+int gx509Certificate_isCertified(gxByteBuffer* encoded, gxPublicKey* issuer)
+{
+    const unsigned char *p, *end, *fields;
+    gx509Der certificate,tbs,outerAlgorithm,signature,field,innerAlgorithm,integers;
+    gxByteBuffer signedData, rawSignature;
+    unsigned char raw[96];
+    unsigned int width, index;
+    if (!encoded || !issuer || !encoded->data || !encoded->size ||
+        encoded->size > bb_getCapacity(encoded) || encoded->position > encoded->size ||
+        (issuer->scheme!=ECC_P256 && issuer->scheme!=ECC_P384)) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    p=encoded->data; end=p+encoded->size;
+    if (gx509_derRead(&p,end,&certificate) || certificate.tag!=0x30 || p!=end ||
+        gx509_derTree(certificate.value,certificate.end,0)) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    p=certificate.value;
+    if (gx509_derRead(&p,certificate.end,&tbs) || tbs.tag!=0x30 ||
+        gx509_derRead(&p,certificate.end,&outerAlgorithm) ||
+        gx509_derAlgorithm(&outerAlgorithm,issuer->scheme) ||
+        gx509_derRead(&p,certificate.end,&signature) || signature.tag!=3 || p!=certificate.end ||
+        signature.end-signature.value<2 || signature.value[0]!=0) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    fields=tbs.value;
+    if (gx509_derRead(&fields,tbs.end,&field)) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    if (field.tag==0xa0) {
+        const unsigned char* version=field.value;
+        gx509Der integer;
+        if (gx509_derRead(&version,field.end,&integer) || integer.tag!=2 || version!=field.end ||
+            integer.end-integer.value!=1 || integer.value[0]>2 ||
+            gx509_derRead(&fields,tbs.end,&field)) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (field.tag!=2 || field.end-field.value>20 || (field.value[0]&128) ||
+        gx509_derRead(&fields,tbs.end,&innerAlgorithm) || gx509_derAlgorithm(&innerAlgorithm,issuer->scheme) ||
+        innerAlgorithm.end-innerAlgorithm.begin != outerAlgorithm.end-outerAlgorithm.begin ||
+        memcmp(innerAlgorithm.begin,outerAlgorithm.begin,innerAlgorithm.end-innerAlgorithm.begin))
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    /* issuer, validity, subject, and SubjectPublicKeyInfo are mandatory sequences. */
+    for(index=0;index<4;++index)
+        if(gx509_derRead(&fields,tbs.end,&field) || field.tag!=0x30) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    /* Optional issuer/subject unique identifiers and extensions occur once in order. */
+    for(index=0;fields<tbs.end;++index) {
+        unsigned int rank;
+        if(gx509_derRead(&fields,tbs.end,&field)) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        rank=field.tag==0x81 ? 1 : field.tag==0x82 ? 2 : field.tag==0xa3 ? 3 : 0;
+        if(!rank || rank<=index) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        index=rank-1;
+    }
+    p=signature.value+1;
+    if(gx509_derRead(&p,signature.end,&integers) || integers.tag!=0x30 || p!=signature.end)
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    p=integers.value; width=issuer->scheme==ECC_P256 ? 32 : 48;
+    if(gx509_derScalar(&p,integers.end,raw,width) || gx509_derScalar(&p,integers.end,raw+width,width) || p!=integers.end)
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    bb_attach(&signedData,(unsigned char*)tbs.begin,(unsigned int)(tbs.end-tbs.begin),(unsigned int)(tbs.end-tbs.begin));
+    bb_attach(&rawSignature,raw,width*2,sizeof(raw));
+    return gxecdsa_verify(issuer,&rawSignature,&signedData);
+}
+
 void gx509Certificate_init(gx509Certificate* cert)
 {
     cert->keyUsage = DLMS_KEY_USAGE_NONE;

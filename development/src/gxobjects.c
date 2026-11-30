@@ -113,6 +113,39 @@ int obj_clearPushObjectList(gxArray* buffer)
 }
 #endif //!(defined(DLMS_IGNORE_PROFILE_GENERIC) && defined(DLMS_OBJECT_TYPE_PUSH_SETUP) && defined(DLMS_IGNORE_PUSH_SETUP))
 
+#ifndef DLMS_IGNORE_PUSH_SETUP
+void obj_clearPushProtectionParameter(gxPushProtectionParameters* value)
+{
+    bb_clear(&value->transactionId);
+    bb_clear(&value->otherInformation);
+    bb_clear(&value->keyInfo.wrappedKey.key);
+    bb_clear(&value->keyInfo.agreedKey.parameters);
+    bb_clear(&value->keyInfo.agreedKey.data);
+}
+
+int obj_clearPushProtectionParameters(gxArray* list)
+{
+    uint16_t pos;
+    int ret;
+    gxPushProtectionParameters* value;
+    for (pos = 0; pos != list->size; ++pos)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        ret = arr_getByIndex(list, pos, (void**)&value, sizeof(gxPushProtectionParameters));
+#else
+        ret = arr_getByIndex(list, pos, (void**)&value);
+#endif
+        if (ret != 0)
+        {
+            return ret;
+        }
+        obj_clearPushProtectionParameter(value);
+    }
+    arr_clear(list);
+    return 0;
+}
+#endif //DLMS_IGNORE_PUSH_SETUP
+
 #ifndef DLMS_IGNORE_ACCOUNT
 
 int obj_clearCreditChargeConfigurations(gxArray* list)
@@ -1190,8 +1223,14 @@ void obj_clear(gxObject* object)
 #endif //DLMS_IGNORE_MBUS_MASTER_PORT_SETUP
 #ifndef DLMS_IGNORE_PUSH_SETUP
         case DLMS_OBJECT_TYPE_PUSH_SETUP:
+            ((gxPushSetup*)object)->confirmationPending = 0;
+            ((gxPushSetup*)object)->pendingInvokeId = 0;
+            bb_clear(&((gxPushSetup*)object)->delivery.data);
+            ((gxPushSetup*)object)->delivery.status = DLMS_PUSH_STATUS_IDLE;
+            ((gxPushSetup*)object)->delivery.managed = 0;
+            ((gxPushSetup*)object)->delivery.awaitingSendResult = 0;
             obj_clearPushObjectList(&((gxPushSetup*)object)->pushObjectList);
-            arr_clear(&((gxPushSetup*)object)->pushProtectionParameters);
+            obj_clearPushProtectionParameters(&((gxPushSetup*)object)->pushProtectionParameters);
 #ifdef DLMS_IGNORE_MALLOC
             ((gxPushSetup*)object)->destination.size = 0;
 #else

@@ -108,6 +108,13 @@ extern "C" {
     */
     int gx509Certificate_validate(gx509Certificate* cert, uint32_t time);
 
+    /* Verify a DER certificate signature using an explicitly trusted issuer key.
+       Verifies the encoded TBSCertificate and matching ECDSA/SHA algorithm.
+       Does not perform chain building, validity-time or key-usage policy checks.
+       Returns zero on verified signature, otherwise an error code.
+       Input position and size are preserved. */
+    int gx509Certificate_isCertified(gxByteBuffer* encoded, gxPublicKey* issuer);
+
     /*Load X.509 v3 certificate from bytes.
         cert: X.509 certificate.
     */

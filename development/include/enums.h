@@ -214,6 +214,17 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_PUSH_OPERATION_METHOD_CONFIRMED
     } DLMS_PUSH_OPERATION_METHOD;
 
+    typedef enum
+    {
+        DLMS_PUSH_STATUS_IDLE = 0,
+        DLMS_PUSH_STATUS_SEND,
+        DLMS_PUSH_STATUS_GENERATED,
+        DLMS_PUSH_STATUS_WAITING,
+        DLMS_PUSH_STATUS_RETRY_WAIT,
+        DLMS_PUSH_STATUS_COMPLETED,
+        DLMS_PUSH_STATUS_FAILED
+    } DLMS_PUSH_STATUS;
+
     /*Data protection identified key types.*/
     typedef enum
     {
@@ -579,6 +590,29 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_ACCESS_MODE_AUTHENTICATED_WRITE = 5,
         DLMS_ACCESS_MODE_AUTHENTICATED_READ_WRITE = 6
     } DLMS_ACCESS_MODE;
+
+    /* Association LN version 3 operation and protection flags. */
+    typedef enum
+    {
+        DLMS_ACCESS_MODE3_NONE = 0,
+        DLMS_ACCESS_MODE3_READ = 0x1,
+        DLMS_ACCESS_MODE3_WRITE = 0x2,
+        DLMS_ACCESS_MODE3_READ_WRITE = 0x3,
+        DLMS_ACCESS_MODE3_AUTHENTICATED_REQUEST = 0x4,
+        DLMS_ACCESS_MODE3_ENCRYPTED_REQUEST = 0x8,
+        DLMS_ACCESS_MODE3_DIGITALLY_SIGNED_REQUEST = 0x10,
+        DLMS_ACCESS_MODE3_AUTHENTICATED_RESPONSE = 0x20,
+        DLMS_ACCESS_MODE3_ENCRYPTED_RESPONSE = 0x40,
+        DLMS_ACCESS_MODE3_DIGITALLY_SIGNED_RESPONSE = 0x80
+    } DLMS_ACCESS_MODE3;
+
+    /* Both access models remain available for client parsing and SN support.
+     * Select the server callback type using the configured Association LN version. */
+#if DLMS_ASSOCIATION_LOGICAL_NAME_VERSION < 3
+    typedef DLMS_ACCESS_MODE DLMS_ATTRIBUTE_ACCESS;
+#else
+    typedef DLMS_ACCESS_MODE3 DLMS_ATTRIBUTE_ACCESS;
+#endif
 
     /*The DLMS_METHOD_ACCESS_MODE enumerates the method access modes.*/
     typedef enum
@@ -1259,6 +1293,8 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Data Notification request.
         */
         DLMS_COMMAND_DATA_NOTIFICATION = 0x0F,
+        /* Application-layer acknowledgement of a confirmed Data-Notification. */
+        DLMS_COMMAND_DATA_NOTIFICATION_CONFIRM = 0x10,
 
         /*
         * Event Notification request.

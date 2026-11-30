@@ -43,6 +43,17 @@ extern "C" {
 #include "gxignore.h"
 #include "privateKey.h"
 
+    /* Supply cryptographically secure entropy; unset provider fails closed. */
+    typedef int (*gxecdsa_randomProvider)(void* context, unsigned char* data, unsigned int count);
+    void gxecdsa_setRandomProvider(gxecdsa_randomProvider provider, void* context);
+    int gxecdsa_random(unsigned char* data, unsigned int count);
+
+    /* ECDH fixed-width affine X; rejects invalid scalars and public points. */
+    int gxecdsa_generateSecret(gxPrivateKey* key, gxPublicKey* peer, gxByteBuffer* secret);
+    /* DLMS counter-mode concatenation KDF; OtherInfo is supplied in protocol order.
+       Returns the first 16 (P256) or 32 (P384) bytes of SHA(counter || Z || OtherInfo). */
+    int gxecdsa_deriveKey(ECC scheme, gxByteBuffer* secret, gxByteBuffer* otherInfo, gxByteBuffer* key);
+
     /*Verify signature.
         signature: Generated signature.
         data: Data to valuate.

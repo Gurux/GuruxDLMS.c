@@ -64,6 +64,9 @@ extern "C" {
 #endif //DLMS_IGNORE_ACTIVITY_CALENDAR
 
 #ifndef DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
+    /* Without malloc, objects must be registered in settings->objects and have
+     * attached gxAccess buffers. The destination object array must have capacity
+     * for the received list; unknown objects return UNAVAILABLE_OBJECT. */
     int cosem_parseLNObjects(dlmsSettings* settings, gxByteBuffer* data, objectArray* objects);
     int cosem_setAssociationLogicalName(dlmsSettings* settings, gxAssociationLogicalName* object, unsigned char index, dlmsVARIANT *value);
 #endif //DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME

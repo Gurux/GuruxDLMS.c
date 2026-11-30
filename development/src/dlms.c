@@ -78,6 +78,10 @@ unsigned char dlms_useHdlc(DLMS_INTERFACE_TYPE type)
 #endif //DLMS_IGNORE_HDLC
 }
 
+#ifdef DLMS_IGNORE_HIGH_GMAC
+#define dlms_cipheringHeaderSize(settings, encryptedCommand) CIPHERING_HEADER_SIZE
+#endif
+
 #define GET_AUTH_TAG(s)(s.broadcast ? 0x40 : 0) | DLMS_SECURITY_AUTHENTICATION | s.suite
 
 //Makes sure that the basic settings are set.
@@ -125,6 +129,125 @@ unsigned char dlms_usePreEstablishedConnection(dlmsSettings* settings)
 *            Executed DLMS command.
 * @return Integer value of glo message.
 */
+static uint16_t dlms_cipheringHeaderSize(dlmsSettings* settings, DLMS_COMMAND encryptedCommand)
+{
+#if !defined(DLMS_IGNORE_GENERAL_CIPHERING) && !defined(DLMS_IGNORE_HIGH_GMAC)
+    unsigned char responding = settings->server && (encryptedCommand == DLMS_COMMAND_GENERAL_CIPHERING ||
+        (encryptedCommand == DLMS_COMMAND_NONE && settings->receivedGeneralCipheringActive));
+    const gxGeneralCiphering* m = responding ? &settings->receivedGeneralCiphering : settings->cipher.generalCiphering;
+    if (responding && m->keyInfoPresent && m->keyInfoChoice != 0 && settings->cipher.generalCiphering != NULL)
+    {
+        m = settings->cipher.generalCiphering;
+    }
+    if (encryptedCommand == DLMS_COMMAND_GENERAL_CIPHERING || responding ||
+        (encryptedCommand == DLMS_COMMAND_NONE && m != NULL))
+    {
+        uint16_t size;
+        unsigned char transactionIdSize = responding ? settings->receivedGeneralCiphering.transactionIdSize :
+            (m == NULL ? 0 : m->transactionIdSize);
+        if (m == NULL)
+        {
+            return CIPHERING_HEADER_SIZE;
+        }
+        /* Reserve the maximum AXDR content-length encoding so blocks fit at length boundaries. */
+        size = (uint16_t)(1 + 5 + 5 + 18 + 1 + transactionIdSize +
+            1 + m->dateTimeSize + hlp_getObjectCountSizeInBytes(m->otherInformationSize) +
+            m->otherInformationSize + 1);
+        if (settings->cipher.security != DLMS_SECURITY_ENCRYPTION)
+        {
+            size += 12;
+        }
+        if (m->keyInfoPresent)
+        {
+            size += 1;
+            if (m->keyInfoChoice == 0)
+            {
+                size += 1;
+            }
+            else
+            {
+                size += (uint16_t)(hlp_getObjectCountSizeInBytes(m->keyCipheredDataSize) + m->keyCipheredDataSize);
+                size += m->keyInfoChoice == 1 ? 1 :
+                    (uint16_t)(hlp_getObjectCountSizeInBytes(m->keyParametersSize) + m->keyParametersSize);
+            }
+        }
+        return size;
+    }
+#endif
+    return CIPHERING_HEADER_SIZE;
+}
+
+#ifndef DLMS_IGNORE_HIGH_GMAC
+/* Preserve the request envelope when protecting a server response. */
+static int dlms_encryptPdu(dlmsSettings* settings, DLMS_COMMAND encryptedCommand,
+    DLMS_SECURITY security, DLMS_COUNT_TYPE type, uint32_t frameCounter,
+    unsigned char tag, const unsigned char* systemTitle,
+#ifndef DLMS_IGNORE_MALLOC
+    gxByteBuffer* key,
+#else
+    unsigned char* key,
+#endif
+    gxByteBuffer* input)
+{
+    int ret;
+#ifndef DLMS_IGNORE_GENERAL_CIPHERING
+    if (tag == DLMS_COMMAND_GENERAL_CIPHERING && settings->server &&
+        encryptedCommand == DLMS_COMMAND_GENERAL_CIPHERING)
+    {
+        gxGeneralCiphering response = settings->receivedGeneralCiphering;
+        if (response.keyInfoPresent && response.keyInfoChoice != 0)
+        {
+            /* Peer ephemeral keys/signatures cannot identify the responding endpoint. */
+            if (settings->cipher.generalCiphering == NULL ||
+                settings->cipher.generalCiphering == &settings->receivedGeneralCiphering)
+            {
+                if (settings->cipher.generalCipheringKeys == NULL)
+                    ret = DLMS_ERROR_CODE_DLMS_SECURITY_NOT_IMPLEMENTED;
+                else
+                {
+                    memcpy(response.originatorSystemTitle, systemTitle, 8);
+                    memcpy(response.recipientSystemTitle, settings->receivedGeneralCiphering.originatorSystemTitle, 8);
+                    ret = cip_prepareGeneralKey(settings->cipher.generalCipheringKeys, &response,
+                        settings->cipher.suite, response.keyInfoChoice,
+                        response.keyInfoChoice == 2 ? response.keyParameters[0] : 0, NULL);
+                }
+                if (ret != 0)
+                {
+                    memset(input->data, 0, input->size);
+                    bb_empty(input);
+                    return ret;
+                }
+            }
+            else response = *settings->cipher.generalCiphering;
+            response.transactionIdSize = settings->receivedGeneralCiphering.transactionIdSize;
+            memcpy(response.transactionId, settings->receivedGeneralCiphering.transactionId, response.transactionIdSize);
+        }
+        memcpy(response.originatorSystemTitle, systemTitle, 8);
+        memcpy(response.recipientSystemTitle, settings->receivedGeneralCiphering.originatorSystemTitle, 8);
+        /* General ciphering uses its explicitly selected global key, never a dedicated key. */
+#ifndef DLMS_IGNORE_MALLOC
+        key = &settings->cipher.blockCipherKey;
+#else
+        key = settings->cipher.blockCipherKey;
+#endif
+        ret = cip_encryptGeneral(&settings->cipher, &response, security, frameCounter, key, input);
+    }
+    else
+#endif
+    {
+        ret = cip_encrypt(&settings->cipher, security, type, frameCounter, tag, systemTitle, key, input);
+    }
+    if (ret == 0 && tag == DLMS_COMMAND_GENERAL_CIPHERING && input->size > settings->maxPduSize)
+    {
+        /* A non-incremental getter must never emit an oversized protected PDU. */
+        memset(input->data, 0, input->size);
+        bb_empty(input);
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    return ret;
+}
+#endif
+
 unsigned char dlms_getGloMessage(dlmsSettings* settings, DLMS_COMMAND command, DLMS_COMMAND encryptedCommand)
 {
     unsigned char cmd;
@@ -133,6 +256,13 @@ unsigned char dlms_getGloMessage(dlmsSettings* settings, DLMS_COMMAND command, D
         //If pre-established connection.
         dlms_usePreEstablishedConnection(settings) != 0;
     unsigned ded = dlms_useDedicatedKey(settings) && (settings->connected & DLMS_CONNECTION_STATE_DLMS) != 0;
+#if !defined(DLMS_IGNORE_GENERAL_CIPHERING) && !defined(DLMS_IGNORE_HIGH_GMAC)
+    if (encryptedCommand == DLMS_COMMAND_GENERAL_CIPHERING ||
+        (encryptedCommand == DLMS_COMMAND_NONE && settings->cipher.generalCiphering != NULL))
+    {
+        return DLMS_COMMAND_GENERAL_CIPHERING;
+    }
+#endif
     if (encryptedCommand == DLMS_COMMAND_GENERAL_GLO_CIPHERING ||
         encryptedCommand == DLMS_COMMAND_GENERAL_DED_CIPHERING)
     {
@@ -262,6 +392,7 @@ unsigned char dlms_getGloMessage(dlmsSettings* settings, DLMS_COMMAND command, D
             }
             break;
         case DLMS_COMMAND_DATA_NOTIFICATION:
+        case DLMS_COMMAND_DATA_NOTIFICATION_CONFIRM:
             if (ded)
             {
                 cmd = DLMS_COMMAND_GENERAL_DED_CIPHERING;
@@ -1439,6 +1570,7 @@ int getDateTime(gxByteBuffer* buff, gxDataInfo* info, dlmsVARIANT* value)
     {
         t->skip = (DATETIME_SKIPS)(t->skip | DATETIME_SKIPS_MS);
     }
+    t->millisecond = ms == 0xFF ? 0 : (uint16_t)ms;
     if ((ret = bb_getInt16(buff, &t->deviation)) != 0)
     {
         return ret;
@@ -3014,19 +3146,6 @@ int dlms_getHdlcData(
         data->moreData = ((DLMS_DATA_REQUEST_TYPES)(data->moreData & ~DLMS_DATA_REQUEST_TYPES_FRAME));
     }
 
-    if (!preEstablished
-#ifndef DLMS_IGNORE_HDLC_CHECK
-        && !checkFrame(settings, *frame)
-#endif //DLMS_IGNORE_HDLC_CHECK
-        )
-    {
-        reply->position = eopPos + 1;
-        if (settings->server)
-        {
-            return DLMS_ERROR_CODE_INVALID_FRAME_NUMBER;
-        }
-        return dlms_getHdlcData(server, settings, reply, data, frame, preEstablished, first);
-    }
     // Check that header CRC is correct.
     crc = countCRC(reply, packetStartID + 1,
         reply->position - packetStartID - 1);
@@ -3071,6 +3190,34 @@ int dlms_getHdlcData(
     }
 
 
+    if (settings->server && (*frame & 1) == 0 &&
+        data->packetLength > reply->position &&
+        data->packetLength - reply->position > settings->maxInfoRX)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#ifndef DLMS_IGNORE_HDLC_CHECK
+    // With a single outstanding frame, N(R) must acknowledge the last I frame.
+    if (settings->server && !preEstablished && settings->windowSizeTX == 1 &&
+        (*frame & 3) != 3 &&
+        ((*frame >> 5) & 7) != (((settings->senderFrame >> 1) + 1) & 7))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#endif //DLMS_IGNORE_HDLC_CHECK
+    if (!preEstablished
+#ifndef DLMS_IGNORE_HDLC_CHECK
+        && !checkFrame(settings, *frame)
+#endif //DLMS_IGNORE_HDLC_CHECK
+        )
+    {
+        reply->position = eopPos + 1;
+        if (settings->server)
+        {
+            return DLMS_ERROR_CODE_INVALID_FRAME_NUMBER;
+        }
+        return dlms_getHdlcData(server, settings, reply, data, frame, preEstablished, first);
+    }
     if (*frame != 0x13 && *frame != 0x3 && (*frame & HDLC_FRAME_TYPE_U_FRAME) == HDLC_FRAME_TYPE_U_FRAME)
     {
         // Get Eop if there is no data.
@@ -3851,6 +3998,18 @@ int dlms_receiverReady(
         params_initLN(&p, settings, 0, cmd, DLMS_GET_COMMAND_TYPE_NEXT_DATA_BLOCK, &bb, NULL, 0xFF, DLMS_COMMAND_NONE, 0, 0);
 #ifdef DLMS_IGNORE_MALLOC
         p.serializedPdu = &bb;
+#if !defined(DLMS_IGNORE_GENERAL_CIPHERING) && !defined(DLMS_IGNORE_HIGH_GMAC)
+        if (dlms_getGloMessage(settings, cmd, DLMS_COMMAND_NONE) == DLMS_COMMAND_GENERAL_CIPHERING &&
+            settings->serializedPdu != NULL)
+        {
+            p.serializedPdu = settings->serializedPdu;
+            bb_empty(p.serializedPdu);
+            if ((ret = bb_set2(p.serializedPdu, &bb, 0, bb.size)) != 0)
+            {
+                return ret;
+            }
+        }
+#endif
 #endif //DLMS_IGNORE_MALLOC
         ret = dlms_getLnMessages(&p, &tmp);
     }
@@ -4735,6 +4894,7 @@ int dlms_handleDataNotification(
     {
         return ret;
     }
+    reply->longInvokeId = id;
     // Get date time.
 #ifdef DLMS_USE_EPOCH_TIME
     reply->time = 0;
@@ -4745,8 +4905,16 @@ int dlms_handleDataNotification(
     {
         return ret;
     }
+    if (len != 0 && len != 12)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     if (len != 0)
     {
+        if (bb_available(&reply->data) < len)
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
 #ifndef DLMS_IGNORE_MALLOC
         var_init(&t);
 #else
@@ -4758,6 +4926,9 @@ int dlms_handleDataNotification(
         if ((ret = bb_set2(&tmp, &reply->data, reply->data.position, len)) != 0 ||
             (ret = dlms_changeType(&tmp, DLMS_DATA_TYPE_DATETIME, &t)) != 0)
         {
+#ifndef DLMS_IGNORE_MALLOC
+            var_clear(&t);
+#endif
             return ret;
         }
 #ifdef DLMS_USE_EPOCH_TIME
@@ -4773,6 +4944,13 @@ int dlms_handleDataNotification(
         reply->time = ((gxtime*)t.pVal)->value;
 #endif //DLMS_IGNORE_MALLOC
 #endif // DLMS_USE_EPOCH_TIME
+#ifndef DLMS_IGNORE_MALLOC
+        var_clear(&t);
+#endif
+    }
+    if (reply->command == DLMS_COMMAND_DATA_NOTIFICATION_CONFIRM)
+    {
+        return bb_available(&reply->data) == 0 ? 0 : DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
     if ((ret = dlms_getDataFromBlock(&reply->data, start)) != 0)
     {
@@ -5012,6 +5190,10 @@ int dlms_handleGloDedRequest(dlmsSettings* settings,
         }
         data->encryptedCommand = data->command;
         data->command = (DLMS_COMMAND)ch;
+        if (data->command == DLMS_COMMAND_DATA_NOTIFICATION_CONFIRM)
+        {
+            return dlms_handleDataNotification(settings, data);
+        }
     }
 #endif //DLMS_IGNORE_HIGH_GMAC
     return ret;
@@ -5104,55 +5286,130 @@ int dlms_handleGloDedResponse(dlmsSettings* settings,
 #endif //!defined(DLMS_IGNORE_CLIENT)
 
 #if !defined(DLMS_IGNORE_GENERAL_CIPHERING) && !defined(DLMS_IGNORE_HIGH_GMAC)
-int dlms_handleGeneralCiphering(
-    dlmsSettings* settings,
-    gxReplyData* data)
+int dlms_handleGeneralCiphering(dlmsSettings* settings, gxReplyData* data)
 {
-#ifdef DLMS_IGNORE_HIGH_GMAC
-    return DLMS_ERROR_CODE_NOT_IMPLEMENTED;
-#else
-    unsigned char ch;
     int ret;
-    // If all frames are read.
-    if ((data->moreData & DLMS_DATA_REQUEST_TYPES_FRAME) == 0)
+    DLMS_SECURITY security;
+    DLMS_SECURITY_SUITE suite;
+    uint64_t invocationCounter;
+    gxGeneralCiphering received;
+    const unsigned char* peer = settings->sourceSystemTitle;
+    if ((data->moreData & DLMS_DATA_REQUEST_TYPES_FRAME) != 0)
     {
-        --data->data.position;
-        DLMS_SECURITY security;
-        DLMS_SECURITY_SUITE suite;
-        uint64_t invocationCounter;
-        if ((ret = cip_decrypt(&settings->cipher,
-            settings->sourceSystemTitle,
-#ifndef DLMS_IGNORE_MALLOC
-            & settings->cipher.blockCipherKey,
-#else
-            settings->cipher.blockCipherKey,
-#endif //DLMS_IGNORE_MALLOC
-            & data->data,
-            &security,
-            &suite,
-            &invocationCounter)) != 0)
-        {
-            return ret;
-        }
-#ifdef DLMS_TRACE_PDU
-        cip_tracePdu(0, &data->data);
-#endif //DLMS_TRACE_PDU
-        // Get command
-        if ((ret = bb_getUInt8(&data->data, &ch)) != 0)
-        {
-            return ret;
-        }
-        data->command = DLMS_COMMAND_NONE;
-        if (security != DLMS_SECURITY_NONE)
-        {
-            if ((ret = dlms_getPdu(settings, data, 0)) != 0)
-            {
-                return ret;
-            }
-        }
+        return 0;
     }
-    return 0;
-#endif //DLMS_IGNORE_HIGH_GMAC
+    /* A title learned from an unsuccessful AARQ is not an established AA.
+       Only an explicitly configured pre-established context may bypass AA. */
+    if ((settings->server && (settings->connected & DLMS_CONNECTION_STATE_DLMS) == 0) ||
+        memcmp(peer, EMPTY_SYSTEM_TITLE, 8) == 0)
+    {
+#ifndef DLMS_IGNORE_MALLOC
+        if (settings->preEstablishedSystemTitle == NULL || settings->preEstablishedSystemTitle->size != 8)
+        {
+            return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
+        }
+        peer = settings->preEstablishedSystemTitle->data;
+#else
+        peer = settings->preEstablishedSystemTitle;
+#endif
+    }
+    --data->data.position;
+    ret = cip_getGeneralCiphering(&settings->cipher, &received, &data->data,
+        &security, &suite, &invocationCounter);
+    if (ret != 0)
+    {
+        return ret;
+    }
+    if (memcmp(peer, EMPTY_SYSTEM_TITLE, 8) == 0 ||
+        memcmp(received.originatorSystemTitle, peer, 8) != 0 ||
+#ifndef DLMS_IGNORE_MALLOC
+        settings->cipher.systemTitle.size != 8 ||
+        memcmp(received.recipientSystemTitle, settings->cipher.systemTitle.data, 8) != 0 ||
+#else
+        memcmp(received.recipientSystemTitle, settings->cipher.systemTitle, 8) != 0 ||
+#endif
+        security == DLMS_SECURITY_NONE || security != settings->cipher.security)
+    {
+        return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
+    }
+    if (suite != settings->cipher.suite)
+    {
+        return DLMS_ERROR_CODE_INVALID_SECURITY_SUITE;
+    }
+#ifndef DLMS_INVOCATION_COUNTER_VALIDATOR
+    if (settings->expectedInvocationCounter != NULL)
+    {
+        if ((settings->server && invocationCounter < *settings->expectedInvocationCounter) ||
+            (!settings->server && invocationCounter <= *settings->expectedInvocationCounter))
+        {
+            return DLMS_ERROR_CODE_INVOCATION_COUNTER_TOO_SMALL;
+        }
+#ifndef DLMS_COSEM_INVOCATION_COUNTER_SIZE64
+        if (settings->server && invocationCounter == 0xFFFFFFFFUL)
+        {
+            return DLMS_ERROR_CODE_INVOCATION_COUNTER_TOO_SMALL;
+        }
+#endif
+    }
+#endif
+    ret = cip_decryptGeneral(&settings->cipher, &received,
+#ifndef DLMS_IGNORE_MALLOC
+        &settings->cipher.blockCipherKey,
+#else
+        settings->cipher.blockCipherKey,
+#endif
+        &data->data, &security, &suite, &invocationCounter);
+    if (ret != 0)
+    {
+        return ret;
+    }
+#ifdef DLMS_INVOCATION_COUNTER_VALIDATOR
+    /* A user validator may persist the counter; call it only after authentication. */
+    if (svr_validateInvocationCounter(settings, invocationCounter) != 0)
+    {
+        memset(data->data.data, 0, data->data.size);
+        bb_empty(&data->data);
+        return DLMS_ERROR_CODE_INVOCATION_COUNTER_TOO_SMALL;
+    }
+#else
+    if (settings->expectedInvocationCounter != NULL)
+    {
+#ifdef DLMS_COSEM_INVOCATION_COUNTER_SIZE64
+        *settings->expectedInvocationCounter = invocationCounter + (settings->server ? 1 : 0);
+#else
+        *settings->expectedInvocationCounter = (uint32_t)invocationCounter + (settings->server ? 1 : 0);
+#endif
+    }
+#endif
+#ifndef DLMS_IGNORE_SERVER
+    if (settings->server && (settings->connected & DLMS_CONNECTION_STATE_DLMS) == 0 && !data->preEstablished)
+    {
+        if (!svr_isTarget(settings, settings->serverAddress, settings->clientAddress))
+        {
+            settings->serverAddress = settings->clientAddress = 0;
+            memset(data->data.data, 0, data->data.size);
+            bb_empty(&data->data);
+            return DLMS_ERROR_CODE_INVALID_CLIENT_ADDRESS;
+        }
+        if ((ret = svr_connected((dlmsServerSettings*)settings)) != 0)
+        {
+            memset(data->data.data, 0, data->data.size);
+            bb_empty(&data->data);
+            return ret;
+        }
+        data->preEstablished = 1;
+    }
+#endif
+    settings->receivedGeneralCiphering = received;
+    settings->receivedGeneralCipheringActive = 1;
+    data->encryptedCommand = DLMS_COMMAND_GENERAL_CIPHERING;
+    data->command = DLMS_COMMAND_NONE;
+#ifdef DLMS_TRACE_PDU
+    cip_tracePdu(0, &data->data);
+#endif
+    ret = dlms_getPdu(settings, data, 0);
+    data->cipherIndex = (uint16_t)data->data.size;
+    return ret;
 }
 #endif //!defined(DLMS_IGNORE_GENERAL_CIPHERING) && !defined(DLMS_IGNORE_HIGH_GMAC)
 
@@ -5354,6 +5611,7 @@ int dlms_getPdu(
 #endif //!defined(DLMS_IGNORE_GENERAL_CIPHERING) && !defined(DLMS_IGNORE_HIGH_GMAC)
 #endif //DLMS_IGNORE_HIGH_GMAC
         case DLMS_COMMAND_DATA_NOTIFICATION:
+        case DLMS_COMMAND_DATA_NOTIFICATION_CONFIRM:
             ret = dlms_handleDataNotification(settings, data);
             // Client handles this.
             break;
@@ -5568,7 +5826,7 @@ int dlms_appendMultipleSNBlocks(
     maxSize = p->settings->maxPduSize - hSize;
     if (ciphering)
     {
-        maxSize -= CIPHERING_HEADER_SIZE;
+        maxSize -= dlms_cipheringHeaderSize(p->settings, p->encryptedCommand);
 #ifndef DLMS_IGNORE_HDLC
         if (dlms_useHdlc(p->settings->interfaceType))
         {
@@ -5610,7 +5868,16 @@ int dlms_getSNPdu(
     gxByteBuffer* reply)
 {
     int ret = 0, cnt = 0;
-    unsigned char cipherSize = 0;
+#ifndef DLMS_IGNORE_HIGH_GMAC
+    if (p->command != DLMS_COMMAND_AARQ && p->command != DLMS_COMMAND_AARE &&
+        p->settings->cipher.security != DLMS_SECURITY_NONE &&
+        dlms_getGloMessage(p->settings, p->command, p->encryptedCommand) == DLMS_COMMAND_GENERAL_CIPHERING &&
+        dlms_cipheringHeaderSize(p->settings, p->encryptedCommand) + 16 >= p->settings->maxPduSize)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#endif
+    uint16_t cipherSize = 0;
 #ifndef DLMS_IGNORE_HIGH_GMAC
     unsigned char ciphering = p->command != DLMS_COMMAND_AARQ && p->command != DLMS_COMMAND_AARE && p->settings->cipher.security != DLMS_SECURITY_NONE;
 #else
@@ -5629,7 +5896,7 @@ int dlms_getSNPdu(
     }
     if (ciphering)
     {
-        cipherSize = CIPHERING_HEADER_SIZE;
+        cipherSize = dlms_cipheringHeaderSize(p->settings, p->encryptedCommand);
     }
     if (p->data != NULL)
     {
@@ -5743,8 +6010,8 @@ int dlms_getSNPdu(
 #ifdef DLMS_TRACE_PDU
         cip_tracePdu(1, reply);
 #endif //DLMS_TRACE_PDU
-        ret = cip_encrypt(
-            &p->settings->cipher,
+        ret = dlms_encryptPdu(
+            p->settings, p->encryptedCommand,
             p->settings->cipher.security,
             DLMS_COUNT_TYPE_PACKET,
             p->settings->cipher.invocationCounter,
@@ -5796,7 +6063,7 @@ void dlms_multipleBlocks(
     }
     if (ciphering)
     {
-        len += CIPHERING_HEADER_SIZE;
+        len += dlms_cipheringHeaderSize(p->settings, p->encryptedCommand);
     }
     if (!p->multipleBlocks)
     {
@@ -5815,6 +6082,15 @@ int dlms_getLNPdu(
     gxByteBuffer* reply)
 {
     int ret = 0;
+#ifndef DLMS_IGNORE_HIGH_GMAC
+    if (p->command != DLMS_COMMAND_AARQ && p->command != DLMS_COMMAND_AARE &&
+        p->settings->cipher.security != DLMS_SECURITY_NONE &&
+        dlms_getGloMessage(p->settings, p->command, p->encryptedCommand) == DLMS_COMMAND_GENERAL_CIPHERING &&
+        dlms_cipheringHeaderSize(p->settings, p->encryptedCommand) + 16 >= p->settings->maxPduSize)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#endif
 #ifndef DLMS_IGNORE_HIGH_GMAC
     unsigned char ciphering = (p->command != DLMS_COMMAND_AARQ && p->command != DLMS_COMMAND_AARE &&
         p->settings->cipher.security != DLMS_SECURITY_NONE) || p->encryptedCommand != DLMS_COMMAND_NONE;
@@ -5861,6 +6137,7 @@ int dlms_getLNPdu(
         }
         if (p->command == DLMS_COMMAND_EVENT_NOTIFICATION ||
             p->command == DLMS_COMMAND_DATA_NOTIFICATION ||
+            p->command == DLMS_COMMAND_DATA_NOTIFICATION_CONFIRM ||
             p->command == DLMS_COMMAND_ACCESS_REQUEST ||
             p->command == DLMS_COMMAND_ACCESS_RESPONSE)
         {
@@ -5936,6 +6213,7 @@ int dlms_getLNPdu(
         if (ret == 0 &&
             p->command != DLMS_COMMAND_EVENT_NOTIFICATION &&
             p->command != DLMS_COMMAND_DATA_NOTIFICATION &&
+            p->command != DLMS_COMMAND_DATA_NOTIFICATION_CONFIRM &&
             (p->settings->negotiatedConformance & DLMS_CONFORMANCE_GENERAL_BLOCK_TRANSFER) == 0)
         {
             int totalLength;
@@ -5976,7 +6254,7 @@ int dlms_getLNPdu(
 #ifndef DLMS_IGNORE_HIGH_GMAC
                 if (ciphering)
                 {
-                    totalLength += CIPHERING_HEADER_SIZE;
+                    totalLength += dlms_cipheringHeaderSize(p->settings, p->encryptedCommand);
                 }
 #endif //DLMS_IGNORE_HIGH_GMAC
                 if (totalLength > p->settings->maxPduSize)
@@ -5985,7 +6263,7 @@ int dlms_getLNPdu(
 #ifndef DLMS_IGNORE_HIGH_GMAC
                     if (ciphering)
                     {
-                        len -= CIPHERING_HEADER_SIZE;
+                        len -= dlms_cipheringHeaderSize(p->settings, p->encryptedCommand);
                     }
 #endif //DLMS_IGNORE_HIGH_GMAC
                     len -= hlp_getObjectCountSizeInBytes(len);
@@ -6081,7 +6359,8 @@ int dlms_getLNPdu(
                 key = p->settings->cipher.broadcastBlockCipherKey;
 #endif //DLMS_IGNORE_MALLOC
             }
-            else if (dlms_useDedicatedKey(p->settings) && (p->settings->connected & DLMS_CONNECTION_STATE_DLMS) != 0)
+            else if (dlms_getGloMessage(p->settings, p->command, p->encryptedCommand) != DLMS_COMMAND_GENERAL_CIPHERING &&
+                dlms_useDedicatedKey(p->settings) && (p->settings->connected & DLMS_CONNECTION_STATE_DLMS) != 0)
             {
                 key = p->settings->cipher.dedicatedKey;
             }
@@ -6096,8 +6375,8 @@ int dlms_getLNPdu(
 #ifdef DLMS_TRACE_PDU
             cip_tracePdu(1, reply);
 #endif //DLMS_TRACE_PDU
-            ret = cip_encrypt(
-                &p->settings->cipher,
+            ret = dlms_encryptPdu(
+                p->settings, p->encryptedCommand,
                 p->settings->cipher.security,
                 DLMS_COUNT_TYPE_PACKET,
                 p->settings->cipher.invocationCounter,
@@ -6156,6 +6435,7 @@ int dlms_getLnMessages(
 #ifndef DLMS_IGNORE_HDLC
     unsigned char frame = 0;
     if (p->command == DLMS_COMMAND_DATA_NOTIFICATION ||
+        p->command == DLMS_COMMAND_DATA_NOTIFICATION_CONFIRM ||
         p->command == DLMS_COMMAND_EVENT_NOTIFICATION)
     {
         frame = 0x13;
@@ -6452,6 +6732,12 @@ int dlms_getData3(
         }
         return DLMS_ERROR_CODE_OK;
     }
+#if !defined(DLMS_IGNORE_GENERAL_CIPHERING) && !defined(DLMS_IGNORE_HIGH_GMAC)
+    if (data->command == DLMS_COMMAND_NONE)
+    {
+        settings->receivedGeneralCipheringActive = 0;
+    }
+#endif
     ret = dlms_getPdu(settings, data, first);
     if (ret == 0 && notify != NULL && !*isNotify)
     {
@@ -6469,6 +6755,10 @@ int dlms_getData3(
             notify->complete = data->complete;
             notify->moreData = data->moreData;
             notify->command = data->command;
+            notify->longInvokeId = data->longInvokeId;
+            data->longInvokeId = 0;
+            notify->encryptedCommand = data->encryptedCommand;
+            data->encryptedCommand = DLMS_COMMAND_NONE;
             data->command = DLMS_COMMAND_NONE;
             notify->time = data->time;
 #ifdef DLMS_USE_EPOCH_TIME
@@ -6864,11 +7154,12 @@ int dlms_pduAvailable(
 #ifndef DLMS_IGNORE_HIGH_GMAC
     if (settings->cipher.security != DLMS_SECURITY_NONE)
     {
-        *size -= 20 + CIPHERING_HEADER_SIZE + (uint16_t)data->size;
+        uint32_t overhead = 20 + dlms_cipheringHeaderSize(settings, DLMS_COMMAND_NONE) + data->size;
+        *size = overhead < *size ? (uint16_t)(*size - overhead) : 0;
         if ((settings->negotiatedConformance & DLMS_CONFORMANCE_GENERAL_PROTECTION) != 0)
         {
             //System title is sent when General Protection is used.
-            *size -= 9;
+            *size = *size > 9 ? (uint16_t)(*size - 9) : 0;
         }
     }
     else
@@ -6899,7 +7190,7 @@ int dlms_isPduFull(
 #ifndef DLMS_IGNORE_HIGH_GMAC
         if (settings->cipher.security != DLMS_SECURITY_NONE)
         {
-            len += 22 + CIPHERING_HEADER_SIZE + (uint16_t)data->size;
+            len += 22 + dlms_cipheringHeaderSize(settings, DLMS_COMMAND_NONE) + (uint16_t)data->size;
             if ((settings->negotiatedConformance & DLMS_CONFORMANCE_GENERAL_PROTECTION) != 0)
             {
                 //System title is sent when General Protection is used.

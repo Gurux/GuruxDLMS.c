@@ -125,6 +125,8 @@ extern "C" {
         */
         unsigned char preEstablished;
         unsigned char invokeId;
+        /* Full Long-Invoke-Id-And-Priority for DataNotification and its confirmation. */
+        uint32_t longInvokeId;
 
         //GBT block number.
         uint16_t blockNumber;

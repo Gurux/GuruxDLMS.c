@@ -865,6 +865,10 @@ int cosem_getAssociationLogicalName(
     int ret = 0;
     gxAssociationLogicalName* object = ((gxAssociationLogicalName*)e->target);
     gxByteBuffer* data = e->value.byteArr;
+    if (e->index < 1 || e->index > obj_attributeCount(e->target))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     if (e->index == 2)
     {
 #ifndef DLMS_IGNORE_SERVER
@@ -4770,6 +4774,10 @@ int cosem_getPushSetup(
 #endif //DLMS_IGNORE_MALLOC
     gxPushSetup* object = (gxPushSetup*)e->target;
     gxByteBuffer* data = e->value.byteArr;
+    if (e->index < 1 || e->index > obj_attributeCount(e->target))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     if (e->index == 2)
     {
         if ((ret = cosem_setArray(data, object->pushObjectList.size)) == 0)

@@ -58,8 +58,9 @@ extern "C" {
 
     /**
     * Get attribute access level.
+    * Return legacy access modes for versions 1/2 and DLMS_ACCESS_MODE3 flags for version 3.
     */
-    extern DLMS_ACCESS_MODE svr_getAttributeAccess(
+    extern DLMS_ATTRIBUTE_ACCESS svr_getAttributeAccess(
         dlmsSettings* settings,
         gxObject* obj,
         unsigned char index);

@@ -2300,6 +2300,33 @@ extern "C" {
         uint32_t interval;
     }gxPushConfirmationParameter;
 
+    /* Transport-independent state for one Push operation. Times are monotonic seconds. */
+    typedef struct
+    {
+        DLMS_PUSH_STATUS status;
+        gxByteBuffer data;
+        uint32_t invokeId;
+        uint32_t nextAttempt;
+        uint32_t waitStarted;
+        uint32_t ackTimeout;
+        uint16_t attempts;
+        uint16_t delayMin;
+        uint16_t delayExponent;
+        uint16_t delayMax;
+        unsigned char retries;
+        unsigned char operation;
+        unsigned char managed;
+        unsigned char bodyReady;
+        unsigned char lastSendSucceeded;
+        unsigned char awaitingSendResult;
+#ifdef DLMS_USE_EPOCH_TIME
+        uint32_t date;
+#else
+        unsigned char hasDate;
+        struct tm date;
+#endif
+    } gxPushDelivery;
+
     /*
     ---------------------------------------------------------------------------
     Online help:
@@ -2342,6 +2369,10 @@ extern "C" {
         gxPushConfirmationParameter confirmationParameters;
         /*Last confirmation date time.*/
         gxtime lastConfirmationDateTime;
+        /* Internal state for a transmitted confirmed Push. */
+        uint32_t pendingInvokeId;
+        unsigned char confirmationPending;
+        gxPushDelivery delivery;
         //Executed time. This is for internal use.
         uint32_t executedTime;
     } gxPushSetup;
@@ -4491,6 +4522,11 @@ extern "C" {
 #endif //DLMS_ITALIAN_STANDARD
 
     void obj_clear(gxObject* object);
+
+#ifndef DLMS_IGNORE_PUSH_SETUP
+    void obj_clearPushProtectionParameter(gxPushProtectionParameters* value);
+    int obj_clearPushProtectionParameters(gxArray* list);
+#endif
 
     int obj_clearProfileGenericBuffer(gxArray* buffer);
 

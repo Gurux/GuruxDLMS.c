@@ -217,8 +217,9 @@ int bi_addValue2(uint32_t* list,
 
 unsigned char bi_isZero(bigInteger* arr)
 {
-    return arr->size == 0 ||
-        (arr->size == 1 && arr->data[0] == 0);
+    uint32_t pos;
+    for (pos = 0; pos < arr->size; ++pos) if (arr->data[pos]) return 0;
+    return 1;
 }
 
 unsigned char bi_isEven(bigInteger* arr)
@@ -229,7 +230,10 @@ unsigned char bi_isEven(bigInteger* arr)
 
 unsigned char bi_isOne(bigInteger* arr)
 {
-    return arr->size == 1 && arr->data[0] == 1;
+    uint32_t pos;
+    if (arr->size == 0 || arr->data[0] != 1) return 0;
+    for (pos = 1; pos < arr->size; ++pos) if (arr->data[pos]) return 0;
+    return 1;
 }
 
 int bi_toArray(bigInteger* arr, gxByteBuffer* data)
@@ -633,8 +637,8 @@ void bi_lshift(bigInteger* arr, uint32_t amount)
     uint16_t dwshift = (uint16_t)(amount / (8 * sizeof(uint32_t)));
     if (dwshift != 0)
     {
-        memcpy(arr->buff + dwshift, arr->buff, sizeof(uint32_t) * arr->size);
-        memset(arr->buff, 0, sizeof(uint32_t) * dwshift);
+        memmove(arr->data + dwshift, arr->data, sizeof(uint32_t) * arr->size);
+        memset(arr->data, 0, sizeof(uint32_t) * dwshift);
         arr->size += dwshift;
         amount -= dwshift * 8 * sizeof(uint32_t);
     }
@@ -643,10 +647,10 @@ void bi_lshift(bigInteger* arr, uint32_t amount)
         uint32_t overflow = 0;
         for (uint32_t pos = 0; pos != arr->size; ++pos)
         {
-            uint64_t tmp = arr->buff[pos];
+            uint64_t tmp = arr->data[pos];
             tmp <<= amount;
             tmp |= overflow;
-            arr->buff[pos] = (uint32_t)tmp;
+            arr->data[pos] = (uint32_t)tmp;
             overflow = (uint32_t)(tmp >> 32);
         }
         if (overflow != 0)
@@ -729,123 +733,44 @@ void bi_pow(bigInteger* arr, uint32_t exponent)
     }
 }
 
+/* Binary long division, including equal operands and leading zero words. */
+static void bi_divide(bigInteger* arr, bigInteger* divisor, unsigned char remainder)
+{
+    bigInteger rem, quotient, magnitude;
+    uint16_t bits, index;
+    unsigned char negative = arr->isNegative;
+    bi_init(&rem); bi_init(&quotient); bi_init(&magnitude);
+    bi_copy(&magnitude, arr); magnitude.isNegative = 0;
+    if (bi_isZero(divisor)) { bi_clear(arr); return; }
+    bits = bi_getUsedBits(&magnitude);
+    for (index = bits; index > 0; --index) {
+        bi_lshift(&rem, 1);
+        if (bi_isBitSet(&magnitude, index - 1)) {
+            if (rem.size == 0) bi_append(&rem, 1); else rem.data[0] |= 1;
+        }
+        bi_lshift(&quotient, 1);
+        if (bi_compare(&rem, divisor) >= 0) {
+            bi_sub(&rem, divisor);
+            if (quotient.size == 0) bi_append(&quotient, 1); else quotient.data[0] |= 1;
+        }
+    }
+    bi_copy(arr, remainder ? &rem : &quotient);
+    if (negative && !bi_isZero(arr)) {
+        if (remainder) {
+            bi_copy(&magnitude, divisor); bi_sub(&magnitude, arr); bi_copy(arr, &magnitude);
+        } else arr->isNegative = 1;
+    }
+}
+
 void bi_div(bigInteger* arr, bigInteger* value)
 {
-    bigInteger current;
-    bi_init(&current);
-    bi_append(&current, 1);
-    bigInteger denom;
-    bi_init(&denom);
-    bi_copy(&denom, value);
-    bigInteger tmp;
-    bi_init(&tmp);
-    bi_copy(&tmp, arr);
-    unsigned char neq = arr->isNegative;
-    arr->isNegative = 0;
-    // while denom < this.
-    while (bi_compare(&denom, arr) == -1)
-    {
-        uint16_t bits = bi_getUsedBits(arr) - bi_getUsedBits(&denom);
-        if (bits != 0)
-        {
-            bi_lshift(&current, bits);
-            bi_lshift(&denom, bits);
-        }
-        else
-        {
-            bi_lshift(&current, 1);
-            bi_lshift(&denom, 1);
-        }
-    }
-    //If overflow.
-    if (bi_compare(&denom, arr) == 1)
-    {
-        if (bi_isOne(&current))
-        {
-            bi_clear(arr);
-            return;
-        }
-        bi_clear(arr);
-        bi_rshift(&current, 1);
-        bi_rshift(&denom, 1);
-        while (!bi_isZero(&current))
-        {
-            uint32_t r = bi_compare(&tmp, &denom);
-            if (r == 1)
-            {
-                bi_sub(&tmp, &denom);
-                bi_addBigInteger(arr, &current);
-            }
-            else if (r == 0)
-            {
-                bi_addBigInteger(arr, &current);
-                break;
-            }
-            uint16_t bits = bi_getUsedBits(&current);
-            bi_rshift(&current, bits);
-            bi_rshift(&denom, bits);
-        }
-        memcpy(current.data, arr->data, sizeof(uint32_t) * arr->size);
-    }
-    arr->isNegative = neq;
-    memcpy(arr->data, current.data, sizeof(uint32_t) * arr->size);
+    bi_divide(arr, value, 0);
 }
 
 int bi_mod(bigInteger* arr, bigInteger* mod)
 {
-    bigInteger current;
-    bi_init(&current);
-    bi_append(&current, 1);
-    bigInteger denom;
-    bi_init(&denom);
-    bi_copy(&denom, mod);
-    unsigned char neq = arr->isNegative;
-    arr->isNegative = 0;
-    // while denom < this.
-    while (bi_compare(&denom, arr) == -1)
-    {
-        uint16_t bits = bi_getUsedBits(arr) - bi_getUsedBits(&denom);
-        bi_lshift(&current, bits);
-        bi_lshift(&denom, bits);
-    }
-    //If overflow.
-    if (bi_compare(&denom, arr) == 1)
-    {
-        if (bi_isOne(&current))
-        {
-            if (neq)
-            {
-                bi_sub(arr, mod);
-                arr->isNegative = 0;
-            }
-            return 0;
-        }
-        bi_rshift(&current, 1);
-        bi_rshift(&denom, 1);
-        while (!bi_isZero(&current))
-        {
-            uint32_t r = bi_compare(arr, &denom);
-            if (r == 1)
-            {
-                bi_sub(arr, &denom);
-            }
-            else if (r == 0)
-            {
-                break;
-            }
-            bi_rshift(&current, 1);
-            bi_rshift(&denom, 1);
-        }
-    }
-    else
-    {
-        bi_clear(arr);
-    }
-    if (neq)
-    {
-        bi_sub(arr, mod);
-        arr->isNegative = 0;
-    }
+    if (bi_isZero(mod)) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    bi_divide(arr, mod, 1);
     return 0;
 }
 
@@ -894,26 +819,18 @@ int bi_inv(bigInteger* arr, bigInteger* value)
 
 uint16_t bi_getUsedBits(bigInteger* bi)
 {
-    uint16_t count = (uint16_t)(32 * bi->size);
-    if (bi->size != 0)
-    {
-        uint32_t tmp = bi->buff[bi->size - 1];
-        uint32_t mask = 0x80000000;
-        while ((tmp & mask) == 0)
-        {
-            mask >>= 1;
-            --count;
-        }
-    }
+    uint16_t words = (uint16_t)bi->size, count;
+    uint32_t top;
+    while (words && bi->data[words - 1] == 0) --words;
+    if (!words) return 0;
+    count = (uint16_t)(32 * (words - 1));
+    top = bi->data[words - 1];
+    while (top) { ++count; top >>= 1; }
     return count;
 }
 
 unsigned char bi_isBitSet(bigInteger* bi, uint16_t index)
 {
     uint16_t pos = (uint16_t)(index / 32);
-    if (index > 32)
-    {
-        index -= (uint16_t)(32 * index);
-    }
-    return (bi->buff[pos] & (1 << index)) != 0;
+    return pos < bi->size && (bi->data[pos] & ((uint32_t)1 << (index % 32))) != 0;
 }

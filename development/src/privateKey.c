@@ -47,6 +47,9 @@ void priv_init(gxPrivateKey* key)
 }
 void priv_clear(gxPrivateKey* key)
 {
+    volatile unsigned char* p = key->buff;
+    unsigned int count = sizeof(key->buff);
+    while (count--) *p++ = 0;
     key->scheme = ECC_P256;
     bb_clear(&key->rawValue);
     pub_clear(&key->publicKey);
@@ -72,6 +75,15 @@ int priv_fromRawBytes(
     }
     if (ret == 0)
     {
+        bigInteger scalar;
+        gxCurve curve;
+        bi_init(&scalar);
+        if ((ret = curve_init(&curve, key->scheme)) != 0 ||
+            (ret = bi_fromByteBuffer(&scalar, value)) != 0) return ret;
+        if (bi_isZero(&scalar) || bi_compare(&scalar, &curve.n) >= 0)
+            ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+        { volatile unsigned char* p = (volatile unsigned char*)&scalar; unsigned int n = sizeof(scalar); while(n--) *p++=0; }
+        if (ret) return ret;
         //Clear the public key associated with the private key.
         pub_clear(&key->publicKey);
         bb_clear(&key->rawValue);
@@ -99,38 +111,19 @@ int priv_getPublicKey(gxPrivateKey* key, gxPublicKey* pub)
             ret = shamirs_pointMulti(&curve, &p, &curve.g, &pk);
             if (ret == 0)
             {
-                int size = key->scheme == ECC_P256 ? 32 : 48;
+                unsigned int size = key->scheme == ECC_P256 ? 32 : 48, pos;
+                unsigned char raw[PUBLIC_KEY_SIZE];
                 gxByteBuffer bb;
-                gxByteBuffer tmp;
-#ifdef GX_DLMS_MICROCONTROLLER
-#ifdef DLMS_SECURITY_SUITE_1
-                static unsigned char TMP[32];
-#else
-                static unsigned char TMP[48];
-#endif //DLMS_SECURITY_SUITE_1
-                static unsigned char BB[PUBLIC_KEY_SIZE];
-#else                
-#ifdef DLMS_SECURITY_SUITE_1
-                static unsigned char TMP[32];
-#else
-                static unsigned char TMP[48];
-#endif //DLMS_SECURITY_SUITE_1
-                unsigned char BB[PUBLIC_KEY_SIZE];
-#endif //GX_DLMS_MICROCONTROLLER
-                BB_ATTACH(bb, BB, 0);
-                BB_ATTACH(tmp, TMP, 0);
-                //key is un-compressed format.
-                if ((ret = bb_setUInt8(&bb, 4)) == 0 &&
-                    (ret = bi_toArray(&p.x, &tmp)) == 0 &&
-                    (ret = bb_set(&bb, tmp.data + bb_size(&tmp) % size, size)) == 0 &&
-                    (ret = bb_clear(&tmp)) == 0 &&
-                    (ret = bi_toArray(&p.y, &tmp)) == 0 &&
-                    (ret = bb_set(&bb, tmp.data + bb_size(&tmp) % size, size)) == 0)
-                {
-                    ret = pub_fromRawBytes(&key->publicKey, &bb);
+                raw[0] = 4;
+                for (pos = 0; pos < size; ++pos) {
+                    raw[size-pos] = pos/4 < p.x.size ? (unsigned char)(p.x.data[pos/4] >> (8*(pos%4))) : 0;
+                    raw[2*size-pos] = pos/4 < p.y.size ? (unsigned char)(p.y.data[pos/4] >> (8*(pos%4))) : 0;
                 }
+                bb_attach(&bb, raw, 1+2*size, sizeof(raw));
+                ret = pub_fromRawBytes(&key->publicKey, &bb);
             }
         }
+        { volatile unsigned char* p = (volatile unsigned char*)&pk; unsigned int n = sizeof(pk); while(n--) *p++=0; }
     }
     if (ret == 0 && pub != &key->publicKey)
     {

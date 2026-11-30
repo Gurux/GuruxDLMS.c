@@ -53,6 +53,7 @@
 #include "../include/gxget.h"
 #include "../include/gxinvoke.h"
 #include "../include/gxserializer.h"
+#include "../include/notify.h"
 
 typedef struct
 {
@@ -74,6 +75,97 @@ typedef struct
 
 //Is interface type HDLC or HDLC with mode E.
 #define IS_HDLC(interfaceType) (interfaceType == DLMS_INTERFACE_TYPE_HDLC || interfaceType == DLMS_INTERFACE_TYPE_HDLC_WITH_MODE_E)
+
+/* Access callback values use enumerations in Association LN versions 1/2,
+ * and operation/protection flags in version 3. SN always uses enumerations. */
+static unsigned char svr_checkAccess(
+    dlmsServerSettings* settings,
+    unsigned char access,
+    unsigned char operation,
+    unsigned char method)
+{
+#if DLMS_ASSOCIATION_LOGICAL_NAME_VERSION == 3
+    if (settings->base.useLogicalNameReferencing)
+    {
+        unsigned char requestSecurity, responseSecurity;
+        if ((access & operation) != operation || (method && (access & 2) != 0))
+        {
+            return 0;
+        }
+        //General-signing PDUs are not supported by the server.
+        if ((access & (DLMS_ACCESS_MODE3_DIGITALLY_SIGNED_REQUEST |
+            DLMS_ACCESS_MODE3_DIGITALLY_SIGNED_RESPONSE)) != 0)
+        {
+            return 0;
+        }
+        requestSecurity = (unsigned char)((access & 0x0C) << 2);
+        responseSecurity = (unsigned char)((access & 0x60) >> 1);
+#ifndef DLMS_IGNORE_HIGH_GMAC
+        if ((requestSecurity != 0 &&
+            (settings->info.encryptedCommand == DLMS_COMMAND_NONE ||
+                (settings->base.cipher.security & requestSecurity) != requestSecurity)) ||
+            (settings->base.cipher.security & responseSecurity) != responseSecurity)
+        {
+            return 0;
+        }
+#else
+        if (requestSecurity != 0 || responseSecurity != 0)
+        {
+            return 0;
+        }
+#endif
+        return 1;
+    }
+#endif
+    {
+        unsigned char authenticated = settings->base.authentication != DLMS_AUTHENTICATION_NONE;
+#ifndef DLMS_IGNORE_HIGH_GMAC
+        authenticated |= settings->info.encryptedCommand != DLMS_COMMAND_NONE &&
+            (settings->base.cipher.security & DLMS_SECURITY_AUTHENTICATION) != 0;
+#endif
+        if (method)
+        {
+            return access == DLMS_METHOD_ACCESS_MODE_ACCESS ||
+                (access == DLMS_METHOD_ACCESS_MODE_AUTHENTICATED_ACCESS && authenticated);
+        }
+        if (access >= DLMS_ACCESS_MODE_AUTHENTICATED_READ &&
+            access <= DLMS_ACCESS_MODE_AUTHENTICATED_READ_WRITE)
+        {
+            if (!authenticated)
+            {
+                return 0;
+            }
+            access -= 3;
+        }
+        return access <= DLMS_ACCESS_MODE_READ_WRITE && (access & operation) == operation;
+    }
+}
+
+static unsigned char svr_hasAttributeAccess(dlmsServerSettings* settings,
+    gxObject* object, unsigned char index, unsigned char operation)
+{
+    if ((object->objectType == DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME ||
+        object->objectType == DLMS_OBJECT_TYPE_PUSH_SETUP) &&
+        (index < 1 || index > obj_attributeCount(object)))
+    {
+        return 0;
+    }
+    return svr_checkAccess(settings,
+        (unsigned char)svr_getAttributeAccess(&settings->base, object, index), operation, 0);
+}
+
+static unsigned char svr_hasMethodAccess(dlmsServerSettings* settings,
+    gxObject* object, unsigned char index)
+{
+    if ((object->objectType == DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME ||
+        object->objectType == DLMS_OBJECT_TYPE_PUSH_SETUP) &&
+        (index < 1 || index > obj_methodCount(object)))
+    {
+        return 0;
+    }
+    return svr_checkAccess(settings,
+        (unsigned char)svr_getMethodAccess(&settings->base, object, index), 1, 1);
+}
 
 #if !defined(DLMS_IGNORE_ASSOCIATION_SHORT_NAME) && !defined(DLMS_IGNORE_MALLOC)
 /**
@@ -884,7 +976,8 @@ int svr_reportError(
     {
         gxLNParameters p;
         params_initLN(&p, &settings->base, 0, cmd, 1,
-            NULL, NULL, error, DLMS_COMMAND_NONE, 0, 0);
+            NULL, NULL, error, settings->info.encryptedCommand == DLMS_COMMAND_GENERAL_CIPHERING ?
+            DLMS_COMMAND_GENERAL_CIPHERING : DLMS_COMMAND_NONE, 0, 0);
         ret = dlms_getLNPdu(&p, &data);
         if (ret != 0)
         {
@@ -1033,9 +1126,9 @@ int svr_handleSetRequest2(
                 }
                 else
                 {
-                    DLMS_ACCESS_MODE am = e->action ? (svr_getMethodAccess(&settings->base, e->target, e->index) != DLMS_METHOD_ACCESS_MODE_NONE ? DLMS_ACCESS_MODE_READ_WRITE : DLMS_ACCESS_MODE_NONE) : svr_getAttributeAccess(&settings->base, e->target, e->index);
                     // If write is denied.
-                    if (am != DLMS_ACCESS_MODE_WRITE && am != DLMS_ACCESS_MODE_READ_WRITE)
+                    if (!(e->action ? svr_hasMethodAccess(settings, e->target, e->index) :
+                        svr_hasAttributeAccess(settings, e->target, e->index, DLMS_ACCESS_MODE_WRITE)))
                     {
                         //Read Write denied.
                         ret = DLMS_ERROR_CODE_READ_WRITE_DENIED;
@@ -1161,9 +1254,9 @@ int svr_getTarget(
                     }
                     else
                     {
-                        DLMS_ACCESS_MODE am = e->action ? (svr_getMethodAccess(&settings->base, e->target, e->index) != DLMS_METHOD_ACCESS_MODE_NONE ? DLMS_ACCESS_MODE_READ_WRITE : DLMS_ACCESS_MODE_NONE) : svr_getAttributeAccess(&settings->base, e->target, e->index);
                         // If write is denied.
-                        if (am != DLMS_ACCESS_MODE_WRITE && am != DLMS_ACCESS_MODE_READ_WRITE)
+                        if (!(e->action ? svr_hasMethodAccess(settings, e->target, e->index) :
+                            svr_hasAttributeAccess(settings, e->target, e->index, DLMS_ACCESS_MODE_WRITE)))
                         {
                             //Read Write denied.
                             bb_setUInt8(status, DLMS_ERROR_CODE_READ_WRITE_DENIED);
@@ -1525,6 +1618,50 @@ int svr_handleSetRequest(
 
 #endif //DLMS_IGNORE_SET
 
+/* Keep a serialized scalar snapshot separate from the response workspace. This
+ * is the same transaction model used by the managed implementation; a static
+ * server attaches bounded storage to transaction.data before serving reads. */
+static unsigned char svr_snapshotOverlaps(gxByteBuffer* snapshot, gxByteBuffer* workspace)
+{
+    uintptr_t a = (uintptr_t)snapshot->data, b = (uintptr_t)workspace->data;
+    if (snapshot->data == NULL || workspace->data == NULL ||
+        bb_getCapacity(snapshot) == 0 || bb_getCapacity(workspace) == 0)
+        return 0;
+    return a <= b ? b - a < bb_getCapacity(snapshot) : a - b < bb_getCapacity(workspace);
+}
+
+static int svr_serializedGetBlock(dlmsServerSettings* settings, gxByteBuffer* data,
+    unsigned char invokeId)
+{
+    gxLNParameters p;
+    gxByteBuffer empty;
+    uint16_t budget;
+    uint32_t remaining, count, position;
+    int ret;
+    BYTE_BUFFER_INIT(&empty);
+    if ((ret = dlms_pduAvailable(&settings->base, &empty, &budget)) != 0 || budget == 0)
+        return ret != 0 ? ret : DLMS_ERROR_CODE_OUTOFMEMORY;
+    position = settings->transaction.data.position;
+    remaining = bb_available(&settings->transaction.data);
+    count = remaining < budget ? remaining : budget;
+    bb_empty(data);
+    if ((ret = bb_set2(data, &settings->transaction.data, position, count)) != 0)
+        return ret;
+    params_initLN(&p, &settings->base, invokeId, DLMS_COMMAND_GET_RESPONSE, 2,
+        NULL, data, DLMS_ERROR_CODE_OK, settings->info.encryptedCommand, 1, count == remaining);
+    ret = dlms_getLNPdu(&p, data);
+    if (ret == 0)
+    {
+        settings->transaction.data.position = position + count;
+        if (count == remaining)
+        {
+            trans_clear(&settings->transaction);
+            resetBlockIndex(&settings->base);
+        }
+    }
+    return ret;
+}
+
 int svr_getRequestNormal(
     dlmsServerSettings* settings,
     gxByteBuffer* data,
@@ -1537,6 +1674,8 @@ int svr_getRequestNormal(
     int ret;
     unsigned char* ln;
     DLMS_ERROR_CODE status = DLMS_ERROR_CODE_OK;
+    if (settings->transaction.serialized)
+        trans_clear(&settings->transaction);
     resetBlockIndex(&settings->base);
     // CI
     if ((ret = bb_getUInt16(data, &ci)) != 0)
@@ -1635,8 +1774,7 @@ int svr_getRequestNormal(
     }
     else
     {
-        DLMS_ACCESS_MODE mode = svr_getAttributeAccess(&settings->base, e->target, index);
-        if ((mode & DLMS_ACCESS_MODE_READ) == 0)
+        if (!svr_hasAttributeAccess(settings, e->target, index, DLMS_ACCESS_MODE_READ))
         {
             status = DLMS_ERROR_CODE_READ_WRITE_DENIED;
         }
@@ -1712,6 +1850,55 @@ int svr_getRequestNormal(
         e->value.vt = DLMS_DATA_TYPE_NONE;
     }
     unsigned char moreData = e->transactionStartIndex != e->transactionEndIndex;
+    if (status == 0 && !moreData &&
+        (settings->base.negotiatedConformance & DLMS_CONFORMANCE_BLOCK_TRANSFER_WITH_GET_OR_READ) != 0 &&
+        (settings->base.negotiatedConformance & DLMS_CONFORMANCE_GENERAL_BLOCK_TRANSFER) == 0)
+    {
+        gxByteBuffer empty;
+        uint16_t budget;
+        BYTE_BUFFER_INIT(&empty);
+        ret = dlms_pduAvailable(&settings->base, &empty, &budget);
+        if (ret == 0 && data->size > budget)
+        {
+            /* The snapshot must not alias either receive/send PDU workspace. */
+            if (svr_snapshotOverlaps(&settings->transaction.data, data) ||
+                svr_snapshotOverlaps(&settings->transaction.data, &settings->info.data) ||
+                svr_snapshotOverlaps(&settings->transaction.data, &settings->sendPdu) ||
+                svr_snapshotOverlaps(&settings->transaction.data, &settings->receivedData))
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+            else
+            {
+                bb_empty(&settings->transaction.data);
+                ret = bb_set2(&settings->transaction.data, data, 0, data->size);
+            }
+            if (ret == 0)
+            {
+                settings->transaction.data.position = 0;
+                settings->transaction.serialized = 1;
+                settings->transaction.command = DLMS_COMMAND_GET_REQUEST;
+                e->transaction = 1;
+                ret = svr_serializedGetBlock(settings, data, invokeId);
+                if (ret == 0)
+                {
+#ifndef DLMS_IGNORE_MALLOC
+                    vec_clear(&settings->transaction.targets);
+                    settings->transaction.targets = list;
+                    vec_init(&list);
+#endif
+                }
+                else
+                {
+                    settings->transaction.serialized = 0;
+                    settings->transaction.command = DLMS_COMMAND_NONE;
+                    bb_empty(&settings->transaction.data);
+                }
+            }
+#ifndef DLMS_IGNORE_MALLOC
+            vec_clear(arr);
+#endif
+            return ret;
+        }
+    }
     gxLNParameters p;
     params_initLN(&p, &settings->base, invokeId, DLMS_COMMAND_GET_RESPONSE, 1, NULL, data, status, settings->info.encryptedCommand, moreData, !moreData);
     ret = dlms_getLNPdu(&p, data);
@@ -1765,6 +1952,8 @@ int svr_getRequestNextDataBlock(
     else
     {
         ++settings->base.blockIndex;
+        if (settings->transaction.command == DLMS_COMMAND_GET_REQUEST && settings->transaction.serialized)
+            return svr_serializedGetBlock(settings, data, invokeId);
         params_initLN(&p, &settings->base, invokeId, DLMS_COMMAND_GET_RESPONSE, 2, NULL, data, DLMS_ERROR_CODE_OK, settings->info.encryptedCommand, 1, 1);
         // If transaction is not in progress.
         if (settings->transaction.command == DLMS_COMMAND_NONE)
@@ -1907,7 +2096,7 @@ int svr_getRequestWithList(
         }
         else
         {
-            if ((svr_getAttributeAccess(&settings->base, e->target, attributeIndex) & DLMS_ACCESS_MODE_READ) == 0)
+            if (!svr_hasAttributeAccess(settings, e->target, attributeIndex, DLMS_ACCESS_MODE_READ))
             {
                 // Read Write denied.
                 e->error = DLMS_ERROR_CODE_READ_WRITE_DENIED;
@@ -2224,7 +2413,8 @@ int svr_handleRead(
             return ret;
         }
     }
-    if (info.action ? svr_getMethodAccess(&settings->base, info.item, info.index) == DLMS_METHOD_ACCESS_MODE_NONE : (svr_getAttributeAccess(&settings->base, info.item, info.index) != DLMS_ACCESS_MODE_READ && svr_getAttributeAccess(&settings->base, info.item, info.index) != DLMS_ACCESS_MODE_READ_WRITE))
+    if (!(info.action ? svr_hasMethodAccess(settings, info.item, info.index) :
+        svr_hasAttributeAccess(settings, info.item, info.index, DLMS_ACCESS_MODE_READ)))
     {
         e->error = DLMS_ERROR_CODE_READ_WRITE_DENIED;
         e->handled = 1;
@@ -2650,7 +2840,6 @@ int svr_handleWriteRequest(
     uint16_t sn;
     uint16_t cnt, pos;
     gxDataInfo di;
-    DLMS_ACCESS_MODE am;
     gxSNInfo i;
     gxValueEventCollection list;
     gxValueEventCollection writes;
@@ -2773,9 +2962,9 @@ int svr_handleWriteRequest(
                     break;
                 }
                 di_init(&di);
-                am = e->action ? (svr_getMethodAccess(&settings->base, e->target, e->index) != DLMS_METHOD_ACCESS_MODE_NONE ? DLMS_ACCESS_MODE_READ_WRITE : DLMS_ACCESS_MODE_NONE) : svr_getAttributeAccess(&settings->base, e->target, e->index);
                 // If write is denied.
-                if (am != DLMS_ACCESS_MODE_WRITE && am != DLMS_ACCESS_MODE_READ_WRITE)
+                if (!(e->action ? svr_hasMethodAccess(settings, e->target, e->index) :
+                    svr_hasAttributeAccess(settings, e->target, e->index, DLMS_ACCESS_MODE_WRITE)))
                 {
                     bb_setUInt8ByIndex(&results, pos, DLMS_ERROR_CODE_READ_WRITE_DENIED);
                 }
@@ -2957,7 +3146,7 @@ int svr_handleMethodRequest(
     list->size = 1;
     e = &list->data[0];
     ve_clear(e);
-    e->value.byteArr = &settings->info.data;
+    e->value.byteArr = data;
     e->value.vt = DLMS_DATA_TYPE_OCTET_STRING;
 #else
     list = &arr;
@@ -3016,9 +3205,9 @@ int svr_handleMethodRequest(
 #if !defined(DLMS_ITALIAN_STANDARD)
         //In Italian standard reply_to_HLS_authentication can be called without access rights.
         if (!(ci == DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME && id == 1) &&
-            svr_getMethodAccess(&settings->base, e->target, id) == DLMS_METHOD_ACCESS_MODE_NONE)
+            !svr_hasMethodAccess(settings, e->target, id))
 #else
-        if (svr_getMethodAccess(&settings->base, e->target, id) == DLMS_METHOD_ACCESS_MODE_NONE)
+        if (!svr_hasMethodAccess(settings, e->target, id))
 #endif //defined(DLMS_ITALIAN_STANDARD)
         {
             e->error = DLMS_ERROR_CODE_READ_WRITE_DENIED;
@@ -3519,20 +3708,9 @@ static int svr_access_run_operation(dlmsServerSettings* settings, access_operati
     if (ret == 0 && event.error == 0 && op->index == 0) event.error = DLMS_ERROR_CODE_READ_WRITE_DENIED;
     if (ret == 0 && event.error == 0)
     {
-        unsigned char access = op->kind == 3 ? (unsigned char)svr_getMethodAccess(&settings->base, event.target, op->index)
-            : (unsigned char)svr_getAttributeAccess(&settings->base, event.target, op->index);
-        unsigned char allowed = 0;
-        unsigned char authenticated = settings->base.authentication != DLMS_AUTHENTICATION_NONE ||
-            ((settings->base.cipher.security & DLMS_SECURITY_AUTHENTICATION) != 0 && settings->info.encryptedCommand != DLMS_COMMAND_NONE);
-        if (op->kind == 3)
-            allowed = access == DLMS_METHOD_ACCESS_MODE_ACCESS ||
-            (access == DLMS_METHOD_ACCESS_MODE_AUTHENTICATED_ACCESS && authenticated);
-        else if (op->kind == 1)
-            allowed = access == DLMS_ACCESS_MODE_READ || access == DLMS_ACCESS_MODE_READ_WRITE ||
-            (authenticated && (access == DLMS_ACCESS_MODE_AUTHENTICATED_READ || access == DLMS_ACCESS_MODE_AUTHENTICATED_READ_WRITE));
-        else
-            allowed = access == DLMS_ACCESS_MODE_WRITE || access == DLMS_ACCESS_MODE_READ_WRITE ||
-            (authenticated && (access == DLMS_ACCESS_MODE_AUTHENTICATED_WRITE || access == DLMS_ACCESS_MODE_AUTHENTICATED_READ_WRITE));
+        unsigned char allowed = op->kind == 3 ? svr_hasMethodAccess(settings, event.target, op->index) :
+            svr_hasAttributeAccess(settings, event.target, op->index,
+                op->kind == 1 ? DLMS_ACCESS_MODE_READ : DLMS_ACCESS_MODE_WRITE);
 #ifdef DLMS_IGNORE_SET
         if (op->kind == 2) allowed = 0;
 #endif
@@ -3607,7 +3785,7 @@ int svr_handleAccessRequest(dlmsServerSettings* settings, gxByteBuffer* request)
     gxLNParameters parameters;
     int ret = 0;
     memset(operations, 0, sizeof(operations));
-    bb_init(&body); bb_init(&response);
+    BYTE_BUFFER_INIT(&body); BYTE_BUFFER_INIT(&response);
     for (i = 0; i < DLMS_ACCESS_MAX_ITEMS; ++i) var_init(&operations[i].input);
     if (request->size > settings->base.maxServerPDUSize)
     {
@@ -3756,6 +3934,43 @@ int svr_handleCommand(
 #endif //DLMS_IGNORE_MALLOC
     switch (cmd)
     {
+#ifndef DLMS_IGNORE_PUSH_SETUP
+    case DLMS_COMMAND_DATA_NOTIFICATION_CONFIRM:
+    {
+        gxObject* object;
+        uint16_t pos;
+        const gxtime* receivedAt = NULL;
+#ifndef DLMS_IGNORE_HIGH_GMAC
+        if (settings->base.cipher.security != DLMS_SECURITY_NONE &&
+            settings->info.encryptedCommand == DLMS_COMMAND_NONE)
+        {
+            return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
+        }
+#endif
+#ifndef DLMS_IGNORE_CLOCK
+        if (settings->defaultClock != NULL)
+        {
+            receivedAt = &settings->defaultClock->time;
+        }
+#endif
+        for (pos = 0; pos != settings->base.objects.size; ++pos)
+        {
+            if ((ret = oa_getByIndex(&settings->base.objects, pos, &object)) != 0)
+            {
+                return ret;
+            }
+            if (object->objectType == DLMS_OBJECT_TYPE_PUSH_SETUP &&
+                notify_handlePushConfirmation((gxPushSetup*)object, &settings->info, receivedAt) == 0)
+            {
+                bb_clear(data);
+                return 0;
+            }
+        }
+        //Unsolicited or duplicate ACKs are ignored without generating another ACK.
+        bb_clear(data);
+        return 0;
+    }
+#endif
     case DLMS_COMMAND_ACCESS_REQUEST:
         if (!settings->base.useLogicalNameReferencing ||
             (!settings->info.preEstablished &&
@@ -4178,6 +4393,10 @@ int svr_handleRequest4(
     }
     int ret;
     unsigned char first;
+    gxByteBuffer* pdu = settings->sendPdu.data != NULL &&
+        settings->sendPdu.data != settings->info.data.data ?
+        &settings->sendPdu : &settings->info.data;
+    //The frame reply is independent of the PDU workspace. Never return a stale frame.
     bb_clear(sr->reply);
     if (sr->data == NULL || sr->dataSize == 0)
     {
@@ -4193,12 +4412,12 @@ int svr_handleRequest4(
     }
     //Check frame using inter Charachter Timeout.
 #if !defined(DLMS_IGNORE_HDLC) || !defined(DLMS_IGNORE_IEC_HDLC_SETUP)
-    if (IS_HDLC(settings->base.interfaceType) && settings->hdlc != NULL && settings->hdlc->inactivityTimeout != 0)
+    if (IS_HDLC(settings->base.interfaceType) && settings->hdlc != NULL && settings->hdlc->interCharachterTimeout != 0)
     {
         uint32_t now = time_elapsed();
-        uint16_t elapsed = (uint16_t)(now - settings->frameReceived) / 1000;
+        uint32_t elapsed = now - settings->frameReceived;
         //If frame shoud be fully received.
-        if (elapsed >= settings->hdlc->inactivityTimeout)
+        if (elapsed >= settings->hdlc->interCharachterTimeout)
         {
             settings->receivedData.position = settings->receivedData.size = 0;
         }
@@ -4395,7 +4614,7 @@ int svr_handleRequest4(
             if ((settings->base.connected & DLMS_CONNECTION_STATE_HDLC) != 0)
             {
                 settings->dataReceived = time_elapsed();
-                ret = dlms_getHdlcFrame(&settings->base, DLMS_COMMAND_REJECTED, NULL, sr->reply);
+                ret = dlms_getHdlcFrame(&settings->base, (unsigned char)((settings->base.senderFrame & 0xE0) | 0x11), NULL, sr->reply);
                 settings->receivedData.position = settings->receivedData.size = 0;
                 return ret;
             }
@@ -4483,20 +4702,20 @@ int svr_handleRequest4(
         if (settings->transaction.command != DLMS_COMMAND_NONE)
         {
             //If client wants next PDU.
-            if (settings->info.data.size == 0)
+            if (pdu->size == 0)
             {
                 settings->info.command = settings->transaction.command;
             }
             else
             {
-                settings->info.data.position = 0;
+                pdu->position = 0;
 #ifndef DLMS_IGNORE_HDLC
                 //Return rest of frame.
-                return dlms_getHdlcFrame(&settings->base, getNextSend(&settings->base, 0), &settings->info.data, sr->reply);
+                return dlms_getHdlcFrame(&settings->base, getNextSend(&settings->base, 0), pdu, sr->reply);
 #endif //DLMS_IGNORE_HDLC
             }
         }
-        else if (settings->info.data.size == 0)
+        else if (pdu->size == 0)
         {
             settings->dataReceived = time_elapsed();
 #ifndef DLMS_IGNORE_HDLC
@@ -4569,7 +4788,18 @@ int svr_handleRequest4(
     }
 #endif // DLMS_IGNORE_TCP_UDP_SETUP
 #endif //DLMS_IGNORE_WRAPPER
-    ret = svr_handleCommand(settings, settings->info.command, &settings->info.data, sr->reply);
+    if (pdu != &settings->info.data && settings->info.command != DLMS_COMMAND_NONE)
+    {
+        //Command handlers replace their input with a response in place.
+        bb_clear(pdu);
+        if ((ret = bb_set(pdu, settings->info.data.data, settings->info.data.size)) != 0)
+        {
+            reply_clear2(&settings->info, 1);
+            return ret;
+        }
+        pdu->position = settings->info.data.position;
+    }
+    ret = svr_handleCommand(settings, settings->info.command, pdu, sr->reply);
     if (ret != 0)
     {
         bb_clear(sr->reply);
@@ -4594,6 +4824,10 @@ int svr_handleRequest4(
     }
     DLMS_COMMAND cmd = settings->info.command;
     DLMS_DATA_REQUEST_TYPES moreData = settings->info.moreData;
+    if (pdu != &settings->info.data)
+    {
+        bb_clear(&settings->info.data);
+    }
     reply_clear2(&settings->info, 0);
     // Save command if there is more data available.
     // This is needed when Windows size is bigger than one.

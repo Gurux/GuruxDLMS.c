@@ -654,39 +654,45 @@ int cosem_updateAttributeAccessModes(gxObject* object, gxByteBuffer* data)
     unsigned char value, selector;
     int ret;
     uint16_t pos, cnt, pos2, cnt2;
-    if ((ret = cosem_getStructure(data, &cnt)) != 0 ||
-        //If accessmodes are not returned. Some meters do not return them.
-        cnt != 2)
+    if ((ret = cosem_getStructure(data, &cnt)) != 0)
     {
         return ret;
     }
+    //Some meters omit access rights entirely.
+    if (cnt != 2)
+    {
+        return cnt == 0 ? 0 : DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     //If access modes are not retrieved yet.
-    if (object->access == NULL || object->access->attributeAccessModes.size == 0)
+    if (object->access == NULL)
     {
 #ifndef DLMS_IGNORE_MALLOC
+        object->access = (gxAccess*)gxcalloc(1, sizeof(gxAccess));
         if (object->access == NULL)
         {
-            object->access = (gxAccess*)gxmalloc(sizeof(gxAccess));
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
         }
-        BYTE_BUFFER_INIT(&object->access->attributeAccessModes);
-        BYTE_BUFFER_INIT(&object->access->methodAccessModes);
-        cnt = obj_methodCount(object);
-        if ((ret = bb_capacity(&object->access->methodAccessModes, cnt)) != 0)
-        {
-            return ret;
-        }
-        object->access->methodAccessModes.size = object->access->methodAccessModes.capacity;
-        cnt = obj_attributeCount(object);
-        if ((ret = bb_capacity(&object->access->attributeAccessModes, cnt)) != 0)
-        {
-            return ret;
-        }
-        object->access->attributeAccessModes.size = object->access->attributeAccessModes.capacity;
 #else
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
 #endif //DLMS_IGNORE_MALLOC
     }
+    //Attached access buffers may have capacity but no initialized contents yet.
+    cnt = obj_attributeCount(object);
+    cnt2 = obj_methodCount(object);
+    if ((ret = bb_capacity(&object->access->attributeAccessModes, cnt)) != 0 ||
+        (ret = bb_capacity(&object->access->methodAccessModes, cnt2)) != 0)
+    {
+        return ret;
+    }
+    object->access->attributeAccessModes.size = cnt;
+    object->access->methodAccessModes.size = cnt2;
+    memset(object->access->attributeAccessModes.data, 0, cnt);
+    if (cnt2 != 0)
+    {
+        memset(object->access->methodAccessModes.data, 0, cnt2);
+    }
     //Get attribute access list.
+    cnt = 0xFFFF;
     if ((ret = cosem_checkArray(data, &cnt)) != 0)
     {
         return ret;
@@ -701,6 +707,10 @@ int cosem_updateAttributeAccessModes(gxObject* object, gxByteBuffer* data)
         }
         if (!(id > (char)object->access->attributeAccessModes.size))
         {
+            if (id < 1)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
             if ((ret = bb_setUInt8ByIndex(&object->access->attributeAccessModes, (unsigned char)(id - 1), value)) != 0)
             {
                 break;
@@ -716,6 +726,7 @@ int cosem_updateAttributeAccessModes(gxObject* object, gxByteBuffer* data)
             //Skip selector.
             --data->position;
             //Selectors are not saved nowhere.
+            cnt2 = 0xFFFF;
             if ((ret = cosem_checkArray(data, &cnt2)) != 0)
             {
                 break;
@@ -727,10 +738,18 @@ int cosem_updateAttributeAccessModes(gxObject* object, gxByteBuffer* data)
                     break;
                 }
             }
+            if (ret != 0)
+            {
+                return ret;
+            }
         }
     }
+    if (ret != 0)
+    {
+        return ret;
+    }
     //Get method access list.
-    cnt = (uint16_t)object->access->methodAccessModes.size;
+    cnt = 0xFFFF;
     if ((ret = cosem_checkArray(data, &cnt)) != 0)
     {
         return ret;
@@ -742,16 +761,25 @@ int cosem_updateAttributeAccessModes(gxObject* object, gxByteBuffer* data)
         {
             break;
         }
-        if ((ret = cosem_getEnum(data, &value)) != 0)
+        if ((ret = bb_getUInt8(data, &value)) != 0)
         {
-            //Version 0 returns method access as boolean.
-            if ((ret = cosem_getBoolean(data, &value)) != 0)
-            {
-                break;
-            }
+            return ret;
+        }
+        //Version 0 returns boolean, versions 1-3 return enum (including bitmasks).
+        if (value != DLMS_DATA_TYPE_ENUM && value != DLMS_DATA_TYPE_BOOLEAN)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        if ((ret = bb_getUInt8(data, &value)) != 0)
+        {
+            return ret;
         }
         if (!(id > (char)object->access->methodAccessModes.size))
         {
+            if (id < 1)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
             if ((ret = bb_setUInt8ByIndex(&object->access->methodAccessModes, (unsigned char)(id - 1), value)) != 0)
             {
                 break;
@@ -765,7 +793,38 @@ int cosem_updateAttributeAccessModes(gxObject* object, gxByteBuffer* data)
 int cosem_parseLNObjects(dlmsSettings* settings, gxByteBuffer* data, objectArray* objects)
 {
 #ifdef DLMS_IGNORE_MALLOC
-    return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    gxObject* object;
+    uint16_t pos, count = 0xFFFF, classId;
+    unsigned char version, ln[6];
+    int ret;
+    if ((ret = cosem_checkArray(data, &count)) != 0 ||
+        (ret = oa_capacity(objects, count)) != 0)
+    {
+        return ret;
+    }
+    objects->size = 0;
+    for (pos = 0; pos != count; ++pos)
+    {
+        if ((ret = cosem_checkStructure(data, 4)) != 0 ||
+            (ret = cosem_getUInt16(data, &classId)) != 0 ||
+            (ret = cosem_getUInt8(data, &version)) != 0 ||
+            (ret = cosem_getOctetString2(data, ln, sizeof(ln), NULL)) != 0 ||
+            (ret = oa_findByLN(&settings->objects, (DLMS_OBJECT_TYPE)classId, ln, &object)) != 0)
+        {
+            return ret;
+        }
+        if (object == NULL)
+        {
+            return DLMS_ERROR_CODE_UNAVAILABLE_OBJECT;
+        }
+        object->version = version;
+        if ((ret = cosem_updateAttributeAccessModes(object, data)) != 0)
+        {
+            return ret;
+        }
+        objects->data[objects->size++] = object;
+    }
+    return 0;
 #else
     gxObject* object;
     int ret;
@@ -821,6 +880,10 @@ int cosem_setAssociationLogicalName(
     unsigned char index,
     dlmsVARIANT* value)
 {
+    if (index < 1 || index > obj_attributeCount(&object->base))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     int ret, pos = 0;
     unsigned char ch;
     if (index == 2)
@@ -3736,6 +3799,10 @@ int cosem_setArrayManager(dlmsSettings* settings, gxArrayManager* object, unsign
 #ifndef DLMS_IGNORE_PUSH_SETUP
 int cosem_setPushSetup(dlmsSettings* settings, gxPushSetup* object, unsigned char index, dlmsVARIANT* value)
 {
+    if (index < 1 || index > obj_attributeCount(&object->base))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     int ret, pos;
     unsigned char e1, e2;
     gxTarget* it;
@@ -3850,7 +3917,7 @@ int cosem_setPushSetup(dlmsSettings* settings, gxPushSetup* object, unsigned cha
     else if (index == 10)
     {
         gxPushProtectionParameters* it;
-        arr_clear(&object->pushProtectionParameters);
+        obj_clearPushProtectionParameters(&object->pushProtectionParameters);
         uint16_t count;
         if ((ret = cosem_verifyArray(value->byteArr, &object->pushProtectionParameters, &count)) == 0) {
             for (pos = 0; pos != count; ++pos)
@@ -3862,8 +3929,8 @@ int cosem_setPushSetup(dlmsSettings* settings, gxPushSetup* object, unsigned cha
                         (ret = cosem_getEnum(value->byteArr, &e1)) != 0 ||
                         (ret = cosem_checkStructure(value->byteArr, 5)) != 0 ||
                         (ret = cosem_getOctetString(value->byteArr, &it->transactionId)) != 0 ||
-                        (ret = cosem_getOctetString2(value->byteArr, it->originatorSystemTitle, 6, NULL)) != 0 ||
-                        (ret = cosem_getOctetString2(value->byteArr, it->recipientSystemTitle, 6, NULL)) != 0 ||
+                        (ret = cosem_getOctetString2(value->byteArr, it->originatorSystemTitle, 8, NULL)) != 0 ||
+                        (ret = cosem_getOctetString2(value->byteArr, it->recipientSystemTitle, 8, NULL)) != 0 ||
                         (ret = cosem_getOctetString(value->byteArr, &it->otherInformation)) != 0 ||
                         (ret = cosem_checkStructure(value->byteArr, 2)) != 0 ||
                         (ret = cosem_getEnum(value->byteArr, &e2)) != 0)
@@ -3883,8 +3950,9 @@ int cosem_setPushSetup(dlmsSettings* settings, gxPushSetup* object, unsigned cha
                     }
                     else if (it->keyInfo.dataProtectionKeyType == DLMS_DATA_PROTECTION_KEY_TYPE_WRAPPED)
                     {
-                        if ((ret = cosem_checkStructure(value->byteArr, 1)) != 0 ||
-                            (ret = cosem_getEnum(value->byteArr, &e1)) != 0)
+                        if ((ret = cosem_checkStructure(value->byteArr, 2)) != 0 ||
+                            (ret = cosem_getEnum(value->byteArr, &e1)) != 0 ||
+                            (ret = cosem_getOctetString(value->byteArr, &it->keyInfo.wrappedKey.key)) != 0)
                         {
                             break;
                         }

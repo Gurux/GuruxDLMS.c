@@ -42,12 +42,11 @@
 #ifdef  __cplusplus
 extern "C" {
 #endif
-#ifdef DLMS_SECURITY_SUITE_1
-#define PRIVATE_KEY_SIZE 32
-#endif //DLMS_SECURITY_SUITE_1
 #ifdef DLMS_SECURITY_SUITE_2
-#define PRIVATE_KEY_SIZE 80
-#endif //DLMS_SECURITY_SUITE_2
+#define PRIVATE_KEY_SIZE 48
+#else
+#define PRIVATE_KEY_SIZE 32
+#endif
     typedef struct
     {
         /**

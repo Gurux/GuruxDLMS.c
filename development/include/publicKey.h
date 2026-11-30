@@ -42,13 +42,11 @@
 extern "C" {
 #endif
 
-#ifdef DLMS_SECURITY_SUITE_1
-#define PUBLIC_KEY_SIZE 65
-#endif //DLMS_SECURITY_SUITE_1
 #ifdef DLMS_SECURITY_SUITE_2
-#define PUBLIC_KEY_SIZE 80
-#endif //DLMS_SECURITY_SUITE_2
-
+#define PUBLIC_KEY_SIZE 97
+#else
+#define PUBLIC_KEY_SIZE 65
+#endif
     typedef struct
     {
         /**

@@ -440,9 +440,9 @@ static unsigned char getRCon(unsigned char offset)
             (ret = bb_capacity(output, bb_size(output) + size)) == 0)
         {
             memcpy(KEY, secret->data, secret->size);
-            memset(KEY, secret->size, size - secret->size);
+            memset(KEY + secret->size, 0, size - secret->size);
             memcpy(DATA, data->data, data->size);
-            memset(DATA, data->size, size - data->size);
+            memset(DATA + data->size, 0, size - data->size);
             gxaes_keyExpansion(aes, KEY, gx_roundKeys);
             gxaes_cipher(aes, 0, DATA, gx_roundKeys, output->data +
                     (data == output ? 0 : output->size));

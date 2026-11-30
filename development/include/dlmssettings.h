@@ -139,7 +139,11 @@ extern "C" {
 #ifndef DLMS_IGNORE_MALLOC
         gxByteBuffer kek;
 #else
+#ifdef DLMS_SECURITY_SUITE_2
+        unsigned char kek[32];
+#else
         unsigned char kek[16];
+#endif
 #endif //DLMS_IGNORE_MALLOC
         /**
         * DLMS version number.
@@ -224,6 +228,15 @@ extern "C" {
 
 #ifndef DLMS_IGNORE_HIGH_GMAC
         ciphering cipher;
+#ifndef DLMS_IGNORE_GENERAL_CIPHERING
+        /* Last successfully validated general-ciphering envelope. */
+        gxGeneralCiphering receivedGeneralCiphering;
+        unsigned char receivedGeneralCipheringActive;
+#ifdef DLMS_IGNORE_MALLOC
+        /* Descriptor for the existing fixed KEK storage. */
+        gxByteBuffer generalCipheringKek;
+#endif
+#endif
 #endif //DLMS_IGNORE_HIGH_GMAC
 
         int16_t userId;
@@ -282,12 +295,12 @@ extern "C" {
          */
         gxValueEventCollection targets;
 
-#ifndef DLMS_IGNORE_MALLOC
         /**
-         * Extra data from PDU.
+         * Extra serialized data from PDU. Attach application storage for static
+         * large-value GET snapshots; malloc builds grow it automatically.
          */
         gxByteBuffer data;
-#endif //DLMS_IGNORE_MALLOC
+        unsigned char serialized;
     } gxLongTransaction;
 
     typedef struct
@@ -299,6 +312,9 @@ extern "C" {
         * Received data frame.
         */
         gxByteBuffer receivedData;
+
+        /* Separate response PDU workspace. data is NULL when the receive PDU is shared. */
+        gxByteBuffer sendPdu;
 
         /**
         * Long get or read transaction information.
@@ -353,6 +369,25 @@ extern "C" {
         //Size of PDU buffer.
         uint16_t pduBufferSize);
 
+    //Initialize server.
+    void svr_init2(
+        dlmsServerSettings* settings,
+        unsigned char useLogicalNameReferencing,
+        DLMS_INTERFACE_TYPE interfaceType,
+        //Received frame storage. A separate reply descriptor may share this storage.
+        unsigned char* frameBuffer,
+        //Frame buffer capacity, including framing overhead. HDLC limits are set separately.
+        uint16_t frameSize,
+        //Receive PDU storage. All supplied buffers must outlive the server.
+        unsigned char* receivePduBuffer,
+        //Size of receive PDU buffer.
+        uint16_t receivePduSize,
+        //In-place request/response workspace; must hold both a request and its response.
+        //May equal receivePduBuffer (capacities must then match). Otherwise must not overlap it.
+        unsigned char* sendPduBuffer,
+        //Capacity of send workspace. maxServerPDUSize defaults to receivePduSize.
+        uint16_t sendPduSize);
+
     //Initialize client.
     void cl_init(
         dlmsSettings* settings,
@@ -366,6 +401,12 @@ extern "C" {
     //Clear DLMS settings.
     void cl_clear(
         dlmsSettings* settings);
+
+    /* Explicitly provision or clear (size 0) the KEK. Empty static storage is
+       not an implicitly provisioned zero key. Accepts AES-128/256 when storage
+       supports it; invalid requests preserve the current key. */
+    int settings_setKeyEncryptionKey(dlmsSettings* settings,
+        const unsigned char* key, uint16_t size);
 
     void svr_clear(
         dlmsServerSettings* settings);

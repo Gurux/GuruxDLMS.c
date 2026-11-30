@@ -89,7 +89,7 @@ const uint64_t sha384_k[] = {
            | ((uint64_t) *((str) + 0) << 56); \
 }
 
-void gxsha384_transform(uint32_t* h, const unsigned char* message, uint32_t messageLength)
+void gxsha384_transform(uint64_t* h, const unsigned char* message, uint32_t messageLength)
 {
     uint64_t w[80];
     uint64_t wv[8];
@@ -122,7 +122,7 @@ void gxsha384_transform(uint32_t* h, const unsigned char* message, uint32_t mess
     }
     for (pos = 0; pos < 8; pos++)
     {
-        h[pos] += (uint32_t)wv[pos];
+        h[pos] += wv[pos];
     }
 }
 
@@ -165,7 +165,7 @@ int gxsha384_hash(gxByteBuffer* data, gxByteBuffer* digest)
             len_b <<= 3;
             SHA2_UNPACK64(len_b, block + sizeof(block) - 8);
         }
-        gxsha384_transform((uint32_t*)h, block, size);
+        gxsha384_transform(h, block, size);
         data->position += size;
     }
     int ret = bb_capacity(digest, 48);

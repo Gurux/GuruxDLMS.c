@@ -45,8 +45,70 @@ extern "C" {
 #include "publicKey.h"
 #endif
 
+    /* Fixed storage keeps general ciphering usable without malloc. Lengths are
+       bounded explicitly; oversized fields are rejected rather than truncated. */
     typedef struct
     {
+        unsigned char transactionId[8], transactionIdSize;
+        unsigned char originatorSystemTitle[8], recipientSystemTitle[8];
+        unsigned char dateTime[12], dateTimeSize;
+        unsigned char otherInformation[255];
+        uint16_t otherInformationSize;
+        /* KeyInfo OPTIONAL: present is 0/1. Choice: 0 identified, 1 wrapped,
+           2 agreed. Identified keyId: 0 unicast, 1 broadcast; wrapped keyId: 0 KEK. */
+        unsigned char keyInfoPresent, keyInfoChoice, keyId;
+        unsigned char keyParameters[32], keyParametersSize;
+        unsigned char keyCipheredData[256];
+        uint16_t keyCipheredDataSize;
+    } gxGeneralCiphering;
+
+    /* Provisioned credentials are trusted by the application exactly as a .NET
+       GetKey result. Bind both titles before use; an unvalidated certificate
+       must never be installed here. No crypto implementation callbacks needed. */
+    typedef struct
+    {
+        unsigned char localSystemTitle[8], peerSystemTitle[8];
+        gxByteBuffer* kek;
+        /* Cryptographically secure entropy; return nonzero on failure. */
+        int (*random)(void* context, unsigned char* data, unsigned int count);
+        void* randomContext;
+#if defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2)
+        gxPrivateKey* agreementPrivate;
+        gxPublicKey* peerAgreementPublic;
+        gxPrivateKey* signingPrivate;
+        gxPublicKey* peerSigningPublic;
+        gxPrivateKey ephemeralPrivate;
+        unsigned char ephemeralReady;
+#endif
+    } gxGeneralCipheringKeys;
+
+    void cip_initGeneralKeys(gxGeneralCipheringKeys* keys);
+    void cip_clearGeneralKeys(gxGeneralCipheringKeys* keys);
+    /* Prepares fresh local key information. The caller fills transaction/titles.
+       mode: 1 wrapped, 2 agreed; agreement: 1 one-pass, 2 static unified.
+       wrappedKey is the plaintext content key, wrapped natively with KEK.
+       NULL generates a fresh key using secure entropy; fails if unavailable. */
+    int cip_prepareGeneralKey(gxGeneralCipheringKeys* keys,
+        gxGeneralCiphering* metadata, DLMS_SECURITY_SUITE suite,
+        unsigned char mode, unsigned char agreement, gxByteBuffer* wrappedKey);
+
+    /* Optional custom resolution override. Native resolution is used when NULL. Return
+       an error unless all checks succeed; keySize is 16 (suites 0/1) or 32 (2).
+       The temporary effective key is erased after use. */
+    typedef int (*gxGeneralCipheringKeyResolver)(void* context,
+        const gxGeneralCiphering* metadata, DLMS_SECURITY_SUITE suite,
+        unsigned char encrypt, unsigned char* key, unsigned char keySize);
+
+    typedef struct
+    {
+        /* Optional outbound general-ciphering metadata; application owned and
+           valid for the whole exchange. Wrapped/agreed server replies require
+           explicit outbound metadata, not the peer's request key information. */
+        gxGeneralCiphering* generalCiphering;
+        gxGeneralCipheringKeys* generalCipheringKeys;
+        gxByteBuffer* generalCipheringKek;
+        gxGeneralCipheringKeyResolver generalCipheringKeyResolver;
+        void* generalCipheringKeyContext;
         /* Used security.*/
         DLMS_SECURITY security;
 
@@ -165,6 +227,30 @@ extern "C" {
         DLMS_SECURITY_SUITE* suite,
         uint64_t* invocationCounter);
 #endif //DLMS_IGNORE_MALLOC
+
+    /* General-ciphering (0xDD). Decryption publishes metadata only after tag
+       verification. The caller validates recipient/originator and replay policy. */
+    /* Structural preflight only: returned fields are UNAUTHENTICATED. It does
+       not change the input cursor, cipher state, or invocation counter. */
+    int cip_getGeneralCiphering(ciphering* settings, gxGeneralCiphering* metadata,
+        gxByteBuffer* data, DLMS_SECURITY* security,
+        DLMS_SECURITY_SUITE* suite, uint64_t* invocationCounter);
+    int cip_encryptGeneral(ciphering* settings, const gxGeneralCiphering* metadata,
+        DLMS_SECURITY security, uint32_t frameCounter,
+#ifndef DLMS_IGNORE_MALLOC
+        gxByteBuffer* key,
+#else
+        unsigned char* key,
+#endif
+        gxByteBuffer* input);
+    int cip_decryptGeneral(ciphering* settings, gxGeneralCiphering* metadata,
+#ifndef DLMS_IGNORE_MALLOC
+        gxByteBuffer* key,
+#else
+        unsigned char* key,
+#endif
+        gxByteBuffer* data, DLMS_SECURITY* security,
+        DLMS_SECURITY_SUITE* suite, uint64_t* invocationCounter);
 
     // Encrypt data using AES RFC3394.
     int cip_encryptKey(

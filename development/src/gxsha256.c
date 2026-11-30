@@ -133,6 +133,7 @@ int gxsha256_hash(gxByteBuffer* data, gxByteBuffer* digest)
     unsigned char block[64];
     unsigned char pos, size = sizeof(block);
     unsigned char bidsAdded = 0;
+    unsigned char eofAdded = 0;
     while (!bidsAdded)
     {
         if (bb_available(data) < 64)
@@ -141,10 +142,11 @@ int gxsha256_hash(gxByteBuffer* data, gxByteBuffer* digest)
         }
         memcpy(block, data->data + data->position, size);
         memset(block + size, 0, sizeof(block) - size);
-        if (bb_available(data) < 64 && size != 0)
+        if (bb_available(data) < 64 && !eofAdded)
         {
             // Append a bit 1
             block[size] = 0x80;
+            eofAdded = 1;
         }
         if (bb_available(data) < 56)
         {

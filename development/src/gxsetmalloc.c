@@ -824,6 +824,10 @@ int cosem_updateAttributeAccessModes(gxObject* object, variantArray* arr)
         }
 
         id = (unsigned char)var_toInteger(value);
+        if (id == 0)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
         if (!(id > object->access->attributeAccessModes.size))
         {
             ret = va_getByIndex(it->Arr, 1, &value);
@@ -863,6 +867,10 @@ int cosem_updateAttributeAccessModes(gxObject* object, variantArray* arr)
         }
 
         id = (unsigned char)var_toInteger(value);
+        if (id == 0)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
         if (!(id > object->access->methodAccessModes.size))
         {
             ret = va_getByIndex(it->Arr, 1, &value);
@@ -979,6 +987,10 @@ int cosem_setAssociationLogicalName(
     unsigned char index,
     dlmsVARIANT* value)
 {
+    if (index < 1 || index > obj_attributeCount(&object->base))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     int ret = 0, pos = 0;
     dlmsVARIANT* tmp, * tmp2;
     unsigned char ch;
@@ -1054,12 +1066,16 @@ int cosem_setAssociationLogicalName(
                     return ret;
                 }
 
+                obj->version = version;
                 ret = cosem_updateAttributeAccessModes(obj, tmp2->Arr);
                 if (ret != DLMS_ERROR_CODE_OK)
                 {
                     return ret;
                 }
-                oa_push(&object->objectList, obj);
+                if ((ret = oa_push(&object->objectList, obj)) != 0)
+                {
+                    return ret;
+                }
             }
         }
     }
@@ -5473,6 +5489,10 @@ int cosem_setPushSetup(dlmsSettings* settings,
     unsigned char index,
     dlmsVARIANT* value)
 {
+    if (index < 1 || index > obj_attributeCount(&object->base))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     int ret = DLMS_ERROR_CODE_OK, pos;
     gxTarget* it;
     gxObject* obj;
@@ -5607,12 +5627,11 @@ int cosem_setPushSetup(dlmsSettings* settings,
     }
     else if (index == 7)
     {
-        if (object->base.version < 2 ||
-            value->vt == DLMS_DATA_TYPE_UINT16)
+        if (object->base.version < 2 && value->vt == DLMS_DATA_TYPE_UINT16)
         {
             object->repetitionDelay = (uint16_t)var_toInteger(value);
         }
-        else if (value->vt == DLMS_DATA_TYPE_STRUCTURE)
+        else if (object->base.version >= 2 && value->vt == DLMS_DATA_TYPE_STRUCTURE && value->Arr->size == 3)
         {
             ret = va_getByIndex(value->Arr, 0, &tmp);
             if (ret == DLMS_ERROR_CODE_OK)
@@ -5657,13 +5676,13 @@ int cosem_setPushSetup(dlmsSettings* settings,
     }
     else if (index == 10)
     {
-        arr_clear(&object->pushProtectionParameters);
+        obj_clearPushProtectionParameters(&object->pushProtectionParameters);
         if (value->Arr != NULL)
         {
             gxPushProtectionParameters* p;
             for (pos = 0; pos != value->Arr->size; ++pos)
             {
-                p = gxmalloc(sizeof(gxPushProtectionParameters));
+                p = gxcalloc(1, sizeof(gxPushProtectionParameters));
                 if (p == NULL)
                 {
                     ret = DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -5675,6 +5694,7 @@ int cosem_setPushSetup(dlmsSettings* settings,
                     (ret = va_getByIndex(options->Arr, 4, &keyInfo)) != 0 ||
                     (ret = va_getByIndex(keyInfo->Arr, 1, &data)) != 0)
                 {
+                    obj_clearPushProtectionParameter(p);
                     gxfree(p);
                     break;
                 }
@@ -5688,16 +5708,19 @@ int cosem_setPushSetup(dlmsSettings* settings,
                 if ((ret = va_getByIndex(options->Arr, 0, &tmp)) != 0 ||
                     (ret = bb_set(&p->transactionId, tmp->byteArr->data, bb_size(tmp->byteArr))) != 0)
                 {
+                    obj_clearPushProtectionParameter(p);
                     gxfree(p);
                     break;
                 }
                 if ((ret = va_getByIndex(options->Arr, 1, &tmp)) != 0)
                 {
+                    obj_clearPushProtectionParameter(p);
                     gxfree(p);
                     break;
                 }
                 if (bb_size(tmp->byteArr) != 8)
                 {
+                    obj_clearPushProtectionParameter(p);
                     gxfree(p);
                     ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
                     break;
@@ -5705,11 +5728,13 @@ int cosem_setPushSetup(dlmsSettings* settings,
                 memcpy(p->originatorSystemTitle, tmp->byteArr->data, bb_size(tmp->byteArr));
                 if ((ret = va_getByIndex(options->Arr, 2, &tmp)) != 0)
                 {
+                    obj_clearPushProtectionParameter(p);
                     gxfree(p);
                     break;
                 }
                 if (bb_size(tmp->byteArr) != 8)
                 {
+                    obj_clearPushProtectionParameter(p);
                     gxfree(p);
                     ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
                     break;
@@ -5718,11 +5743,13 @@ int cosem_setPushSetup(dlmsSettings* settings,
                 if ((ret = va_getByIndex(options->Arr, 3, &tmp)) != 0 ||
                     (ret = bb_set(&p->otherInformation, tmp->byteArr->data, bb_size(tmp->byteArr))) != 0)
                 {
+                    obj_clearPushProtectionParameter(p);
                     gxfree(p);
                     break;
                 }
                 if ((ret = va_getByIndex(keyInfo->Arr, 0, &tmp)) != 0)
                 {
+                    obj_clearPushProtectionParameter(p);
                     gxfree(p);
                     break;
                 }
@@ -5731,6 +5758,7 @@ int cosem_setPushSetup(dlmsSettings* settings,
                 {
                     if ((ret = va_getByIndex(data->Arr, 0, &tmp)) != 0)
                     {
+                        obj_clearPushProtectionParameter(p);
                         gxfree(p);
                         break;
                     }
@@ -5740,27 +5768,42 @@ int cosem_setPushSetup(dlmsSettings* settings,
                 {
                     if ((ret = va_getByIndex(data->Arr, 0, &tmp)) != 0)
                     {
+                        obj_clearPushProtectionParameter(p);
                         gxfree(p);
                         break;
                     }
                     p->keyInfo.wrappedKey.keyType = (DLMS_DATA_PROTECTION_WRAPPED_KEY_TYPE)var_toInteger(tmp);
+                    if ((ret = va_getByIndex(data->Arr, 1, &tmp)) != 0 ||
+                        (ret = bb_set(&p->keyInfo.wrappedKey.key, tmp->byteArr->data, bb_size(tmp->byteArr))) != 0)
+                    {
+                        obj_clearPushProtectionParameter(p);
+                        gxfree(p);
+                        break;
+                    }
                 }
                 else if (p->keyInfo.dataProtectionKeyType == DLMS_DATA_PROTECTION_KEY_TYPE_AGREED)
                 {
                     if ((ret = va_getByIndex(data->Arr, 0, &tmp)) != 0 ||
                         (ret = bb_set(&p->keyInfo.agreedKey.parameters, tmp->byteArr->data, bb_size(tmp->byteArr))) != 0)
                     {
+                        obj_clearPushProtectionParameter(p);
                         gxfree(p);
                         break;
                     }
                     if ((ret = va_getByIndex(data->Arr, 1, &tmp)) != 0 ||
                         (ret = bb_set(&p->keyInfo.agreedKey.data, tmp->byteArr->data, bb_size(tmp->byteArr))) != 0)
                     {
+                        obj_clearPushProtectionParameter(p);
                         gxfree(p);
                         break;
                     }
                 }
-                arr_push(&object->pushProtectionParameters, p);
+                if ((ret = arr_push(&object->pushProtectionParameters, p)) != 0)
+                {
+                    obj_clearPushProtectionParameter(p);
+                    gxfree(p);
+                    break;
+                }
             }
         }
     }

@@ -248,6 +248,211 @@ int notify_generateEventNotificationMessages2(
 
 #ifndef DLMS_IGNORE_PUSH_SETUP
 
+static unsigned char notify_pushActive(gxPushSetup* push)
+{
+    return push->delivery.awaitingSendResult ||
+        push->delivery.status == DLMS_PUSH_STATUS_SEND ||
+        push->delivery.status == DLMS_PUSH_STATUS_GENERATED ||
+        push->delivery.status == DLMS_PUSH_STATUS_WAITING ||
+        push->delivery.status == DLMS_PUSH_STATUS_RETRY_WAIT;
+}
+
+int notify_attachPushBuffer(gxPushSetup* push, unsigned char* buffer, uint16_t capacity)
+{
+    gxByteBuffer data;
+    int ret;
+    if (push == NULL || notify_pushActive(push) ||
+        (buffer == push->delivery.data.data && buffer != NULL && !bb_isAttached(&push->delivery.data)))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if ((ret = bb_attach(&data, buffer, 0, capacity)) != 0)
+    {
+        return ret;
+    }
+    bb_clear(&push->delivery.data);
+    push->delivery.data = data;
+    push->delivery.bodyReady = 0;
+    return 0;
+}
+
+static void notify_configurePush(gxPushSetup* push, uint32_t now, uint32_t timeout, unsigned char managed)
+{
+    gxByteBuffer data = push->delivery.data;
+    memset(&push->delivery, 0, sizeof(push->delivery));
+    data.position = data.size = 0;
+    push->delivery.data = data;
+    push->delivery.status = DLMS_PUSH_STATUS_SEND;
+    push->delivery.managed = managed;
+    push->delivery.ackTimeout = timeout;
+    push->delivery.nextAttempt = now;
+    push->delivery.operation = push->base.version < 2 ?
+        DLMS_PUSH_OPERATION_METHOD_UNCONFIRMED_FAILURE : push->pushOperationMethod;
+    push->delivery.retries = managed ? push->numberOfRetries : 0;
+    push->delivery.delayMin = push->base.version < 2 ? push->repetitionDelay : push->repetitionDelay2.min;
+    push->delivery.delayExponent = push->base.version < 2 ? 100 : push->repetitionDelay2.exponent;
+    push->delivery.delayMax = push->base.version < 2 ? push->repetitionDelay : push->repetitionDelay2.max;
+    push->confirmationPending = 0;
+    push->pendingInvokeId = 0;
+}
+
+int notify_startPush(gxPushSetup* push, uint32_t now, uint32_t ackTimeout)
+{
+    if (push == NULL || notify_pushActive(push) || ackTimeout > 0x7FFFFFFF ||
+        (push->base.version >= 2 && (push->pushOperationMethod > DLMS_PUSH_OPERATION_METHOD_CONFIRMED ||
+            push->repetitionDelay2.max < push->repetitionDelay2.min ||
+            (push->pushOperationMethod != DLMS_PUSH_OPERATION_METHOD_UNCONFIRMED_FAILURE && ackTimeout == 0))))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#ifdef DLMS_IGNORE_MALLOC
+    if (push->delivery.data.data == NULL || bb_getCapacity(&push->delivery.data) == 0)
+    {
+        return DLMS_ERROR_CODE_OUTOFMEMORY;
+    }
+#endif
+    notify_configurePush(push, now, ackTimeout, 1);
+    return 0;
+}
+
+static void notify_retryPush(gxPushSetup* push, uint32_t now)
+{
+    gxPushDelivery* state = &push->delivery;
+    uint16_t n;
+    uint32_t delay;
+    double calculated = state->delayMin;
+    if (state->attempts > state->retries)
+    {
+        state->status = DLMS_PUSH_STATUS_FAILED;
+        push->confirmationPending = 0;
+        return;
+    }
+    for (n = 1; n < state->attempts; ++n)
+    {
+        //Multiply the bounded delay before division so exact integer percentage
+        //results (for example 100 * 110 / 100) do not gain a rounding second.
+        calculated = calculated * state->delayExponent / 100.0;
+        if (calculated >= state->delayMax)
+        {
+            calculated = state->delayMax;
+        }
+        if (calculated > 0 && calculated < 1 && state->delayExponent < 100)
+        {
+            calculated = 1;
+            break;
+        }
+    }
+    delay = (uint32_t)calculated;
+    if (delay < calculated)
+    {
+        ++delay;
+    }
+    state->status = DLMS_PUSH_STATUS_RETRY_WAIT;
+    state->waitStarted = now;
+    state->nextAttempt = now + delay;
+}
+
+int notify_pushSendResult(gxPushSetup* push, uint32_t now, unsigned char success)
+{
+    gxPushDelivery* state;
+    if (push == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    state = &push->delivery;
+    //A late send callback must not revive an operation completed by an earlier ACK.
+    if (state->status == DLMS_PUSH_STATUS_COMPLETED)
+    {
+        if (state->awaitingSendResult)
+        {
+            ++state->attempts;
+            state->lastSendSucceeded = success != 0;
+            state->awaitingSendResult = 0;
+        }
+        return 0;
+    }
+    if (state->status != DLMS_PUSH_STATUS_GENERATED || !state->awaitingSendResult)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    state->awaitingSendResult = 0;
+    ++state->attempts;
+    state->lastSendSucceeded = success != 0;
+    if (!success)
+    {
+        notify_retryPush(push, now);
+    }
+    else if (state->operation == DLMS_PUSH_OPERATION_METHOD_UNCONFIRMED_FAILURE)
+    {
+        state->status = DLMS_PUSH_STATUS_COMPLETED;
+    }
+    else
+    {
+        state->status = DLMS_PUSH_STATUS_WAITING;
+        state->waitStarted = now;
+        state->nextAttempt = now + state->ackTimeout;
+        push->confirmationPending = state->operation == DLMS_PUSH_OPERATION_METHOD_CONFIRMED;
+    }
+    return 0;
+}
+
+int notify_pushTransportConfirmation(gxPushSetup* push, uint32_t now, unsigned char success)
+{
+    if (push == NULL || push->delivery.operation != DLMS_PUSH_OPERATION_METHOD_UNCONFIRMED_MISSING ||
+        !notify_pushActive(push) || push->delivery.status == DLMS_PUSH_STATUS_COMPLETED ||
+        !push->delivery.lastSendSucceeded || (!success && push->delivery.awaitingSendResult))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (success)
+    {
+        push->delivery.status = DLMS_PUSH_STATUS_COMPLETED;
+    }
+    else
+    {
+        push->delivery.lastSendSucceeded = 0;
+        notify_retryPush(push, now);
+    }
+    return 0;
+}
+
+DLMS_PUSH_STATUS notify_getPushStatus(gxPushSetup* push, uint32_t now, uint32_t* nextAttempt)
+{
+    gxPushDelivery* state;
+    if (nextAttempt != NULL)
+    {
+        *nextAttempt = 0;
+    }
+    if (push == NULL)
+    {
+        return DLMS_PUSH_STATUS_FAILED;
+    }
+    state = &push->delivery;
+    if (state->status == DLMS_PUSH_STATUS_WAITING && state->ackTimeout != 0 &&
+        (uint32_t)(now - state->waitStarted) >= state->ackTimeout)
+    {
+        notify_retryPush(push, state->waitStarted + state->ackTimeout);
+    }
+    if (state->status == DLMS_PUSH_STATUS_RETRY_WAIT &&
+        (uint32_t)(now - state->waitStarted) >= (uint32_t)(state->nextAttempt - state->waitStarted))
+    {
+        state->status = DLMS_PUSH_STATUS_SEND;
+    }
+    if (nextAttempt != NULL)
+    {
+        if (state->status == DLMS_PUSH_STATUS_SEND)
+        {
+            *nextAttempt = now;
+        }
+        else if (state->status == DLMS_PUSH_STATUS_RETRY_WAIT ||
+            (state->status == DLMS_PUSH_STATUS_WAITING && state->ackTimeout != 0))
+        {
+            *nextAttempt = state->nextAttempt;
+        }
+    }
+    return state->status;
+}
+
 int notify_generatePushSetupMessages(
     dlmsSettings* settings,
 #ifdef DLMS_USE_EPOCH_TIME
@@ -262,8 +467,40 @@ int notify_generatePushSetupMessages(
     uint16_t pos;
     gxByteBuffer pdu;
     gxValueEventCollection args;
+    unsigned char replay;
+    unsigned char operation;
+    if (settings == NULL || push == NULL || messages == NULL ||
+        (push->delivery.managed && push->delivery.status != DLMS_PUSH_STATUS_SEND) ||
+        (!push->delivery.managed && notify_pushActive(push)) ||
+        (!push->delivery.managed && push->base.version >= 2 && push->pushOperationMethod > DLMS_PUSH_OPERATION_METHOD_CONFIRMED))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    operation = push->delivery.managed ? push->delivery.operation :
+        (push->base.version < 2 ? DLMS_PUSH_OPERATION_METHOD_UNCONFIRMED_FAILURE : push->pushOperationMethod);
+    if (operation == DLMS_PUSH_OPERATION_METHOD_CONFIRMED && !settings->useLogicalNameReferencing)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#ifdef DLMS_IGNORE_MALLOC
+    if (settings->serializedPdu == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#endif
+    if (!push->delivery.managed)
+    {
+        notify_configurePush(push, 0, 0, 0);
+    }
+    replay = push->delivery.managed && push->delivery.bodyReady;
+    if (push->delivery.managed && settings->serializedPdu != NULL &&
+        push->delivery.data.data != NULL && push->delivery.data.data == settings->serializedPdu->data)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
 #ifdef DLMS_IGNORE_MALLOC
     gxTarget* it;
+    bb_clear(settings->serializedPdu);
     pdu = *settings->serializedPdu;
     gxValueEventArg p[1];
     ve_init(&p[0]);
@@ -277,12 +514,12 @@ int notify_generatePushSetupMessages(
     vec_init(&args);
     vec_push(&args, &e);
 #endif //DLMS_IGNORE_MALLOC
-    if (push == NULL || messages == NULL)
-    {
-        return DLMS_ERROR_CODE_INVALID_PARAMETER;
-    }
     mes_clear(messages);
-    if ((ret = bb_setUInt8(&pdu, DLMS_DATA_TYPE_STRUCTURE)) == 0 &&
+    if (replay)
+    {
+        ret = bb_set(&pdu, push->delivery.data.data, push->delivery.data.size);
+    }
+    else if ((ret = bb_setUInt8(&pdu, DLMS_DATA_TYPE_STRUCTURE)) == 0 &&
         (ret = hlp_setObjectCount(push->pushObjectList.size, &pdu)) == 0)
     {
         for (pos = 0; pos != push->pushObjectList.size; ++pos)
@@ -364,6 +601,32 @@ int notify_generatePushSetupMessages(
         }
     }
     vec_empty(&args);
+    if (ret == 0 && !replay)
+    {
+        if (push->delivery.managed)
+        {
+            push->delivery.data.size = push->delivery.data.position = 0;
+            ret = bb_set(&push->delivery.data, pdu.data, pdu.size);
+        }
+        if (ret == 0)
+        {
+            push->delivery.invokeId = ((uint32_t)settings->longInvokeID & 0xFFFFFF) |
+                (settings->priority == DLMS_PRIORITY_HIGH ? 0x80000000 : 0) |
+                (push->delivery.operation == DLMS_PUSH_OPERATION_METHOD_CONFIRMED ? 0x40000000 : 0);
+            settings->longInvokeID = (int)(((uint32_t)settings->longInvokeID + 1) & 0xFFFFFF);
+            push->pendingInvokeId = push->delivery.invokeId & 0xFFFFFF;
+#ifdef DLMS_USE_EPOCH_TIME
+            push->delivery.date = date;
+#else
+            push->delivery.hasDate = date != NULL;
+            if (date != NULL)
+            {
+                push->delivery.date = *date;
+            }
+#endif
+            push->delivery.bodyReady = 1;
+        }
+    }
     if (ret == 0)
     {
 #ifdef DLMS_IGNORE_MALLOC
@@ -371,12 +634,118 @@ int notify_generatePushSetupMessages(
         settings->serializedPdu->position = pdu.position;
         settings->serializedPdu->size = pdu.size;
 #endif //DLMS_IGNORE_MALLOC
-        ret = notify_generateDataNotificationMessages2(settings, date, &pdu, messages);
+        DLMS_SERVICE_CLASS serviceClass = settings->serviceClass;
+        DLMS_PRIORITY priority = settings->priority;
+        int invokeId = settings->longInvokeID;
+        unsigned char confirmed = push->delivery.operation == DLMS_PUSH_OPERATION_METHOD_CONFIRMED;
+        settings->serviceClass = confirmed ? DLMS_SERVICE_CLASS_CONFIRMED : DLMS_SERVICE_CLASS_UN_CONFIRMED;
+        settings->priority = (push->delivery.invokeId & 0x80000000) != 0 ? DLMS_PRIORITY_HIGH : DLMS_PRIORITY_NORMAL;
+        settings->longInvokeID = (int)(push->delivery.invokeId & 0xFFFFFF);
+        ret = notify_generateDataNotificationMessages2(settings,
+#ifdef DLMS_USE_EPOCH_TIME
+            push->delivery.date,
+#else
+            push->delivery.hasDate ? &push->delivery.date : NULL,
+#endif
+            &pdu, messages);
+        settings->serviceClass = serviceClass;
+        settings->priority = priority;
+        settings->longInvokeID = invokeId;
+        if (ret == 0)
+        {
+            push->delivery.status = DLMS_PUSH_STATUS_GENERATED;
+            push->delivery.awaitingSendResult = 1;
+        }
+    }
+    if (ret != 0)
+    {
+        mes_clear(messages);
+        if (!push->delivery.managed)
+        {
+            push->delivery.status = DLMS_PUSH_STATUS_FAILED;
+        }
     }
 #ifndef DLMS_IGNORE_MALLOC
     bb_clear(&pdu);
 #endif //DLMS_IGNORE_MALLOC
     return ret;
+}
+
+int notify_generateDataNotificationConfirmMessages(
+    dlmsSettings* settings,
+#ifdef DLMS_USE_EPOCH_TIME
+    uint32_t date,
+#else
+    struct tm* date,
+#endif
+    gxReplyData* notification,
+    message* messages)
+{
+    gxLNParameters p;
+    if (settings == NULL || notification == NULL || messages == NULL ||
+        !settings->useLogicalNameReferencing || !notification->complete ||
+        notification->moreData != DLMS_DATA_REQUEST_TYPES_NONE ||
+        notification->command != DLMS_COMMAND_DATA_NOTIFICATION ||
+        (notification->longInvokeId & 0x40000000) == 0)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#ifndef DLMS_IGNORE_HIGH_GMAC
+    if (notification->encryptedCommand != DLMS_COMMAND_NONE && settings->cipher.security == DLMS_SECURITY_NONE)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#endif
+#ifdef DLMS_IGNORE_MALLOC
+    if (settings->serializedPdu == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#endif
+    mes_clear(messages);
+    if (settings->serializedPdu != NULL)
+    {
+        bb_clear(settings->serializedPdu);
+    }
+    params_initLN(&p, settings, notification->longInvokeId & 0x40FFFFFF,
+        DLMS_COMMAND_DATA_NOTIFICATION_CONFIRM, 0, NULL, NULL, 0xFF,
+        DLMS_COMMAND_NONE, 0, 0);
+    p.time = date;
+    return dlms_getLnMessages(&p, messages);
+}
+
+int notify_handlePushConfirmation(gxPushSetup* push, gxReplyData* confirmation,
+    const gxtime* receivedAt)
+{
+    if (push == NULL || confirmation == NULL || !push->confirmationPending ||
+        !confirmation->complete || confirmation->moreData != DLMS_DATA_REQUEST_TYPES_NONE ||
+        confirmation->command != DLMS_COMMAND_DATA_NOTIFICATION_CONFIRM ||
+        (confirmation->longInvokeId & 0x40FFFFFF) != (0x40000000 | push->pendingInvokeId))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (receivedAt != NULL)
+    {
+        push->lastConfirmationDateTime = *receivedAt;
+    }
+    push->confirmationPending = 0;
+    push->delivery.status = DLMS_PUSH_STATUS_COMPLETED;
+    return 0;
+}
+
+void notify_resetPushConfirmation(gxPushSetup* push)
+{
+    if (push != NULL)
+    {
+        push->confirmationPending = 0;
+        push->pendingInvokeId = 0;
+        {
+            gxByteBuffer data = push->delivery.data;
+            memset(&push->delivery, 0, sizeof(push->delivery));
+            data.size = data.position = 0;
+            push->delivery.data = data;
+        }
+    }
 }
 
 int notify_parsePush(

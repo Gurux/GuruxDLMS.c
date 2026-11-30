@@ -591,7 +591,7 @@ int cosem_init4(
     case DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME:
     {
         gxAssociationLogicalName* it = (gxAssociationLogicalName*)object;
-        ((gxObject*)object)->version = 2;
+        ((gxObject*)object)->version = DLMS_ASSOCIATION_LOGICAL_NAME_VERSION;
         it->xDLMSContextInfo.dlmsVersionNumber = 6;
         it->applicationContextName.jointIsoCtt = 2;
         it->applicationContextName.country = 16;
@@ -750,6 +750,7 @@ int cosem_init4(
     case DLMS_OBJECT_TYPE_MBUS_MASTER_PORT_SETUP:
         break;
     case DLMS_OBJECT_TYPE_PUSH_SETUP:
+        ((gxObject*)object)->version = DLMS_PUSH_SETUP_VERSION;
         break;
     case DLMS_OBJECT_TYPE_DATA_PROTECTION:
         break;

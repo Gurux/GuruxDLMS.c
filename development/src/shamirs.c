@@ -33,7 +33,15 @@
 #include "../include/shamirs.h"
 #if defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2)
 
+#include <stddef.h>
 #include "../include/gxmem.h"
+#include "../include/errorcodes.h"
+
+static void shamirs_erase(void* value, size_t size)
+{
+    volatile unsigned char* p = (volatile unsigned char*)value;
+    while(size--) *p++ = 0;
+}
 
 #if _MSC_VER > 1400
 #include <crtdbg.h>
@@ -46,71 +54,31 @@ int shamirs_trick(gxCurve* curve,
     bigInteger* u2)
 {
     int ret;
-    gxEccPoint sum;
+    gxEccPoint peer, tmp;
     gxByteBuffer x, y;
-    gxEccPoint op2;
-    gxEccPoint tmp;
-    if ((ret = BYTE_BUFFER_INIT(&x)) == 0 &&
-        (ret = BYTE_BUFFER_INIT(&y)) == 0 &&
-        (ret = pub_getX(pub, &x)) == 0 &&
-        (ret = pub_getY(pub, &y)) == 0 &&
-        (ret = eccPoint_init(&sum)) == 0 &&
-        (ret = eccPoint_init(&op2)) == 0 &&
-        (ret = eccPoint_init(&tmp)) == 0 &&
-        (ret = bi_fromByteBuffer(&op2.x, &x)) == 0 &&
-        (ret = bi_fromByteBuffer(&op2.y, &y)) == 0 &&
-        (ret = shamirs_pointAdd(curve, &sum, &curve->g, &op2)) == 0)
-    {
-        uint16_t bits1 = bi_getUsedBits(u1);
-        uint16_t bits2 = bi_getUsedBits(u2);
-        uint16_t pos = bits1 > bits2 ? bits1 : bits2;
+    unsigned char xraw[48], yraw[48];
+    uint16_t pos, bits1 = bi_getUsedBits(u1), bits2 = bi_getUsedBits(u2);
+    BB_ATTACH(x, xraw, 0); BB_ATTACH(y, yraw, 0);
+    eccPoint_init(&peer); eccPoint_init(&tmp); eccPoint_init(value);
+    if ((ret = pub_getX(pub, &x)) != 0 || (ret = pub_getY(pub, &y)) != 0 ||
+        (ret = bi_fromByteBuffer(&peer.x, &x)) != 0 ||
+        (ret = bi_fromByteBuffer(&peer.y, &y)) != 0) return ret;
+    /* (0,0) denotes infinity; neither supported curve contains this point. */
+    pos = bits1 > bits2 ? bits1 : bits2;
+    while (pos > 0) {
         --pos;
-        if (bi_isBitSet(u1, pos) && bi_isBitSet(u2, pos))
-        {
-            bi_copy(&value->x, &sum.x);
-            bi_copy(&value->y, &sum.y);
+        bi_copy(&tmp.x, &value->x); bi_copy(&tmp.y, &value->y);
+        if ((ret = shamirs_pointDouble(curve, value, &tmp)) != 0) return ret;
+        if (bi_isBitSet(u1, pos)) {
+            bi_copy(&tmp.x, &value->x); bi_copy(&tmp.y, &value->y);
+            if ((ret = shamirs_pointAdd(curve, value, &tmp, &curve->g)) != 0) return ret;
         }
-        else if (bi_isBitSet(u1, pos))
-        {
-            bi_copy(&value->x, &curve->g.x);
-            bi_copy(&value->y, &curve->g.y);
-        }
-        else if (bi_isBitSet(u2, pos))
-        {
-            bi_copy(&value->x, &op2.x);
-            bi_copy(&value->y, &op2.y);
-        }
-        --pos;
-        while (1)
-        {
-            bi_copy(&tmp.x, &value->x);
-            bi_copy(&tmp.y, &value->y);
-            ret = shamirs_pointDouble(curve, value, &tmp);
-            if (ret == 0)
-            {
-                bi_copy(&tmp.x, &value->x);
-                bi_copy(&tmp.y, &value->y);
-                if (bi_isBitSet(u1, pos) && bi_isBitSet(u2, pos))
-                {
-                    ret = shamirs_pointAdd(curve, value, &tmp, &sum);
-                }
-                else if (bi_isBitSet(u1, pos))
-                {
-                    ret = shamirs_pointAdd(curve, value, &tmp, &curve->g);
-                }
-                else if (bi_isBitSet(u2, pos))
-                {
-                    ret = shamirs_pointAdd(curve, value, &tmp, &op2);
-                }
-            }
-            if (ret != 0 || pos == 0)
-            {
-                break;
-            }
-            --pos;
+        if (bi_isBitSet(u2, pos)) {
+            bi_copy(&tmp.x, &value->x); bi_copy(&tmp.y, &value->y);
+            if ((ret = shamirs_pointAdd(curve, value, &tmp, &peer)) != 0) return ret;
         }
     }
-    return ret;
+    return bi_isZero(&value->x) && bi_isZero(&value->y) ? DLMS_ERROR_CODE_VERIFY_FAILED : 0;
 }
 
 int shamirs_pointAdd(gxCurve* curve,
@@ -118,6 +86,16 @@ int shamirs_pointAdd(gxCurve* curve,
     gxEccPoint* p1,
     gxEccPoint* p2)
 {
+    if (bi_isZero(&p1->x) && bi_isZero(&p1->y)) {
+        bi_copy(&ret->x, &p2->x); return bi_copy(&ret->y, &p2->y);
+    }
+    if (bi_isZero(&p2->x) && bi_isZero(&p2->y)) {
+        bi_copy(&ret->x, &p1->x); return bi_copy(&ret->y, &p1->y);
+    }
+    if (bi_compare(&p1->x, &p2->x) == 0) {
+        if (bi_compare(&p1->y, &p2->y) == 0) return shamirs_pointDouble(curve, ret, p1);
+        bi_clear(&ret->x); bi_clear(&ret->y); return 0;
+    }
     bigInteger negy;
     bi_init(&negy);
     bi_copy(&negy, &curve->p);
@@ -149,6 +127,8 @@ int shamirs_pointAdd(gxCurve* curve,
     bi_multiply(&ret->y, &lambda);
     bi_sub(&ret->y, &p1->y);
     bi_mod(&ret->y, &curve->p);
+    shamirs_erase(&negy, sizeof(negy)); shamirs_erase(&ydiff, sizeof(ydiff));
+    shamirs_erase(&xdiff, sizeof(xdiff)); shamirs_erase(&lambda, sizeof(lambda));
     return 0;
 }
 
@@ -156,6 +136,9 @@ int shamirs_pointDouble(gxCurve* curve,
     gxEccPoint* ret,
     gxEccPoint* p1)
 {
+    if (bi_isZero(&p1->y)) {
+        bi_clear(&ret->x); bi_clear(&ret->y); return 0;
+    }
     bigInteger numer;
     bigInteger denom;
     bi_init(&numer);
@@ -184,6 +167,8 @@ int shamirs_pointDouble(gxCurve* curve,
     bi_multiply(&ret->y, &lambda);
     bi_sub(&ret->y, &p1->y);
     bi_mod(&ret->y, &curve->p);
+    shamirs_erase(&numer, sizeof(numer)); shamirs_erase(&denom, sizeof(denom));
+    shamirs_erase(&lambda, sizeof(lambda));
     return 0;
 }
 
@@ -193,6 +178,8 @@ int shamirs_pointMulti(gxCurve* curve,
     bigInteger* scalar)
 {
     int ret;
+    if (bi_isZero(scalar)) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    if (bi_isOne(scalar)) { bi_copy(&value->x, &point->x); return bi_copy(&value->y, &point->y); }
     gxEccPoint R0;
     gxEccPoint R1;
     gxEccPoint tmp;
@@ -257,6 +244,7 @@ int shamirs_pointMulti(gxCurve* curve,
             }
         }
     }
+    shamirs_erase(&R0, sizeof(R0)); shamirs_erase(&R1, sizeof(R1)); shamirs_erase(&tmp, sizeof(tmp));
     return ret;
 }
 

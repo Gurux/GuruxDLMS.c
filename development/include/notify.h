@@ -116,6 +116,9 @@ int notify_generateDataNotificationMessages(
 #ifndef DLMS_IGNORE_PUSH_SETUP
 /**
  * Generates push setup message.
+ * On success the state is GENERATED: report the actual transport outcome using
+ * notify_pushSendResult before expecting an ACK. With notify_startPush, retries
+ * reuse the captured clear body, timestamp and invoke ID and encrypt again.
  *
  * @param date
  *            Date time. Set to null or Date(0) if not used.
@@ -132,6 +135,61 @@ int notify_generatePushSetupMessages(
 #endif //DLMS_USE_EPOCH_TIME
     gxPushSetup* push,
     message* messages);
+
+/* Generate an ACK only after a complete confirmed notification was accepted.
+ * date is the optional acknowledgement timestamp (NULL/0 omits it). */
+int notify_generateDataNotificationConfirmMessages(
+    dlmsSettings* settings,
+#ifdef DLMS_USE_EPOCH_TIME
+    uint32_t date,
+#else
+    struct tm* date,
+#endif
+    gxReplyData* notification,
+    message* messages);
+
+/* Match the ACK to the pending Push. receivedAt is the local receipt time;
+ * NULL leaves lastConfirmationDateTime unchanged when no local clock exists. */
+int notify_handlePushConfirmation(gxPushSetup* push, gxReplyData* confirmation,
+    const gxtime* receivedAt);
+
+/* Cancel a delivery cycle and its timers. Stop/drain any asynchronous transport
+ * before cancel/restart so its old callback cannot affect a new operation.
+ * Keep the attached/allocated body buffer
+ * available for the next operation. */
+void notify_resetPushConfirmation(gxPushSetup* push);
+
+/* Attach persistent clear-body storage before start (required without malloc).
+ * Storage must not overlap serializedPdu or output frame buffers. */
+int notify_attachPushBuffer(gxPushSetup* push, unsigned char* buffer, uint16_t capacity);
+
+/* Start timed retries. now/ackTimeout are monotonic seconds; ackTimeout must be
+ * 1..0x7FFFFFFF for modes waiting for a confirmation. Initial transmission does
+ * not count against numberOfRetries. Generate frames when status is SEND. */
+int notify_startPush(gxPushSetup* push, uint32_t now, uint32_t ackTimeout);
+
+/* Report completion exactly once for each generated batch of frames.
+ * Report success before dispatching its returned ACK. A late completion after
+ * a previous attempt's ACK does not revive the completed operation.
+ * Success starts the ACK timer in confirmed mode, or the supporting-layer
+ * confirmation timer in UNCONFIRMED_MISSING mode. Mode 0 completes immediately. */
+int notify_pushSendResult(gxPushSetup* push, uint32_t now, unsigned char success);
+
+/* Report the supporting protocol's confirmation in UNCONFIRMED_MISSING mode.
+ * Report failures only for the current successful send, not an obsolete attempt.
+ * Negative results while a new send callback is outstanding are rejected.
+ * A supporting-layer success never substitutes for the remote confirmed ACK. */
+int notify_pushTransportConfirmation(gxPushSetup* push, uint32_t now, unsigned char success);
+
+/* Poll timers and return the next action. nextAttempt is optional and contains
+ * a modulo-uint32 deadline for WAITING/RETRY_WAIT or now for SEND. GENERATED has
+ * no timer: caller must report its send result. An operation completed by a late
+ * ACK still requires any outstanding transport callback before a new start.
+ * SEND indicates that the retry
+ * delay has elapsed; the caller enforces communication windows and transport
+ * availability before generating/sending. A one-shot ACK wait has no
+ * automatic deadline until notify_startPush is used. */
+DLMS_PUSH_STATUS notify_getPushStatus(gxPushSetup* push, uint32_t now, uint32_t* nextAttempt);
 
 /**
    * Returns collection of push objects. If this method is used Push object

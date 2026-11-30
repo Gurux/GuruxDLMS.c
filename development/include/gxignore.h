@@ -286,6 +286,22 @@ extern "C" {
 /////////////////////////////////////////////////////////////////////////////
 #endif //ARDUINO_ARCH_ESP8266
 
+#ifndef DLMS_PUSH_SETUP_VERSION
+#define DLMS_PUSH_SETUP_VERSION 0
+#endif
+
+#if DLMS_PUSH_SETUP_VERSION < 0 || DLMS_PUSH_SETUP_VERSION > 2
+#error DLMS_PUSH_SETUP_VERSION must be 0, 1 or 2.
+#endif
+
+#ifndef DLMS_ASSOCIATION_LOGICAL_NAME_VERSION
+#define DLMS_ASSOCIATION_LOGICAL_NAME_VERSION 2
+#endif
+
+#if DLMS_ASSOCIATION_LOGICAL_NAME_VERSION < 1 || DLMS_ASSOCIATION_LOGICAL_NAME_VERSION > 3
+#error DLMS_ASSOCIATION_LOGICAL_NAME_VERSION must be 1, 2 or 3.
+#endif
+
 #ifdef  __cplusplus
 }
 #endif

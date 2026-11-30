@@ -123,10 +123,12 @@ int apdu_generateApplicationContextName(
     //ProtocolVersion
     if (settings->protocolVersion != 0)
     {
+        unsigned char unusedBits = 0, bits = settings->protocolVersion;
+        while ((bits & 1) == 0 && unusedBits < 7) { ++unusedBits; bits >>= 1; }
         if ((ret = bb_setUInt8(data, BER_TYPE_CONTEXT | (unsigned char)PDU_TYPE_PROTOCOL_VERSION)) != 0 ||
             (ret = bb_setUInt8(data, 2)) != 0 ||
             //Un-used bits.
-            (ret = bb_setUInt8(data, 2)) != 0 ||
+            (ret = bb_setUInt8(data, unusedBits)) != 0 ||
             (ret = bb_setUInt8(data, settings->protocolVersion)) != 0)
         {
             return ret;
@@ -1406,31 +1408,23 @@ int apdu_handleResultComponent(unsigned char value)
 int apdu_parseProtocolVersion(dlmsSettings* settings,
     gxByteBuffer* buff)
 {
-    unsigned char cnt, unusedBits, value;
+    unsigned char cnt, unusedBits, value, last, pos;
     int ret;
-    if ((ret = bb_getUInt8(buff, &cnt)) != 0)
-    {
-        return ret;
-    }
-    if ((ret = bb_getUInt8(buff, &unusedBits)) != 0)
-    {
-        return ret;
-    }
-    if (unusedBits > 8)
-    {
+    if ((ret = bb_getUInt8(buff, &cnt)) != 0) return ret;
+    if (cnt < 2 || (cnt & 0x80) != 0 || bb_available(buff) < (unsigned int)(cnt - 1))
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
-    }
-    if ((ret = bb_getUInt8(buff, &value)) != 0)
-    {
-        return ret;
-    }
-    //Protocol version must be 100001.
-    //This is not checked in client side because some meters are returning wrong value here.
-    if (settings->server && value != 0x84)
-    {
+    if ((ret = bb_getUInt8(buff, &unusedBits)) != 0 ||
+        (ret = bb_getUInt8(buff, &value)) != 0) return ret;
+    if (unusedBits > 7) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    last = value;
+    for (pos = 2; pos < cnt; ++pos)
+        if ((ret = bb_getUInt8(buff, &last)) != 0) return ret;
+    if ((last & ((1u << unusedBits) - 1u)) != 0)
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
-    }
-    settings->protocolVersion = value;
+    // ACSE version1 is the first bit, not the specific historical 100001 offer.
+    if (settings->server && (value & 0x80) == 0)
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    settings->protocolVersion = settings->server ? 0x80 : value;
     return 0;
 }
 

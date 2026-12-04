@@ -1,47 +1,39 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #include "../include/parameters.h"
 #ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
 
-void params_initSN(
-    gxSNParameters *target,
-    dlmsSettings *settings,
-    DLMS_COMMAND command,
-    int count,
-	unsigned char commandType,
-    gxByteBuffer* attributeDescriptor,
-    gxByteBuffer* data,
-    DLMS_COMMAND encryptedCommand)
+void params_initSN(gxSNParameters *target, dlmsSettings *settings,
+                   DLMS_COMMAND command, int count, unsigned char commandType,
+                   gxByteBuffer *attributeDescriptor, gxByteBuffer *data,
+                   DLMS_COMMAND encryptedCommand)
 {
     target->settings = settings;
     target->blockIndex = (uint16_t)settings->blockIndex;
@@ -56,23 +48,18 @@ void params_initSN(
     target->lastBlock = 1;
 #ifdef DLMS_IGNORE_MALLOC
     target->serializedPdu = settings->serializedPdu;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 }
-#endif // DLMS_IGNORE_ASSOCIATION_SHORT_NAME
+#endif /* DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
 
-void params_initLN(
-    gxLNParameters *target,
-    dlmsSettings* settings,
-    uint32_t invokeId,
-    DLMS_COMMAND command,
-    unsigned char commandType,
-    gxByteBuffer* attributeDescriptor,
-    gxByteBuffer* data,
-    unsigned char status,
-    DLMS_COMMAND encryptedCommand,
-    unsigned char multipleBlocks,
-    unsigned char lastBlock)
+void params_initLN(gxLNParameters *target, dlmsSettings *settings,
+                   uint32_t invokeId, DLMS_COMMAND command,
+                   unsigned char commandType, gxByteBuffer *attributeDescriptor,
+                   gxByteBuffer *data, unsigned char status,
+                   DLMS_COMMAND encryptedCommand, unsigned char multipleBlocks,
+                   unsigned char lastBlock)
 {
+    target->accessMode = 0;
     target->invokeId = invokeId;
     target->settings = settings;
     target->blockIndex = settings->blockIndex;
@@ -85,6 +72,6 @@ void params_initLN(
     target->status = status;
     target->multipleBlocks = multipleBlocks;
     target->lastBlock = lastBlock;
-    //Serialize data to this PDU.
+    /*Serialize data to this PDU. */
     target->serializedPdu = settings->serializedPdu;
 }

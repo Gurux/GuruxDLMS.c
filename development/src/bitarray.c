@@ -1,34 +1,31 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #include "../include/gxmem.h"
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
@@ -43,7 +40,7 @@
 #include "../include/bitarray.h"
 #include "../include/helpers.h"
 
-//Returs needed amount of bytes to store bits.
+/*Returs needed amount of bytes to store bits. */
 uint16_t ba_getByteCount(uint16_t bitCount)
 {
     double d = bitCount;
@@ -58,7 +55,7 @@ uint16_t ba_getByteCount(uint16_t bitCount)
     return (uint16_t)d;
 }
 
-//Return byte index where bit is saved.
+/*Return byte index where bit is saved. */
 int getByteIndex(int bitCount)
 {
     double d = bitCount;
@@ -66,36 +63,35 @@ int getByteIndex(int bitCount)
     return (int)d;
 }
 
-//Initialize bit array.
-void ba_init(bitArray* arr)
+/*Initialize bit array. */
+void ba_init(bitArray *arr)
 {
     arr->capacity = 0;
     arr->data = NULL;
 #ifndef GX_DLMS_MICROCONTROLLER
     arr->position = 0;
-#endif //GX_DLMS_MICROCONTROLLER
+#endif /*GX_DLMS_MICROCONTROLLER */
     arr->size = 0;
 }
 
-
-char ba_isAttached(bitArray* arr)
+char ba_isAttached(bitArray *arr)
 {
     return (arr->capacity & 0x8000) == 0x8000;
 }
 
-uint16_t ba_getCapacity(bitArray* arr)
+uint16_t ba_getCapacity(bitArray *arr)
 {
     return arr->capacity & 0x7FFF;
 }
 
-uint16_t ba_size(bitArray* bb)
+uint16_t ba_size(bitArray *bb)
 {
     return bb != 0 ? bb->size : 0;
 }
 
 void ba_attach(
-    bitArray* arr,
-    unsigned char* value,
+    bitArray *arr,
+    unsigned char *value,
     uint16_t count,
     uint16_t capacity)
 {
@@ -104,11 +100,11 @@ void ba_attach(
     arr->size = count;
 #ifndef GX_DLMS_MICROCONTROLLER
     arr->position = 0;
-#endif //GX_DLMS_MICROCONTROLLER
+#endif /*GX_DLMS_MICROCONTROLLER */
 }
 
-//Allocate new size for the array in bytes.
-int ba_capacity(bitArray* arr, uint16_t capacity)
+/*Allocate new size for the array in bytes. */
+int ba_capacity(bitArray *arr, uint16_t capacity)
 {
 #ifndef DLMS_IGNORE_MALLOC
     if (!ba_isAttached(arr))
@@ -125,7 +121,7 @@ int ba_capacity(bitArray* arr, uint16_t capacity)
         {
             if (arr->data == NULL)
             {
-                arr->data = (unsigned char*)gxmalloc(ba_getByteCount(capacity));
+                arr->data = (unsigned char *)gxmalloc(ba_getByteCount(capacity));
                 if (arr->data == NULL)
                 {
                     return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -134,19 +130,19 @@ int ba_capacity(bitArray* arr, uint16_t capacity)
             else
             {
 #ifdef gxrealloc
-                //If compiler supports realloc.
-                unsigned char* tmp = (unsigned char*)gxrealloc(arr->data, ba_getByteCount(capacity));
-                //If not enought memory available.
+                /*If compiler supports realloc. */
+                unsigned char *tmp = (unsigned char *)gxrealloc(arr->data, ba_getByteCount(capacity));
+                /*If not enought memory available. */
                 if (tmp == NULL)
                 {
                     return DLMS_ERROR_CODE_OUTOFMEMORY;
                 }
                 arr->data = tmp;
- #else
-                //If compiler doesn't support realloc.
-                unsigned char* old = arr->data;
-                arr->data = (unsigned char*)gxmalloc(ba_getByteCount(capacity));
-                //If not enought memory available.
+#else
+                /*If compiler doesn't support realloc. */
+                unsigned char *old = arr->data;
+                arr->data = (unsigned char *)gxmalloc(ba_getByteCount(capacity));
+                /*If not enought memory available. */
                 if (arr->data == NULL)
                 {
                     arr->data = old;
@@ -154,12 +150,12 @@ int ba_capacity(bitArray* arr, uint16_t capacity)
                 }
                 memcpy(arr->data, old, ba_getByteCount(arr->size));
                 gxfree(old);
- #endif // gxrealloc  
+#endif /* gxrealloc   */
             }
         }
         arr->capacity = capacity;
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     if (ba_getCapacity(arr) < capacity)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -167,17 +163,17 @@ int ba_capacity(bitArray* arr, uint16_t capacity)
     return 0;
 }
 
-//Push new data to the bit array.
-int ba_set(bitArray* arr, unsigned char item)
+/*Push new data to the bit array. */
+int ba_set(bitArray *arr, unsigned char item)
 {
     return ba_setByIndex(arr, arr->size, item);
 }
 
-//Set bit by index.
-int ba_setByIndex(bitArray* arr, uint16_t index, unsigned char item)
+/*Set bit by index. */
+int ba_setByIndex(bitArray *arr, uint16_t index, unsigned char item)
 {
     int byteIndex;
-    //Byte is reset when new item is added.
+    /*Byte is reset when new item is added. */
     unsigned char newItem = arr->size == 0 || getByteIndex(index) > getByteIndex(arr->size - 1);
     if (!ba_isAttached(arr))
     {
@@ -189,7 +185,7 @@ int ba_setByIndex(bitArray* arr, uint16_t index, unsigned char item)
             {
                 return ret;
             }
-            //If we are adding a bit to the higher than next byte.
+            /*If we are adding a bit to the higher than next byte. */
             if (index >= ba_getCapacity(arr))
             {
                 return ba_setByIndex(arr, index, item);
@@ -197,7 +193,7 @@ int ba_setByIndex(bitArray* arr, uint16_t index, unsigned char item)
         }
 #else
         return DLMS_ERROR_CODE_OUTOFMEMORY;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
     if (index >= ba_getCapacity(arr))
     {
@@ -206,13 +202,13 @@ int ba_setByIndex(bitArray* arr, uint16_t index, unsigned char item)
     byteIndex = getByteIndex(index);
     if (item == 0)
     {
-        //Reset value.
+        /*Reset value. */
         if (newItem)
         {
             arr->data[byteIndex] = 0;
             if (index > arr->size)
             {
-                //Reset new data.
+                /*Reset new data. */
                 memset(arr->data + getByteIndex(arr->size), 0, getByteIndex(index - arr->size));
             }
         }
@@ -228,7 +224,7 @@ int ba_setByIndex(bitArray* arr, uint16_t index, unsigned char item)
             arr->data[byteIndex] = (1 << (7 - (index % 8)));
             if (index > arr->size)
             {
-                //Reset new data.
+                /*Reset new data. */
                 memset(arr->data + getByteIndex(arr->size), 0, getByteIndex(index - arr->size));
             }
         }
@@ -245,8 +241,8 @@ int ba_setByIndex(bitArray* arr, uint16_t index, unsigned char item)
 }
 
 int ba_copy(
-    bitArray* target,
-    unsigned char* source,
+    bitArray *target,
+    unsigned char *source,
     uint16_t count)
 {
     int ret = 0;
@@ -259,13 +255,13 @@ int ba_copy(
             target->size = count;
 #ifndef GX_DLMS_MICROCONTROLLER
             target->position = 0;
-#endif //GX_DLMS_MICROCONTROLLER
+#endif /*GX_DLMS_MICROCONTROLLER */
         }
     }
     return ret;
 }
 
-void ba_clear(bitArray* arr)
+void ba_clear(bitArray *arr)
 {
 #ifndef DLMS_IGNORE_MALLOC
     if (!ba_isAttached(arr))
@@ -277,15 +273,15 @@ void ba_clear(bitArray* arr)
         }
         arr->capacity = 0;
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     arr->size = 0;
 #ifndef GX_DLMS_MICROCONTROLLER
     arr->position = 0;
-#endif //GX_DLMS_MICROCONTROLLER
+#endif /*GX_DLMS_MICROCONTROLLER */
 }
 
 #ifndef GX_DLMS_MICROCONTROLLER
-int ba_get(bitArray* arr, unsigned char* value)
+int ba_get(bitArray *arr, unsigned char *value)
 {
     int ret = ba_getByIndex(arr, arr->position, value);
     if (ret == 0)
@@ -294,9 +290,9 @@ int ba_get(bitArray* arr, unsigned char* value)
     }
     return ret;
 }
-#endif //GX_DLMS_MICROCONTROLLER
+#endif /*GX_DLMS_MICROCONTROLLER */
 
-int ba_getByIndex(bitArray* arr, int index, unsigned char* value)
+int ba_getByIndex(bitArray *arr, int index, unsigned char *value)
 {
     char ch;
     if (index >= arr->size)
@@ -308,13 +304,15 @@ int ba_getByIndex(bitArray* arr, int index, unsigned char* value)
     return 0;
 }
 
-int ba_toInteger(bitArray* arr, uint32_t* value)
+int ba_toInteger(bitArray *arr, uint32_t *value)
 {
-    *value = 0;
     unsigned char ch;
     uint32_t tmp;
     uint16_t pos;
     int ret;
+
+    *value = 0;
+
     for (pos = 0; pos != arr->size; ++pos)
     {
         if ((ret = ba_getByIndex(arr, pos, &ch)) != 0)
@@ -329,7 +327,7 @@ int ba_toInteger(bitArray* arr, uint32_t* value)
 }
 
 #ifndef DLMS_IGNORE_MALLOC
-char* ba_toString(bitArray* arr)
+char *ba_toString(bitArray *arr)
 {
     unsigned char ch;
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
@@ -337,7 +335,7 @@ char* ba_toString(bitArray* arr)
 #else
     int pos;
 #endif
-    char* buff = (char*)gxmalloc(arr->size + 1);
+    char *buff = (char *)gxmalloc(arr->size + 1);
     for (pos = 0; pos != arr->size; ++pos)
     {
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
@@ -351,11 +349,11 @@ char* ba_toString(bitArray* arr)
     *(buff + arr->size) = 0;
     return buff;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
 int ba_toString2(
-    gxByteBuffer* bb,
-    bitArray* ba)
+    gxByteBuffer *bb,
+    bitArray *ba)
 {
     unsigned char ch;
     int pos, ret = 0;
@@ -372,4 +370,3 @@ int ba_toString2(
     }
     return ret;
 }
-

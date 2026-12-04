@@ -1,34 +1,31 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #include "../include/gxmem.h"
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
@@ -43,14 +40,14 @@
 #include "../include/bigInteger.h"
 #include "../include/helpers.h"
 
-char bi_isAttached(bigInteger* arr)
+char bi_isAttached(bigInteger *arr)
 {
     if (arr == NULL)
     {
         return 0;
     }
 #if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-    //If byte buffer is attached.
+    /*If byte buffer is attached. */
     return (arr->capacity & 0x80000000) == 0x80000000;
 #else
     return (arr->capacity & 0x8000) == 0x8000;
@@ -59,16 +56,16 @@ char bi_isAttached(bigInteger* arr)
 
 #if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
 int bi_capacity(
-    bigInteger* arr,
+    bigInteger *arr,
     uint32_t capacity)
 #else
 int bi_capacity(
-    bigInteger* arr,
+    bigInteger *arr,
     uint16_t capacity)
 #endif
 {
 #ifndef DLMS_IGNORE_MALLOC
-    //Capacity can't change if it's attached.
+    /*Capacity can't change if it's attached. */
     if (!bi_isAttached(arr))
     {
         if (capacity == 0)
@@ -84,7 +81,7 @@ int bi_capacity(
         {
             if (arr->capacity == 0)
             {
-                arr->data = (uint32_t*)gxmalloc(capacity);
+                arr->data = (uint32_t *)gxmalloc(capacity);
                 if (arr->data == NULL)
                 {
                     return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -93,19 +90,19 @@ int bi_capacity(
             else
             {
 #ifdef gxrealloc
-                //If compiler supports realloc.
-                uint32_t* tmp = (uint32_t*)gxrealloc(arr->data, capacity);
-                //If not enought memory available.
+                /*If compiler supports realloc. */
+                uint32_t *tmp = (uint32_t *)gxrealloc(arr->data, capacity);
+                /*If not enought memory available. */
                 if (tmp == NULL)
                 {
                     return DLMS_ERROR_CODE_OUTOFMEMORY;
                 }
                 arr->data = tmp;
 #else
-                //If compiler doesn't support realloc.
-                uint32_t* old = arr->data;
-                arr->data = (uint32_t*)gxmalloc(capacity);
-                //If not enought memory available.
+                /*If compiler doesn't support realloc. */
+                uint32_t *old = arr->data;
+                arr->data = (uint32_t *)gxmalloc(capacity);
+                /*If not enought memory available. */
                 if (arr->data == NULL)
                 {
                     arr->data = old;
@@ -113,7 +110,7 @@ int bi_capacity(
                 }
                 memcpy(arr->data, old, arr->size);
                 gxfree(old);
-#endif // gxrealloc       
+#endif /* gxrealloc        */
             }
             if (arr->size > capacity)
             {
@@ -122,7 +119,7 @@ int bi_capacity(
         }
         arr->capacity = capacity;
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     if (bi_getCapacity(arr) < capacity)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -130,31 +127,31 @@ int bi_capacity(
     return DLMS_ERROR_CODE_OK;
 }
 
-uint16_t bi_getCapacity(bigInteger* arr)
+uint16_t bi_getCapacity(bigInteger *arr)
 {
     return arr->capacity & 0x7FFF;
 }
 
-uint16_t bi_size(bigInteger* bb)
+uint16_t bi_size(bigInteger *bb)
 {
     return bb != NULL ? bb->size : 0;
 }
 
-void bi_init(bigInteger* arr)
+void bi_init(bigInteger *arr)
 {
     bi_attach(arr, arr->buff, 0, sizeof(arr->buff));
     arr->isNegative = 0;
 }
 
-void bi_append(bigInteger* arr, uint32_t value)
+void bi_append(bigInteger *arr, uint32_t value)
 {
     arr->data[arr->size] = value;
     ++arr->size;
 }
 
 int bi_attach(
-    bigInteger* arr,
-    uint32_t* value,
+    bigInteger *arr,
+    uint32_t *value,
     uint16_t count,
     uint16_t capacity)
 {
@@ -174,8 +171,8 @@ int bi_attach(
 }
 
 int bi_addRange(
-    bigInteger* arr,
-    const uint32_t* values, uint16_t count)
+    bigInteger *arr,
+    const uint32_t *values, uint16_t count)
 {
     if ((arr->size + count) > bi_getCapacity(arr))
     {
@@ -186,23 +183,25 @@ int bi_addRange(
     return 0;
 }
 
-int bi_add(bigInteger* arr, const uint32_t value)
+int bi_add(bigInteger *arr, const uint32_t value)
 {
     return bi_addRange(arr, &value, 1);
 }
 
-int bi_addValue2(uint32_t* list,
-    uint16_t length,
-    uint32_t value,
-    uint16_t index)
+int bi_addValue2(uint32_t *list,
+                 uint16_t length,
+                 uint32_t value,
+                 uint16_t index)
 {
     uint64_t tmp;
     if (index < length)
     {
+        uint32_t reminer;
+
         tmp = list[index];
         tmp += value;
         list[index] = (uint32_t)tmp;
-        uint32_t reminer = (uint32_t)(tmp >> 32);
+        reminer = (uint32_t)(tmp >> 32);
         if (reminer > 0)
         {
             bi_addValue2(list, length, reminer, index + 1);
@@ -215,28 +214,43 @@ int bi_addValue2(uint32_t* list,
     return 0;
 }
 
-unsigned char bi_isZero(bigInteger* arr)
+unsigned char bi_isZero(bigInteger *arr)
 {
     uint32_t pos;
-    for (pos = 0; pos < arr->size; ++pos) if (arr->data[pos]) return 0;
+    for (pos = 0; pos < arr->size; ++pos)
+    {
+        if (arr->data[pos])
+        {
+            return 0;
+        }
+    }
     return 1;
 }
 
-unsigned char bi_isEven(bigInteger* arr)
+unsigned char bi_isEven(bigInteger *arr)
 {
     return arr->size != 0 &&
-        arr->data[0] % 2 == 0;
+           arr->data[0] % 2 == 0;
 }
 
-unsigned char bi_isOne(bigInteger* arr)
+unsigned char bi_isOne(bigInteger *arr)
 {
     uint32_t pos;
-    if (arr->size == 0 || arr->data[0] != 1) return 0;
-    for (pos = 1; pos < arr->size; ++pos) if (arr->data[pos]) return 0;
+    if (arr->size == 0 || arr->data[0] != 1)
+    {
+        return 0;
+    }
+    for (pos = 1; pos < arr->size; ++pos)
+    {
+        if (arr->data[pos])
+        {
+            return 0;
+        }
+    }
     return 1;
 }
 
-int bi_toArray(bigInteger* arr, gxByteBuffer* data)
+int bi_toArray(bigInteger *arr, gxByteBuffer *data)
 {
     int ret = 0;
     uint32_t pos;
@@ -259,7 +273,7 @@ int bi_toArray(bigInteger* arr, gxByteBuffer* data)
     return ret;
 }
 
-void bi_or(bigInteger* arr, bigInteger* value)
+void bi_or(bigInteger *arr, bigInteger *value)
 {
     uint32_t pos;
     if (arr->size < value->size)
@@ -272,12 +286,12 @@ void bi_or(bigInteger* arr, bigInteger* value)
     }
 }
 
-int bi_compare(bigInteger* arr, bigInteger* value)
+int bi_compare(bigInteger *arr, bigInteger *value)
 {
     int ret = 0;
     if (arr->isNegative != value->isNegative)
     {
-        //If other value is isNegative.
+        /*If other value is isNegative. */
         if (arr->isNegative)
         {
             ret = -1;
@@ -293,16 +307,18 @@ int bi_compare(bigInteger* arr, bigInteger* value)
     }
     else
     {
+        int cntB;
+
         int cntA = (int)arr->size;
         cntA -= 1;
-        //Skip zero values.
+        /*Skip zero values. */
         while (cntA != -1 && arr->data[cntA] == 0)
         {
             --cntA;
         }
-        int cntB = (int)value->size;
+        cntB = (int)value->size;
         cntB -= 1;
-        //Skip zero values.
+        /*Skip zero values. */
         while (cntB != -1 && value->data[cntB] == 0)
         {
             --cntB;
@@ -336,7 +352,7 @@ int bi_compare(bigInteger* arr, bigInteger* value)
     return ret;
 }
 
-int bi_compareValue(bigInteger* arr, uint32_t value)
+int bi_compareValue(bigInteger *arr, uint32_t value)
 {
     if (arr->size == 0)
     {
@@ -349,7 +365,7 @@ int bi_compareValue(bigInteger* arr, uint32_t value)
     return arr->data[0] < value ? -1 : 1;
 }
 
-int bi_addBigInteger(bigInteger* arr, bigInteger* value)
+int bi_addBigInteger(bigInteger *arr, bigInteger *value)
 {
     if (value->isNegative)
     {
@@ -359,21 +375,26 @@ int bi_addBigInteger(bigInteger* arr, bigInteger* value)
     }
     else
     {
+        uint64_t overflow;
+
         while (arr->size < value->size)
         {
             bi_add(arr, 0);
         }
-        uint64_t overflow = 0;
-        for (uint32_t pos = 0; pos != arr->size; ++pos)
+        overflow = 0;
         {
-            uint64_t tmp = arr->data[pos];
-            if (pos < value->size)
+            uint32_t pos;
+            for (pos = 0; pos != arr->size; ++pos)
             {
-                tmp += value->data[pos];
+                uint64_t tmp = arr->data[pos];
+                if (pos < value->size)
+                {
+                    tmp += value->data[pos];
+                }
+                tmp += overflow;
+                arr->data[pos] = (uint32_t)tmp;
+                overflow = tmp >> 32;
             }
-            tmp += overflow;
-            arr->data[pos] = (uint32_t)tmp;
-            overflow = tmp >> 32;
         }
         if (overflow != 0)
         {
@@ -383,7 +404,7 @@ int bi_addBigInteger(bigInteger* arr, bigInteger* value)
     return 0;
 }
 
-int bi_fromByteBuffer(bigInteger* value, gxByteBuffer* bb)
+int bi_fromByteBuffer(bigInteger *value, gxByteBuffer *bb)
 {
     int ret = 0;
     uint32_t tmp;
@@ -438,7 +459,7 @@ int bi_fromByteBuffer(bigInteger* value, gxByteBuffer* bb)
     return ret;
 }
 
-void bi_sub(bigInteger* arr, bigInteger* value)
+void bi_sub(bigInteger *arr, bigInteger *value)
 {
     int c = bi_compare(arr, value);
     if (c == 0)
@@ -449,7 +470,7 @@ void bi_sub(bigInteger* arr, bigInteger* value)
     {
         if (!value->isNegative && !arr->isNegative)
         {
-            //If biger value is decreased from smaller value.
+            /*If biger value is decreased from smaller value. */
             bigInteger tmp;
             bi_init(&tmp);
             bi_addBigInteger(&tmp, value);
@@ -461,7 +482,7 @@ void bi_sub(bigInteger* arr, bigInteger* value)
         }
         else
         {
-            //If isNegative value is decreased from the value.
+            /*If isNegative value is decreased from the value. */
             unsigned char ret = value->isNegative;
             value->isNegative = 0;
             bi_addBigInteger(arr, value);
@@ -482,38 +503,41 @@ void bi_sub(bigInteger* arr, bigInteger* value)
             }
             else
             {
+                unsigned char borrow;
+                uint64_t tmp;
+                uint32_t pos;
+
                 while (arr->size < value->size)
                 {
                     bi_add(arr, (uint32_t)0);
                 }
-                unsigned char borrow = 0;
-                uint64_t tmp;
-                uint32_t pos;
+                borrow = 0;
+
                 for (pos = 0; pos != value->size; ++pos)
                 {
                     tmp = arr->data[pos];
-                    tmp += 0x100000000;
+                    tmp += ((uint64_t)0xFFFFFFFFUL + 1);
                     tmp -= value->data[pos];
                     tmp -= borrow;
                     arr->data[pos] = (uint32_t)tmp;
-                    borrow = (unsigned char)((tmp < 0x100000000) ? 1 : 0);
+                    borrow = (unsigned char)((tmp < ((uint64_t)0xFFFFFFFFUL + 1)) ? 1 : 0);
                 }
                 if (borrow != 0)
                 {
                     for (; pos != arr->size; ++pos)
                     {
                         tmp = arr->data[pos];
-                        tmp += 0x100000000;
+                        tmp += ((uint64_t)0xFFFFFFFFUL + 1);
                         tmp -= borrow;
                         arr->data[pos] = (uint32_t)tmp;
-                        borrow = (unsigned char)((tmp < 0x100000000) ? 1 : 0);
+                        borrow = (unsigned char)((tmp < ((uint64_t)0xFFFFFFFFUL + 1)) ? 1 : 0);
                         if (borrow == 0)
                         {
                             break;
                         }
                     }
                 }
-                //Remove empty last item(s).
+                /*Remove empty last item(s). */
                 while (arr->size != 1 && arr->data[arr->size - 1] == 0)
                 {
                     --arr->size;
@@ -523,7 +547,7 @@ void bi_sub(bigInteger* arr, bigInteger* value)
     }
 }
 
-int bi_multiply(bigInteger* arr, bigInteger* value)
+int bi_multiply(bigInteger *arr, bigInteger *value)
 {
     if (bi_isZero(value) || bi_isZero(arr))
     {
@@ -531,33 +555,42 @@ int bi_multiply(bigInteger* arr, bigInteger* value)
     }
     else if (!bi_isOne(value))
     {
+        uint32_t ret[BIG_INTERER_CAPACITY];
+        uint32_t overflow;
+        uint32_t index;
+
         int ret2;
         uint16_t lenght = 1 + value->size + arr->size;
         bi_capacity(arr, lenght);
-        uint32_t ret[BIG_INTERER_CAPACITY];
         memset(ret, 0, BIG_INTERER_CAPACITY * sizeof(uint32_t));
-        uint32_t overflow = 0;
-        uint32_t index = 0;
-        for (uint32_t i = 0; i != value->size; ++i)
+        overflow = 0;
+        index = 0;
         {
-            overflow = 0;
-            for (uint32_t j = 0; j != arr->size; ++j)
+            uint32_t i;
+            for (i = 0; i != value->size; ++i)
             {
-                uint64_t result = value->data[i];
-                result *= arr->data[j];
-                result += overflow;
-                overflow = (uint32_t)(result >> 32);
-                index = i + j;
-                if ((ret2 = bi_addValue2(ret, lenght, (uint32_t)result, index)) != 0)
+                overflow = 0;
                 {
-                    return ret2;
+                    uint32_t j;
+                    for (j = 0; j != arr->size; ++j)
+                    {
+                        uint64_t result = value->data[i];
+                        result *= arr->data[j];
+                        result += overflow;
+                        overflow = (uint32_t)(result >> 32);
+                        index = i + j;
+                        if ((ret2 = bi_addValue2(ret, lenght, (uint32_t)result, index)) != 0)
+                        {
+                            return ret2;
+                        }
+                    }
                 }
-            }
-            if (overflow > 0)
-            {
-                if ((ret2 = bi_addValue2(ret, lenght, overflow, 1 + index)) != 0)
+                if (overflow > 0)
                 {
-                    return ret2;
+                    if ((ret2 = bi_addValue2(ret, lenght, overflow, 1 + index)) != 0)
+                    {
+                        return ret2;
+                    }
                 }
             }
         }
@@ -579,13 +612,13 @@ int bi_multiply(bigInteger* arr, bigInteger* value)
     }
     else if (arr->isNegative)
     {
-        //If both values are isNegative.
+        /*If both values are isNegative. */
         arr->isNegative = 0;
     }
     return 0;
 }
 
-void bi_multiplyInt32(bigInteger* arr, int32_t value)
+void bi_multiplyInt32(bigInteger *arr, int32_t value)
 {
     if (value == 0 || bi_isZero(arr))
     {
@@ -593,12 +626,14 @@ void bi_multiplyInt32(bigInteger* arr, int32_t value)
     }
     else if (value != 1)
     {
+        uint32_t ret[BIG_INTERER_CAPACITY];
+        uint32_t overflow;
+        uint32_t index;
+
         uint16_t lenght = 1 + 1 + arr->size;
         bi_capacity(arr, lenght);
-        uint32_t ret[BIG_INTERER_CAPACITY];
         memset(ret, 0, BIG_INTERER_CAPACITY * sizeof(uint32_t));
-        uint32_t overflow = 0;
-        uint32_t index;
+        overflow = 0;
         for (index = 0; index != arr->size; ++index)
         {
             uint64_t result = value;
@@ -626,14 +661,14 @@ void bi_multiplyInt32(bigInteger* arr, int32_t value)
     }
     else if (value < 0 && arr->isNegative)
     {
-        //If both values are isNegative.
+        /*If both values are isNegative. */
         arr->isNegative = 0;
     }
 }
 
-void bi_lshift(bigInteger* arr, uint32_t amount)
+void bi_lshift(bigInteger *arr, uint32_t amount)
 {
-    //Move dwords.
+    /*Move dwords. */
     uint16_t dwshift = (uint16_t)(amount / (8 * sizeof(uint32_t)));
     if (dwshift != 0)
     {
@@ -645,13 +680,16 @@ void bi_lshift(bigInteger* arr, uint32_t amount)
     if (amount != 0)
     {
         uint32_t overflow = 0;
-        for (uint32_t pos = 0; pos != arr->size; ++pos)
         {
-            uint64_t tmp = arr->data[pos];
-            tmp <<= amount;
-            tmp |= overflow;
-            arr->data[pos] = (uint32_t)tmp;
-            overflow = (uint32_t)(tmp >> 32);
+            uint32_t pos;
+            for (pos = 0; pos != arr->size; ++pos)
+            {
+                uint64_t tmp = arr->data[pos];
+                tmp <<= amount;
+                tmp |= overflow;
+                arr->data[pos] = (uint32_t)tmp;
+                overflow = (uint32_t)(tmp >> 32);
+            }
         }
         if (overflow != 0)
         {
@@ -660,28 +698,30 @@ void bi_lshift(bigInteger* arr, uint32_t amount)
     }
 }
 
-void bi_rshift(bigInteger* arr, uint32_t amount)
+void bi_rshift(bigInteger *arr, uint32_t amount)
 {
     while (amount > 8 * sizeof(uint32_t))
     {
         bi_rshift(arr, 8 * sizeof(uint32_t));
-        //--m_Count;
+        /*--m_Count; */
         amount -= 8 * sizeof(uint32_t);
     }
     if (amount != 0)
     {
+        uint32_t cnt;
+
         int pos;
         uint64_t overflow = 0;
         uint32_t mask = (uint32_t)0xFFFFFFFF;
         mask = mask >> (32 - amount);
-        uint32_t cnt = arr->size - 1;
+        cnt = arr->size - 1;
         for (pos = cnt; pos != -1; --pos)
         {
             uint64_t tmp = arr->data[pos];
             arr->data[pos] = (uint32_t)((tmp >> amount) | overflow);
             overflow = (tmp & mask) << (32 - amount);
         }
-        //Remove last item if it's empty.
+        /*Remove last item if it's empty. */
         while (arr->size != 1 && arr->data[cnt] == 0)
         {
             --arr->size;
@@ -690,7 +730,7 @@ void bi_rshift(bigInteger* arr, uint32_t amount)
     }
 }
 
-int bi_clear(bigInteger* arr)
+int bi_clear(bigInteger *arr)
 {
     if (arr == NULL)
     {
@@ -701,7 +741,7 @@ int bi_clear(bigInteger* arr)
     return 0;
 }
 
-int bi_copy(bigInteger* target, bigInteger* source)
+int bi_copy(bigInteger *target, bigInteger *source)
 {
     if (target->capacity < source->capacity)
     {
@@ -713,7 +753,7 @@ int bi_copy(bigInteger* target, bigInteger* source)
     return 0;
 }
 
-void bi_pow(bigInteger* arr, uint32_t exponent)
+void bi_pow(bigInteger *arr, uint32_t exponent)
 {
     if (exponent != 1)
     {
@@ -734,47 +774,82 @@ void bi_pow(bigInteger* arr, uint32_t exponent)
 }
 
 /* Binary long division, including equal operands and leading zero words. */
-static void bi_divide(bigInteger* arr, bigInteger* divisor, unsigned char remainder)
+static void bi_divide(bigInteger *arr, bigInteger *divisor, unsigned char remainder)
 {
     bigInteger rem, quotient, magnitude;
     uint16_t bits, index;
     unsigned char negative = arr->isNegative;
-    bi_init(&rem); bi_init(&quotient); bi_init(&magnitude);
-    bi_copy(&magnitude, arr); magnitude.isNegative = 0;
-    if (bi_isZero(divisor)) { bi_clear(arr); return; }
+    bi_init(&rem);
+    bi_init(&quotient);
+    bi_init(&magnitude);
+    bi_copy(&magnitude, arr);
+    magnitude.isNegative = 0;
+    if (bi_isZero(divisor))
+    {
+        bi_clear(arr);
+        return;
+    }
     bits = bi_getUsedBits(&magnitude);
-    for (index = bits; index > 0; --index) {
+    for (index = bits; index > 0; --index)
+    {
         bi_lshift(&rem, 1);
-        if (bi_isBitSet(&magnitude, index - 1)) {
-            if (rem.size == 0) bi_append(&rem, 1); else rem.data[0] |= 1;
+        if (bi_isBitSet(&magnitude, index - 1))
+        {
+            if (rem.size == 0)
+            {
+                bi_append(&rem, 1);
+            }
+            else
+            {
+                rem.data[0] |= 1;
+            }
         }
         bi_lshift(&quotient, 1);
-        if (bi_compare(&rem, divisor) >= 0) {
+        if (bi_compare(&rem, divisor) >= 0)
+        {
             bi_sub(&rem, divisor);
-            if (quotient.size == 0) bi_append(&quotient, 1); else quotient.data[0] |= 1;
+            if (quotient.size == 0)
+            {
+                bi_append(&quotient, 1);
+            }
+            else
+            {
+                quotient.data[0] |= 1;
+            }
         }
     }
     bi_copy(arr, remainder ? &rem : &quotient);
-    if (negative && !bi_isZero(arr)) {
-        if (remainder) {
-            bi_copy(&magnitude, divisor); bi_sub(&magnitude, arr); bi_copy(arr, &magnitude);
-        } else arr->isNegative = 1;
+    if (negative && !bi_isZero(arr))
+    {
+        if (remainder)
+        {
+            bi_copy(&magnitude, divisor);
+            bi_sub(&magnitude, arr);
+            bi_copy(arr, &magnitude);
+        }
+        else
+        {
+            arr->isNegative = 1;
+        }
     }
 }
 
-void bi_div(bigInteger* arr, bigInteger* value)
+void bi_div(bigInteger *arr, bigInteger *value)
 {
     bi_divide(arr, value, 0);
 }
 
-int bi_mod(bigInteger* arr, bigInteger* mod)
+int bi_mod(bigInteger *arr, bigInteger *mod)
 {
-    if (bi_isZero(mod)) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    if (bi_isZero(mod))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     bi_divide(arr, mod, 1);
     return 0;
 }
 
-int bi_inv(bigInteger* arr, bigInteger* value)
+int bi_inv(bigInteger *arr, bigInteger *value)
 {
     if (!bi_isZero(arr))
     {
@@ -817,19 +892,29 @@ int bi_inv(bigInteger* arr, bigInteger* value)
     return 0;
 }
 
-uint16_t bi_getUsedBits(bigInteger* bi)
+uint16_t bi_getUsedBits(bigInteger *bi)
 {
     uint16_t words = (uint16_t)bi->size, count;
     uint32_t top;
-    while (words && bi->data[words - 1] == 0) --words;
-    if (!words) return 0;
+    while (words && bi->data[words - 1] == 0)
+    {
+        --words;
+    }
+    if (!words)
+    {
+        return 0;
+    }
     count = (uint16_t)(32 * (words - 1));
     top = bi->data[words - 1];
-    while (top) { ++count; top >>= 1; }
+    while (top)
+    {
+        ++count;
+        top >>= 1;
+    }
     return count;
 }
 
-unsigned char bi_isBitSet(bigInteger* bi, uint16_t index)
+unsigned char bi_isBitSet(bigInteger *bi, uint16_t index)
 {
     uint16_t pos = (uint16_t)(index / 32);
     return pos < bi->size && (bi->data[pos] & ((uint32_t)1 << (index % 32))) != 0;

@@ -1,56 +1,55 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #ifndef ENUMS_H
 #define ENUMS_H
 
+#include "gxcompiler.h"
+
 #include "gxignore.h"
 
-#ifdef  __cplusplus
-extern "C" {
+#ifdef __cplusplus
+extern "C"
+{
 #endif
 
-static const unsigned char DEFAULT_BROADCAST_BLOCK_CIPHER_KEY[] = { 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA };
-static const unsigned char DEFAULT_BLOCK_CIPHER_KEY[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
-static const unsigned char DEFAULT_SYSTEM_TITLE[] = { 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48 };
-static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7,
-                                                            0xD8, 0xD9, 0xDA, 0xDB, 0xDC, 0xDD, 0xDE, 0xDF
-};
+    static const unsigned char DEFAULT_BROADCAST_BLOCK_CIPHER_KEY[] = {0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA};
+    static const unsigned char DEFAULT_BLOCK_CIPHER_KEY[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
+    static const unsigned char DEFAULT_SYSTEM_TITLE[] = {0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48};
+    static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = {0xD0, 0xD1, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7,
+                                                               0xD8, 0xD9, 0xDA, 0xDB, 0xDC, 0xDD, 0xDE, 0xDF};
 
-    // Server sender frame sequence starting number.
-    // This buffer is also used for save challenge.
+    /* Server sender frame sequence starting number. */
+    /* This buffer is also used for save challenge. */
 #define PDU_MAX_HEADER_SIZE 70
 
-#define CIPHERING_HEADER_SIZE 22 //7 + 12 + 3
+#define CIPHERING_HEADER_SIZE 22 /*7 + 12 + 3 */
 
     typedef enum
     {
@@ -61,35 +60,35 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
 
     typedef enum
     {
-        //Connection succeeded.
+        /*Connection succeeded. */
         DLMS_SOURCE_DIAGNOSTIC_NONE = 0,
-        //Connection failed. No reason is given.
+        /*Connection failed. No reason is given. */
         DLMS_SOURCE_DIAGNOSTIC_NO_REASON_GIVEN = 1,
-        //Connection failed. Application context name is not supported.
+        /*Connection failed. Application context name is not supported. */
         DLMS_SOURCE_DIAGNOSTIC_APPLICATION_CONTEXT_NAME_NOT_SUPPORTED = 2,
-        //Client system title is missing.
+        /*Client system title is missing. */
         DLMS_SOURCE_DIAGNOSTIC_CALLING_AP_TITLE_NOT_RECOGNIZED = 3,
-        //Connection failed. No reason is given.
+        /*Connection failed. No reason is given. */
         DLMS_SOURCE_DIAGNOSTIC_CALLING_AP_INVOCATION_IDENTIFIER_NOT_RECOGNIZED = 4,
-        //Connection failed. Calling AE qualifier not recognized.
+        /*Connection failed. Calling AE qualifier not recognized. */
         DLMS_SOURCE_DIAGNOSTIC_CALLING_AE_QUALIFIER_NOT_RECOGNIZED = 5,
-        //Connection failed. Calling AE invocation identifier not recognized.
+        /*Connection failed. Calling AE invocation identifier not recognized. */
         DLMS_SOURCE_DIAGNOSTIC_CALLING_AE_INVOCATION_IDENTIFIER_NOT_RECOGNIZED = 6,
-        //Connection failed. Called AP title not recognized.
+        /*Connection failed. Called AP title not recognized. */
         DLMS_SOURCE_DIAGNOSTIC_CALLED_AP_TITLE_NOT_RECOGNIZED = 7,
-        //Connection failed. Called AP invocation identifier not recognized
+        /*Connection failed. Called AP invocation identifier not recognized */
         DLMS_SOURCE_DIAGNOSTIC_CALLED_AP_INVOCATION_IDENTIFIER_NOT_RECOGNIZED = 8,
-        //Connection failed. Called AE qualifier not recognized.
+        /*Connection failed. Called AE qualifier not recognized. */
         DLMS_SOURCE_DIAGNOSTIC_CALLED_AE_QUALIFIER_NOT_RECOGNIZED = 9,
-        //Connection failed. Called AE invocation identifier not recognized.
+        /*Connection failed. Called AE invocation identifier not recognized. */
         DLMS_SOURCE_DIAGNOSTIC_CALLED_AE_INVOCATION_IDENTIFIER_NOT_RECOGNIZED = 10,
-        //Connection failed.  Authentication mechanism name not recognised.
+        /*Connection failed.  Authentication mechanism name not recognised. */
         DLMS_SOURCE_DIAGNOSTIC_AUTHENTICATION_MECHANISM_NAME_NOT_RECOGNISED = 11,
-        //Connection failed. Authentication mechanism name required.
+        /*Connection failed. Authentication mechanism name required. */
         DLMS_SOURCE_DIAGNOSTIC_AUTHENTICATION_MECHANISM_NAME_REQUIRED = 12,
-        //Connection failed. Authentication failure.
+        /*Connection failed. Authentication failure. */
         DLMS_SOURCE_DIAGNOSTIC_AUTHENTICATION_FAILURE = 13,
-        //Connection failed. Authentication required.
+        /*Connection failed. Authentication required. */
         DLMS_SOURCE_DIAGNOSTIC_AUTHENTICATION_REQUIRED = 14
     } DLMS_SOURCE_DIAGNOSTIC;
 
@@ -98,19 +97,19 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_ACSE_SERVICE_PROVIDER_NULL = 0,
         DLMS_ACSE_SERVICE_PROVIDER_NO_REASON_GIVEN = 1,
         DLMS_ACSE_SERVICE_PROVIDER_NO_COMMON_ACSE_VERSION = 2
-    }DLMS_ACSE_SERVICE_PROVIDER;
+    } DLMS_ACSE_SERVICE_PROVIDER;
 
-    // Defines whether or not the device has been assigned an address
-    // since last power up of the device.
+    /* Defines whether or not the device has been assigned an address */
+    /* since last power up of the device. */
     typedef enum
     {
-        // Not assigned an address yet.
+        /* Not assigned an address yet. */
         DLMS_ADDRESS_STATE_NONE,
-        // Assigned an address either by manual setting, or by automated method.
+        /* Assigned an address either by manual setting, or by automated method. */
         DLMS_ADDRESS_STATE_ASSIGNED
     } DLMS_ADDRESS_STATE;
 
-    // Security policy Enforces authentication and/or encryption algorithm provided with security_suite.
+    /* Security policy Enforces authentication and/or encryption algorithm provided with security_suite. */
     typedef enum
     {
         /*
@@ -155,7 +154,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_SECURITY_POLICY_DIGITALLY_SIGNED_RESPONSE = 0x80
     } DLMS_SECURITY_POLICY;
 
-    //Security suite Specifies authentication, encryption and key wrapping algorithm.
+    /*Security suite Specifies authentication, encryption and key wrapping algorithm. */
     typedef enum
     {
         /*
@@ -232,14 +231,14 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_DATA_PROTECTION_IDENTIFIED_KEY_TYPE_UNICAST_ENCRYPTION,
         /*Global broadcast encryption key.*/
         DLMS_DATA_PROTECTION_IDENTIFIED_KEY_TYPE_BROADCAST_ENCRYPTION
-    }DLMS_DATA_PROTECTION_IDENTIFIED_KEY_TYPE;
+    } DLMS_DATA_PROTECTION_IDENTIFIED_KEY_TYPE;
 
     /*Data protection wrapped key types.*/
     typedef enum
     {
         /*Master key.*/
         DLMS_DATA_PROTECTION_WRAPPED_KEY_TYPE_MASTER_KEY = 0
-    }DLMS_DATA_PROTECTION_WRAPPED_KEY_TYPE;
+    } DLMS_DATA_PROTECTION_WRAPPED_KEY_TYPE;
 
     /*Enumerates data protection key types.*/
     typedef enum
@@ -250,7 +249,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_DATA_PROTECTION_KEY_TYPE_WRAPPED,
         /*Agreed.*/
         DLMS_DATA_PROTECTION_KEY_TYPE_AGREED
-    }DLMS_DATA_PROTECTION_KEY_TYPE;
+    } DLMS_DATA_PROTECTION_KEY_TYPE;
 
     typedef enum
     {
@@ -263,34 +262,34 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_CLOCK_STATUS_RESERVED3 = 0x20,
         DLMS_CLOCK_STATUS_RESERVED4 = 0x40,
         DLMS_CLOCK_STATUS_DAYLIGHT_SAVE_ACTIVE = 0x80,
-        //Skip clock status on write.
+        /*Skip clock status on write. */
         DLMS_CLOCK_STATUS_SKIP = 0xFF
     } DLMS_CLOCK_STATUS;
 
-    // DataType extra info.
+    /* DataType extra info. */
     typedef enum
     {
-        // No extra info.
+        /* No extra info. */
         DLMS_DATE_TIME_EXTRA_INFO_NONE = 0x0,
-        // Daylight savings begin.
+        /* Daylight savings begin. */
         DLMS_DATE_TIME_EXTRA_INFO_DST_BEGIN = 0x1,
-        // Daylight savings end.
+        /* Daylight savings end. */
         DLMS_DATE_TIME_EXTRA_INFO_DST_END = 0x2,
-        // Last day of month.
+        /* Last day of month. */
         DLMS_DATE_TIME_EXTRA_INFO_LAST_DAY = 0x4,
-        // 2nd last day of month
-        DLMS_DATE_TIME_EXTRA_INFO_LAST_DAY2 = 0x8,
-    }DLMS_DATE_TIME_EXTRA_INFO;
+        /* 2nd last day of month */
+        DLMS_DATE_TIME_EXTRA_INFO_LAST_DAY2 = 0x8
+    } DLMS_DATE_TIME_EXTRA_INFO;
 
     /*
      * Used priority.
      */
     typedef enum
     {
-        // Normal priority.
+        /* Normal priority. */
         DLMS_PRIORITY_NORMAL = 0,
 
-        // High priority.
+        /* High priority. */
         DLMS_PRIORITY_HIGH = 1
     } DLMS_PRIORITY;
 
@@ -312,10 +311,8 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_OBJECT_TYPE_CLOCK = 8,
 #ifndef DLMS_IGNORE_SCRIPT_TABLE
         DLMS_OBJECT_TYPE_SCRIPT_TABLE = 9,
-#endif //DLMS_IGNORE_SCRIPT_TABLE
-#ifndef DLMS_IGNORE_SCHEDULE
+#endif /*DLMS_IGNORE_SCRIPT_TABLE */
         DLMS_OBJECT_TYPE_SCHEDULE = 10,
-#endif //DLMS_IGNORE_SCHEDULE
         DLMS_OBJECT_TYPE_SPECIAL_DAYS_TABLE = 11,
         DLMS_OBJECT_TYPE_ASSOCIATION_SHORT_NAME = 12,
         DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME = 15,
@@ -332,10 +329,10 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_OBJECT_TYPE_MODEM_CONFIGURATION = 27,
 #ifndef DLMS_IGNORE_SCRIPT_AUTO_ANSWER
         DLMS_OBJECT_TYPE_AUTO_ANSWER = 28,
-#endif //DLMS_IGNORE_SCRIPT_AUTO_ANSWER
+#endif /*DLMS_IGNORE_SCRIPT_AUTO_ANSWER */
 #ifndef DLMS_IGNORE_SCRIPT_AUTO_CONNECT
         DLMS_OBJECT_TYPE_AUTO_CONNECT = 29,
-#endif //DLMS_IGNORE_SCRIPT_AUTO_CONNECT
+#endif /*DLMS_IGNORE_SCRIPT_AUTO_CONNECT */
         DLMS_OBJECT_TYPE_TCP_UDP_SETUP = 41,
         DLMS_OBJECT_TYPE_IP4_SETUP = 42,
         DLMS_OBJECT_TYPE_MAC_ADDRESS_SETUP = 43,
@@ -469,25 +466,25 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         */
         DLMS_OBJECT_TYPE_FUNCTION_CONTROL = 122,
 
-        // Communication port protection.
+        /* Communication port protection. */
         DLMS_OBJECT_TYPE_COMMUNICATION_PORT_PROTECTION = 124,
 
-        // LTE monitoring.
+        /* LTE monitoring. */
         DLMS_OBJECT_TYPE_LTE_MONITORING = 151,
 
-        // CoAP setup.
+        /* CoAP setup. */
         DLMS_OBJECT_TYPE_COAP_SETUP = 152,
 
-        // CoAP diagnostic.
+        /* CoAP diagnostic. */
         DLMS_OBJECT_TYPE_COAP_DIAGNOSTIC = 153,
 
-        // G3-PLC Hybrid RF MAC layer counters.
+        /* G3-PLC Hybrid RF MAC layer counters. */
         DLMS_OBJECT_TYPE_G3_PLC_HYBRID_RF_MAC_LAYER_COUNTERS = 160,
 
-        // G3-PLC Hybrid RF MAC setup.
+        /* G3-PLC Hybrid RF MAC setup. */
         DLMS_OBJECT_TYPE_G3_PLC_HYBRID_RF_MAC_SETUP = 161,
 
-        // G3-PLC Hybrid 6LoWPAN adaptation layer setup.
+        /* G3-PLC Hybrid 6LoWPAN adaptation layer setup. */
         DLMS_OBJECT_TYPE_G3_PLC_HYBRID_6LOWPAN_ADAPTATION_LAYER_SETUP = 162,
 
         /*
@@ -513,8 +510,32 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_OBJECT_TYPE_CHARGE = 113,
         DLMS_OBJECT_TYPE_TOKEN_GATEWAY = 115,
         DLMS_OBJECT_TYPE_ARRAY_MANAGER = 123,
-        // Tariff Plan (Piano Tariffario) is used in Italian standard UNI/TS 11291-11.
-        DLMS_OBJECT_TYPE_TARIFF_PLAN = 8192,
+        /* Tariff Plan (Piano Tariffario) is used in Italian standard UNI/TS 11291-11. */
+        DLMS_OBJECT_TYPE_MEASUREMENT_DATA_MONITORING = 66,
+        DLMS_OBJECT_TYPE_SENSOR_MANAGER = 67,
+        DLMS_OBJECT_TYPE_IEC_62055_41_ATTRIBUTES = 116,
+        DLMS_OBJECT_TYPE_ATTESTATION = 170,
+
+        DLMS_OBJECT_TYPE_ISO_IEC_14908_IDENTIFICATION = 130,
+        DLMS_OBJECT_TYPE_ISO_IEC_14908_PROTOCOL_SETUP = 131,
+        DLMS_OBJECT_TYPE_ISO_IEC_14908_STATUS = 132,
+        DLMS_OBJECT_TYPE_ISO_IEC_14908_DIAGNOSTIC = 133,
+        DLMS_OBJECT_TYPE_HS_PLC_MAC_SETUP = 140,
+        DLMS_OBJECT_TYPE_HS_PLC_CPAS_SETUP = 141,
+        DLMS_OBJECT_TYPE_HS_PLC_IP_SSAS_SETUP = 142,
+        DLMS_OBJECT_TYPE_HS_PLC_HDLC_SSAS_SETUP = 143,
+
+        DLMS_OBJECT_TYPE_WI_SUN_SETUP = 95,
+        DLMS_OBJECT_TYPE_WI_SUN_DIAGNOSTIC = 96,
+        DLMS_OBJECT_TYPE_RPL_DIAGNOSTIC = 97,
+        DLMS_OBJECT_TYPE_MPL_DIAGNOSTIC = 98,
+        DLMS_OBJECT_TYPE_ZIG_BEE_TUNNEL_SETUP = 105,
+        DLMS_OBJECT_TYPE_SCHC_LPWAN_SETUP = 126,
+        DLMS_OBJECT_TYPE_SCHC_LPWAN_DIAGNOSTIC = 127,
+        DLMS_OBJECT_TYPE_LORA_WAN_SETUP = 128,
+        DLMS_OBJECT_TYPE_LORA_WAN_DIAGNOSTIC = 129,
+
+        DLMS_OBJECT_TYPE_TARIFF_PLAN = 8192
     } DLMS_OBJECT_TYPE;
 
     typedef enum
@@ -570,21 +591,21 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
 
     typedef enum
     {
-        // <summary>
-        // No access.
-        // </summary>
+        /* <summary> */
+        /* No access. */
+        /* </summary> */
         DLMS_ACCESS_MODE_NONE = 0,
-        // <summary>
-        // The client is allowed only reading from the server.
-        // </summary>
+        /* <summary> */
+        /* The client is allowed only reading from the server. */
+        /* </summary> */
         DLMS_ACCESS_MODE_READ = 1,
-        // <summary>
-        // The client is allowed only writing to the server.
-        // </summary>
+        /* <summary> */
+        /* The client is allowed only writing to the server. */
+        /* </summary> */
         DLMS_ACCESS_MODE_WRITE = 2,
-        // <summary>
-        // The client is allowed both reading from the server and writing to it.
-        // </summary>
+        /* <summary> */
+        /* The client is allowed both reading from the server and writing to it. */
+        /* </summary> */
         DLMS_ACCESS_MODE_READ_WRITE = 3,
         DLMS_ACCESS_MODE_AUTHENTICATED_READ = 4,
         DLMS_ACCESS_MODE_AUTHENTICATED_WRITE = 5,
@@ -611,29 +632,29 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
 #if DLMS_ASSOCIATION_LOGICAL_NAME_VERSION < 3
     typedef DLMS_ACCESS_MODE DLMS_ATTRIBUTE_ACCESS;
 #else
-    typedef DLMS_ACCESS_MODE3 DLMS_ATTRIBUTE_ACCESS;
+typedef DLMS_ACCESS_MODE3 DLMS_ATTRIBUTE_ACCESS;
 #endif
 
     /*The DLMS_METHOD_ACCESS_MODE enumerates the method access modes.*/
     typedef enum
     {
-        // No access.
+        /* No access. */
         DLMS_METHOD_ACCESS_MODE_NONE = 0x0,
-        // Access.
+        /* Access. */
         DLMS_METHOD_ACCESS_MODE_ACCESS = 0x1,
-        // Authenticated Access.
+        /* Authenticated Access. */
         DLMS_METHOD_ACCESS_MODE_AUTHENTICATED_ACCESS = 0x2,
-        // Authenticated request is allowed.
+        /* Authenticated request is allowed. */
         DLMS_METHOD_ACCESS_MODE_AUTHENTICATED_REQUEST = 0x4,
-        // Encrypted request is allowed.
+        /* Encrypted request is allowed. */
         DLMS_METHOD_ACCESS_MODE_ENCRYPTED_REQUEST = 0x8,
-        // Digitally signed request is allowed.
+        /* Digitally signed request is allowed. */
         DLMS_METHOD_ACCESS_MODE_DIGITALLY_SIGNED_REQUEST = 0x10,
-        // Authenticated response is allowed.
+        /* Authenticated response is allowed. */
         DLMS_METHOD_ACCESS_MODE_AUTHENTICATED_RESPONSE = 0x20,
-        // Encrypted response is allowed.
+        /* Encrypted response is allowed. */
         DLMS_METHOD_ACCESS_MODE_ENCRYPTED_RESPONSE = 0x40,
-        // Digitally signed response is allowed.
+        /* Digitally signed response is allowed. */
         DLMS_METHOD_ACCESS_MODE_DIGITALLY_SIGNED_RESPONSE = 0x80
     } DLMS_METHOD_ACCESS_MODE;
 
@@ -643,7 +664,6 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_ASSOCIATION_STATUS_ASSOCIATION_PENDING = 1,
         DLMS_ASSOCIATION_STATUS_ASSOCIATED = 2
     } DLMS_ASSOCIATION_STATUS;
-
 
     /*
      * Enumerates Action request types.
@@ -782,7 +802,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         /*
         * Authentication and Encryption security are used.
         */
-        DLMS_SECURITY_AUTHENTICATION_ENCRYPTION = 0x30,
+        DLMS_SECURITY_AUTHENTICATION_ENCRYPTION = 0x30
     } DLMS_SECURITY;
 
     typedef enum
@@ -1060,14 +1080,12 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Low authentication is used.
         */
         DLMS_AUTHENTICATION_LOW = 1,
-#ifndef DLMS_IGNORE_AES
         /*
         * High authentication is used. Because DLMS/COSEM specification does not
         * specify details of the HLS mechanism we have implemented Indian standard.
         * Texas Instruments also uses this.
         */
         DLMS_AUTHENTICATION_HIGH = 2,
-#endif //DLMS_IGNORE_AES
         /*
         * High authentication is used. Password is hashed with MD5.
         */
@@ -1083,7 +1101,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * High authentication is used. Password is hashed with GMAC.
         */
         DLMS_AUTHENTICATION_HIGH_GMAC = 5,
-#endif //DLMS_IGNORE_HIGH_GMAC
+#endif /*DLMS_IGNORE_HIGH_GMAC */
 
         /*
         * High authentication is used. Password is hashed with SHA-256.
@@ -1095,12 +1113,12 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_AUTHENTICATION_HIGH_ECDSA = 7
     } DLMS_AUTHENTICATION;
 
-    //Interface type that is used.
+    /*Interface type that is used. */
     typedef enum
     {
-        //General
+        /*General */
         DLMS_INTERFACE_TYPE_HDLC = 0,
-        // IEC 62056-47 COSEM transport layers for IPv4 networks
+        /* IEC 62056-47 COSEM transport layers for IPv4 networks */
         DLMS_INTERFACE_TYPE_WRAPPER = 0x1,
         /**
         * Plain PDU is returned.
@@ -1188,7 +1206,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Write response.
         */
         DLMS_COMMAND_WRITE_RESPONSE = 0xD,
-#endif //DLMS_IGNORE_ASSOCIATION_SHORT_NAME
+#endif /*DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
 
         /*
         * Get request.
@@ -1385,6 +1403,8 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * General ciphering.
         */
         DLMS_COMMAND_GENERAL_CIPHERING = 0xDD,
+        /** General-signing APDU carrying an ECDSA protected xDLMS service. */
+        DLMS_COMMAND_GENERAL_SIGNING = 0xDF,
 
         /*
         * Ded get request.
@@ -1454,7 +1474,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         /*Final unnumbered information UI*/
         DLMS_COMMAND_UNNUMBERED_INFORMATION_UI_FINAL = 0x13,
 
-#endif //DLMS_IGNORE_HIGH_GMAC
+#endif /*DLMS_IGNORE_HIGH_GMAC */
         /*
         * Request message from client to gateway.
         */
@@ -1465,17 +1485,17 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         */
         DLMS_COMMAND_GATEWAY_RESPONSE = 0xE7,
 
-        // PLC discover request.
+        /* PLC discover request. */
         DLMS_COMMAND_DISCOVER_REQUEST = 0x1D,
-        // PLC discover report.
+        /* PLC discover report. */
         DLMS_COMMAND_DISCOVER_REPORT = 0x1E,
-        // PLC register request.
+        /* PLC register request. */
         DLMS_COMMAND_REGISTER_REQUEST = 0x1C,
-        // PLC ping request.
+        /* PLC ping request. */
         DLMS_COMMAND_PING_REQUEST = 0x19,
-        // PLC ping response.
+        /* PLC ping response. */
         DLMS_COMMAND_PING_RESPONSE = 0x1A,
-        // PLC repeat call request.
+        /* PLC repeat call request. */
         DLMS_COMMAND_REPEAT_CALL_REQUEST = 0x1F
     } DLMS_COMMAND;
 
@@ -1560,7 +1580,6 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_APPLICATION_REFERENCE_DECIPHERING_ERROR = 6
     } DLMS_APPLICATION_REFERENCE;
 
-
     /*
      * Definition describes definition errors.
      */
@@ -1643,7 +1662,6 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         */
         DLMS_HARDWARE_RESOURCE_OTHER_RESOURCE_UNAVAILABLE = 4
     } DLMS_HARDWARE_RESOURCE;
-
 
     /*
      * Initiate describes onitiate errors.
@@ -1737,7 +1755,6 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         */
         DLMS_TASK_TI_UNUSABLE = 4
     } DLMS_TASK;
-
 
     /*
      * VdeState error describes Vde state errors.
@@ -2055,7 +2072,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Action conformance bit.
         */
         DLMS_CONFORMANCE_ACTION = 0x800000
-    }DLMS_CONFORMANCE;
+    } DLMS_CONFORMANCE;
 
     typedef enum
     {
@@ -2101,9 +2118,9 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         The IP-Option-length and IP-Option-Data values are specified in STD0005 / RFC 791.
         */
         IP_OPTION_TYPE_INTERNET_TIMESTAMP = 0x44
-    }IP_OPTION_TYPE;
+    } IP_OPTION_TYPE;
 
-    // Enumerates Set response types.
+    /* Enumerates Set response types. */
     typedef enum
     {
         /*
@@ -2126,7 +2143,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Set with list response.
         */
         DLMS_SET_RESPONSE_TYPE_WITH_LIST = 5
-    }DLMS_SET_RESPONSE_TYPE;
+    } DLMS_SET_RESPONSE_TYPE;
 
     /*
     * Enumerates all Unit constants.
@@ -2614,14 +2631,14 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * No Unit.
         */
         DLMS_UNIT_NO_UNIT = 255
-    }DLMS_UNIT;
-
+    } DLMS_UNIT;
 
     /*
     * Specifies trace levels.
     *
     */
-    typedef enum {
+    typedef enum
+    {
         /*
         * Output no tracing and debugging messages.
         */
@@ -2646,13 +2663,13 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Output all debugging and tracing messages.
         */
         GX_TRACE_LEVEL_VERBOSE
-    }GX_TRACE_LEVEL;
-
+    } GX_TRACE_LEVEL;
 
     /*
     * Defines the GSM status.
     */
-    typedef enum {
+    typedef enum
+    {
         /*
         * Not registered.
         */
@@ -2678,13 +2695,13 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Registered, roaming.
         */
         DLMS_GSM_STATUS_ROAMING
-    }DLMS_GSM_STATUS;
-
+    } DLMS_GSM_STATUS;
 
     /*
     * GSM circuit switced status.
     */
-    typedef enum {
+    typedef enum
+    {
         /*
         * Inactive.
         */
@@ -2697,13 +2714,13 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Active.
         */
         DLMS_GSM_CIRCUIT_SWITCH_STATUS_ACTIVE
-    }DLMS_GSM_CIRCUIT_SWITCH_STATUS;
-
+    } DLMS_GSM_CIRCUIT_SWITCH_STATUS;
 
     /*
     * Packet switched status of the modem.
     */
-    typedef enum {
+    typedef enum
+    {
         /*
         * Inactive
         */
@@ -2732,7 +2749,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * CDMA
         */
         DLMS_GSM_PACKET_SWITCH_STATUS_CDMA
-    }DLMS_GSM_PACKET_SWITCH_STATUS;
+    } DLMS_GSM_PACKET_SWITCH_STATUS;
 
     /*
     * Enumerates payment Modes.<br/>
@@ -2749,7 +2766,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Prepayment mode.
         */
         DLMS_ACCOUNT_PAYMENT_MODE_PREPAYMENT = 2
-    }DLMS_ACCOUNT_PAYMENT_MODE;
+    } DLMS_ACCOUNT_PAYMENT_MODE;
 
     /*
     * Enumerates account status modes.<br/>
@@ -2770,14 +2787,15 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Account closed.
         */
         DLMS_ACCOUNT_STATUS_CLOSED = 3
-    }DLMS_ACCOUNT_STATUS;
+    } DLMS_ACCOUNT_STATUS;
 
     /*
 * Enumerates account credit status modes.<br/>
 * Online help:<br/>
 * http://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 */
-    typedef enum {
+    typedef enum
+    {
         /*
         * In credit.
         */
@@ -2821,14 +2839,15 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Reserved.
         */
         DLMS_ACCOUNT_CREDIT_STATUS_RESERVED = 0x80
-    }DLMS_ACCOUNT_CREDIT_STATUS;
+    } DLMS_ACCOUNT_CREDIT_STATUS;
 
     /*
     * Enumerates payment Modes.<br/>
     * Online help:<br/>
     * http://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
     */
-    typedef enum {
+    typedef enum
+    {
         /*
         * Time.
         */
@@ -2841,24 +2860,24 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Monetary.
         */
         DLMS_CURRENCY_MONETARY
-    }DLMS_CURRENCY;
+    } DLMS_CURRENCY;
 
     typedef enum
     {
         DLMS_REQUIRED_PROTECTION_NONE = 0,
-        //Authenticated request.
+        /*Authenticated request. */
         DLMS_REQUIRED_PROTECTION_AUTHENTICATED_REQUEST = 0x4,
-        //Encrypted request.
+        /*Encrypted request. */
         DLMS_REQUIRED_PROTECTION_ENCRYPTED_REQUEST = 0x8,
-        //Digitally signed request
+        /*Digitally signed request */
         DLMS_REQUIRED_PROTECTION_DIGITALLY_SIGNED_REQUEST = 0x10,
-        //Authenticated response.
+        /*Authenticated response. */
         DLMS_REQUIRED_PROTECTION_AUTHENTICATED_RESPONSE = 0x20,
-        //Encrypted response.
+        /*Encrypted response. */
         DLMS_REQUIRED_PROTECTION_ENCRYPTED_RESPONSE = 0x40,
-        //Digitally signed response
-        DLMS_REQUIRED_PROTECTION_DIGITALLY_SIGNED_RESPONSE = 0x80,
-    }DLMS_REQUIRED_PROTECTION;
+        /*Digitally signed response */
+        DLMS_REQUIRED_PROTECTION_DIGITALLY_SIGNED_RESPONSE = 0x80
+    } DLMS_REQUIRED_PROTECTION;
 
     typedef enum
     {
@@ -2878,71 +2897,71 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Collect in friendly credit periods.
         */
         DLMS_CREDIT_COLLECTION_CONFIGURATION_FRIENDLY_CREDIT = 0x4
-    }DLMS_CREDIT_COLLECTION_CONFIGURATION;
+    } DLMS_CREDIT_COLLECTION_CONFIGURATION;
 
-    // Enumerates payment Modes.
+    /* Enumerates payment Modes. */
     typedef enum
     {
-        // Credit mode.
+        /* Credit mode. */
         DLMS_PAYMENT_MODE_CREDIT = 1,
 
-        // Prepayment mode.
+        /* Prepayment mode. */
         DLMS_PAYMENT_MODE_PREPAYMENT = 2
-    }DLMS_PAYMENT_MODE;
+    } DLMS_PAYMENT_MODE;
 
-
-    // Enumerates token status codes.
-    //  Online help:<br/>
-    //  http://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSTokenGateway
+    /* Enumerates token status codes. */
+    /*  Online help:<br/> */
+    /*  http://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSTokenGateway */
     typedef enum
     {
-        // Token format result OK.
+        /* Token format result OK. */
         FORMAT_OK,
 
-        // Authentication result OK.
+        /* Authentication result OK. */
         AUTHENTICATION_OK,
 
-        // Validation result OK.
+        /* Validation result OK. */
         VALIDATION_OK,
 
-        // Token execution result OK.
+        /* Token execution result OK. */
         TOKEN_EXECUTION_OK,
 
-        // Token format failure.
+        /* Token format failure. */
         DLMS_TOKEN_STATUS_CODE_TOKEN_FORMAT_FAILURE,
 
-        // Authentication failure.
+        /* Authentication failure. */
         DLMS_TOKEN_STATUS_CODE_AUTHENTICATION_FAILURE,
 
-        // Validation result failure.
+        /* Validation result failure. */
         DLMS_TOKEN_STATUS_CODE_VALIDATION_RESULT_FAILURE,
 
-        // Token execution result failure.
+        /* Token execution result failure. */
         DLMS_TOKEN_STATUS_CODE_TOKEN_EXECUTION_RESULT_FAILURE,
 
-        // Token received and not yet processed.
+        /* Token received and not yet processed. */
         DLMS_TOKEN_STATUS_CODE_TOKEN_RECEIVED
-    }DLMS_TOKEN_STATUS_CODE;
+    } DLMS_TOKEN_STATUS_CODE;
 
-    // Enumerates token delivery methods.
-    //  Online help:<br/>
-    //  http://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSTokenGateway
+    /* Enumerates token delivery methods. */
+    /*  Online help:<br/> */
+    /*  http://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSTokenGateway */
     typedef enum
     {
-        // Via remote communications.
+        /* Via remote communications. */
         DLMS_TOKEN_DELIVERY_REMOTE,
 
-        // Via local communications.
+        /* Via local communications. */
         DLMS_TOKEN_DELIVERY_LOCAL,
 
-        // Via manual entry.
+        /* Via manual entry. */
         DLMS_TOKEN_DELIVERY_MANUAL
-    }DLMS_TOKEN_DELIVERY;
+    } DLMS_TOKEN_DELIVERY;
 
     /*
     * Enumerates application context name.
     */
-    typedef enum {
+    typedef enum
+    {
         /*
         * Logical name.
         */
@@ -2959,57 +2978,62 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Short name with ciphering.
         */
         DLMS_APPLICATION_CONTEXT_NAME_SHORT_NAME_WITH_CIPHERING = 4
-    }DLMS_APPLICATION_CONTEXT_NAME;
+    } DLMS_APPLICATION_CONTEXT_NAME;
 
-    // Certificate entity.
-    typedef enum {
-        // Certificate entity is server.
+    /* Certificate entity. */
+    typedef enum
+    {
+        /* Certificate entity is server. */
         DLMS_CERTIFICATE_ENTITY_SERVER = 0,
-        // Certificate entity is client.
+        /* Certificate entity is client. */
         DLMS_CERTIFICATE_ENTITY_CLIENT,
-        // Certificate entity is certification authority.
+        /* Certificate entity is certification authority. */
         DLMS_CERTIFICATE_ENTITY_CERTIFICATION_AUTHORITY,
-        // Certificate entity is other.
+        /* Certificate entity is other. */
         DLMS_CERTIFICATE_ENTITY_OTHER
-    }DLMS_CERTIFICATE_ENTITY;
+    } DLMS_CERTIFICATE_ENTITY;
 
-    // Certificate type.
-    typedef enum {
-        // Certificate type is digital signature.
+    /* Certificate type. */
+    typedef enum
+    {
+        /* Certificate type is digital signature. */
         DLMS_CERTIFICATE_TYPE_DIGITAL_SIGNATURE = 0,
-        // Certificate type is key agreement.
+        /* Certificate type is key agreement. */
         DLMS_CERTIFICATE_TYPE_KEY_AGREEMENT = 1,
-        // Certificate type is TLS.
+        /* Certificate type is TLS. */
         DLMS_CERTIFICATE_TYPE_TLS = 2,
-        // Certificate type is other.
+        /* Certificate type is other. */
         DLMS_CERTIFICATE_TYPE_OTHER = 3
-    }DLMS_CERTIFICATE_TYPE;
+    } DLMS_CERTIFICATE_TYPE;
 
-    // Connection types.
-    typedef enum {
-        //Connection is not made for the meter.
+    /* Connection types. */
+    typedef enum
+    {
+        /*Connection is not made for the meter. */
         DLMS_CONNECTION_STATE_NONE = 0,
-        //Connection is made for HDLC level.
+        /*Connection is made for HDLC level. */
         DLMS_CONNECTION_STATE_HDLC = 1,
-        //Connection is made for DLMS level.
+        /*Connection is made for DLMS level. */
         DLMS_CONNECTION_STATE_DLMS = 2,
-        //Connection is made for optical IEC 62056-21 level.
+        /*Connection is made for optical IEC 62056-21 level. */
         DLMS_CONNECTION_STATE_IEC = 4
-    }DLMS_CONNECTION_STATE;
+    } DLMS_CONNECTION_STATE;
 
-    // Used ECC scheme.
-    typedef enum {
-        //ECC-P256 domain parameters are used.
+    /* Used ECC scheme. */
+    typedef enum
+    {
+        /*ECC-P256 domain parameters are used. */
         ECC_P256 = 0,
-        //ECC-384 domain parameters are used.
+        /*ECC-384 domain parameters are used. */
         ECC_P384 = 1
-    }ECC;
-    typedef enum {
-        //Data is captured with Capture-method.
+    } ECC;
+    typedef enum
+    {
+        /*Data is captured with Capture-method. */
         DLMS_CAPTURE_METHOD_INVOKE,
-        //Data is captured upon reading.
+        /*Data is captured upon reading. */
         DLMS_CAPTURE_METHOD_IMPLICIT
-    }DLMS_CAPTURE_METHOD;
+    } DLMS_CAPTURE_METHOD;
 
     /**
      * Present functional state of the node.
@@ -3032,7 +3056,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Base.
         */
         DLMS_MAC_STATE_BASE
-    }DLMS_MAC_STATE;
+    } DLMS_MAC_STATE;
 
     /**
      * Present functional state of the node.
@@ -3088,8 +3112,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * ARQ Buffering Switching Capability.
         */
         DLMS_MAC_CAPABILITIES_ARQ_BUFFERING_SWITCHING_CAPABILITY = 0x800
-    }
-    DLMS_MAC_CAPABILITIES;
+    } DLMS_MAC_CAPABILITIES;
 
     /*
     * Enumerates credit types.
@@ -3118,7 +3141,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Consumption based credit.
         */
         DLMS_CREDIT_TYPE_CONSUMPTION_BASED
-    }DLMS_CREDIT_TYPE;
+    } DLMS_CREDIT_TYPE;
 
     /*
     * Enumerates credit status values.
@@ -3147,7 +3170,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Consumed state.
         */
         DLMS_CREDIT_STATUS_CONSUMED
-    }DLMS_CREDIT_STATUS;
+    } DLMS_CREDIT_STATUS;
 
     /*
      * Enumerated Credit configuration values.
@@ -3180,7 +3203,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Able to receive credit amounts from tokens.
         */
         DLMS_CREDIT_CONFIGURATION_TOKENS = 0x10
-    }DLMS_CREDIT_CONFIGURATION;
+    } DLMS_CREDIT_CONFIGURATION;
 
     /*
     * Enumerates account credit status modes.
@@ -3201,53 +3224,52 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Payment based collection.
         */
         DLMS_CHARGE_TYPE_PAYMENT_EVENT_BASED_COLLECTION
-    }DLMS_CHARGE_TYPE;
+    } DLMS_CHARGE_TYPE;
 
-    // Defines the weekdays.
+    /* Defines the weekdays. */
     typedef enum
     {
-        /// No day of week is selected.
+        /*/ No day of week is selected. */
         DLMS_WEEKDAYS_NONE = 0,
-        // Indicates Monday.
+        /* Indicates Monday. */
         DLMS_WEEKDAYS_MONDAY = 0x1,
-        // Indicates Tuesday.
+        /* Indicates Tuesday. */
         DLMS_WEEKDAYS_TUESDAY = 0x2,
-        // Indicates Wednesday.
+        /* Indicates Wednesday. */
         DLMS_WEEKDAYS_WEDNESDAY = 0x4,
-        // Indicates Thursday.
+        /* Indicates Thursday. */
         DLMS_WEEKDAYS_THURSDAY = 0x8,
-        // Indicates Friday.
+        /* Indicates Friday. */
         DLMS_WEEKDAYS_FRIDAY = 0x10,
-        // Indicates Saturday.
+        /* Indicates Saturday. */
         DLMS_WEEKDAYS_SATURDAY = 0x20,
-        // Indicates Sunday.
+        /* Indicates Sunday. */
         DLMS_WEEKDAYS_SUNDAY = 0x40
-    }DLMS_WEEKDAYS;
+    } DLMS_WEEKDAYS;
 
-    // Charge configuration enumeration types.
+    /* Charge configuration enumeration types. */
     typedef enum
     {
-        //NONE
+        /*NONE */
         DLMS_CHARGE_CONFIGURATION_NONE = 0,
-        // Percentage based collection.
+        /* Percentage based collection. */
         DLMS_CHARGE_CONFIGURATION_PERCENTAGE_BASED_COLLECTION = 0x1,
-        // Continuous collection.
+        /* Continuous collection. */
         DLMS_CHARGE_CONFIGURATION_CONTINUOUS_COLLECTION = 0x2
-    }DLMS_CHARGE_CONFIGURATION;
+    } DLMS_CHARGE_CONFIGURATION;
 
-    // DLMS state errors.
+    /* DLMS state errors. */
     typedef enum
     {
-        //Invalid value.
+        /*Invalid value. */
         DLMS_EXCEPTION_STATE_ERROR_SERVICE_INVALID = 0,
-        //Service is not allowed.
+        /*Service is not allowed. */
         DLMS_EXCEPTION_STATE_ERROR_SERVICE_NOT_ALLOWED = 1,
-        //Unknown service.
+        /*Unknown service. */
         DLMS_EXCEPTION_STATE_ERROR_SERVICE_UNKNOWN = 2
-    }DLMS_EXCEPTION_STATE_ERROR;
+    } DLMS_EXCEPTION_STATE_ERROR;
 
-
-    //MIB variable initiator electrical phase.
+    /*MIB variable initiator electrical phase. */
     typedef enum
     {
         /**
@@ -3266,7 +3288,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Phase 3.
         */
         DLMS_INITIATOR_ELECTRICAL_PHASE_3
-    }DLMS_INITIATOR_ELECTRICAL_PHASE;
+    } DLMS_INITIATOR_ELECTRICAL_PHASE;
 
     /**
     * MIB variable initiator electrical phase.
@@ -3291,8 +3313,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_DELTA_ELECTRICAL_PHASE_DEGREES_MINUS_120,
 
         DLMS_DELTA_ELECTRICAL_PHASE_DEGREES_MINUS_60
-    }DLMS_DELTA_ELECTRICAL_PHASE;
-
+    } DLMS_DELTA_ELECTRICAL_PHASE;
 
     /**
     * Repeater enumerator values.
@@ -3311,8 +3332,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Dynamic repeater.
         */
         DLMS_REPEATER_DYNAMIC
-    }DLMS_REPEATER;
-
+    } DLMS_REPEATER;
 
     /**
     * IEC Twisted pair setup working mode.
@@ -3328,7 +3348,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         * Always active.
         */
         DLMS_IEC_TWISTED_PAIR_SETUP_MODE_ACTIVE
-    }DLMS_IEC_TWISTED_PAIR_SETUP_MODE;
+    } DLMS_IEC_TWISTED_PAIR_SETUP_MODE;
 
     /**
     * PLC Source address enumerations.
@@ -3337,22 +3357,22 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
     {
         DLMS_PLC_SOURCE_ADDRESS_INITIATOR = 0xC00,
         DLMS_PLC_SOURCE_ADDRESS_NEW = 0xFFE
-    }DLMS_PLC_SOURCE_ADDRESS;
+    } DLMS_PLC_SOURCE_ADDRESS;
 
-    // PLC Destination address enumerations.
+    /* PLC Destination address enumerations. */
     typedef enum
     {
         DLMS_PLC_DESTINATION_ADDRESS_ALL_PHYSICAL = 0xFFF
-    }DLMS_PLC_DESTINATION_ADDRESS;
+    } DLMS_PLC_DESTINATION_ADDRESS;
 
     /**
     * PLC HDLC Source address enumerations.
     */
     typedef enum
     {
-        // Initiator.
-        DLMS_PLC_HDLC_SOURCE_ADDRESS_INITIATOR = 0xC01,
-    }DLMS_PLC_HDLC_SOURCE_ADDRESS;
+        /* Initiator. */
+        DLMS_PLC_HDLC_SOURCE_ADDRESS_INITIATOR = 0xC01
+    } DLMS_PLC_HDLC_SOURCE_ADDRESS;
 
     /**
     * PLC data link data commands.
@@ -3360,9 +3380,9 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
     typedef enum
     {
         DLMS_PLC_DATA_LINK_DATA_REQUEST = 0x90
-    }DLMS_PLC_DATA_LINK_DATA;
+    } DLMS_PLC_DATA_LINK_DATA;
 
-    //  Sequence number of MAC sub frame.
+    /*  Sequence number of MAC sub frame. */
     typedef enum
     {
         DLMS_PLC_MAC_SUB_FRAMES_ONE = 0x6C6C,
@@ -3371,10 +3391,10 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_PLC_MAC_SUB_FRAMES_FOUR = 0x7171,
         DLMS_PLC_MAC_SUB_FRAMES_FIVE = 0x1D1D,
         DLMS_PLC_MAC_SUB_FRAMES_SIX = 0x4B4B,
-        DLMS_PLC_MAC_SUB_FRAMES_SEVEN = 0x2727,
-    }DLMS_PLC_MAC_SUB_FRAMES;
+        DLMS_PLC_MAC_SUB_FRAMES_SEVEN = 0x2727
+    } DLMS_PLC_MAC_SUB_FRAMES;
 
-    // M-Bus command.
+    /* M-Bus command. */
     typedef enum
     {
         DLMS_MBUS_COMMAND_SND_NR = 0x44,
@@ -3382,83 +3402,83 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_MBUS_COMMAND_RSP_UD = 0x08
     } DLMS_MBUS_COMMAND;
 
-    // M-Bus meter type.
+    /* M-Bus meter type. */
     typedef enum
     {
-        // Other meter.
+        /* Other meter. */
         DLMS_MBUS_METER_TYPE_OTHER = 0,
-        // Oil meter.
+        /* Oil meter. */
         DLMS_MBUS_METER_TYPE_OIL = 1,
-        // Energy meter.
+        /* Energy meter. */
         DLMS_MBUS_METER_TYPE_ENERGY = 2,
-        // Gas meter.
+        /* Gas meter. */
         DLMS_MBUS_METER_TYPE_GAS = 3,
-        // Heat meter.
+        /* Heat meter. */
         DLMS_MBUS_METER_TYPE_HEAT = 4,
-        // Steam meter.
+        /* Steam meter. */
         DLMS_MBUS_METER_TYPE_STEAM = 5,
-        // Hot water meter.
+        /* Hot water meter. */
         DLMS_MBUS_METER_TYPE_HOT_WATER = 6,
-        // Water meter.
+        /* Water meter. */
         DLMS_MBUS_METER_TYPE_WATER = 7,
-        // Heat cost allocator meter.
+        /* Heat cost allocator meter. */
         DLMS_MBUS_METER_TYPE_HEAT_COST_ALLOCATOR = 8,
-        // Gas mode 2 meter.
+        /* Gas mode 2 meter. */
         DLMS_MBUS_METER_TYPE_GAS_MODE2 = 10,
-        // Heat mode 2 meter.
+        /* Heat mode 2 meter. */
         DLMS_MBUS_METER_TYPE_HEAT_MODE2 = 11,
-        /// Hot water mode 2 meter.
+        /*/ Hot water mode 2 meter. */
         DLMS_MBUS_METER_TYPE_HOT_WATER_MODE2 = 12,
-        /// Water mode 2 meter.
+        /*/ Water mode 2 meter. */
         DLMS_MBUS_METER_TYPE_WATER_MODE2 = 13,
-        // Heat cost allocator mode 2 meter.
+        /* Heat cost allocator mode 2 meter. */
         DLMS_MBUS_METER_TYPE_HEAT_COST_ALLOCATOR_MODE2 = 14,
-        // Unknown meter type.
+        /* Unknown meter type. */
         DLMS_MBUS_METER_TYPE_UNKNOWN = 0x0F
-    }DLMS_MBUS_METER_TYPE;
+    } DLMS_MBUS_METER_TYPE;
 
-    // Defines the M-Bus port communication status.
+    /* Defines the M-Bus port communication status. */
     typedef enum
     {
-        // No access.
+        /* No access. */
         DLMS_MBUS_PORT_COMMUNICATION_STATE_NO_ACCESS = 0,
-        // Temporary no access
+        /* Temporary no access */
         DLMS_MBUS_PORT_COMMUNICATION_STATE_TEMPORARY_NO_ACCESS,
-        // Limited access
+        /* Limited access */
         DLMS_MBUS_PORT_COMMUNICATION_STATE_LIMITED_ACCESS,
-        // Unlimited access.
+        /* Unlimited access. */
         DLMS_MBUS_PORT_COMMUNICATION_STATE_UNLIMITED_ACCESS,
-        // wM-Bus.
-        DLMS_MBUS_PORT_COMMUNICATION_STATE_WMBUS,
-    }DLMS_MBUS_PORT_COMMUNICATION_STATE;
+        /* wM-Bus. */
+        DLMS_MBUS_PORT_COMMUNICATION_STATE_WMBUS
+    } DLMS_MBUS_PORT_COMMUNICATION_STATE;
 
-    // Defines the M-Bus data header types.
+    /* Defines the M-Bus data header types. */
     typedef enum
     {
-        // M-Bus data header is not used.
+        /* M-Bus data header is not used. */
         DLMS_MBUS_DATA_HEADER_TYPE_NONE = 0,
-        // Short data header is used.
+        /* Short data header is used. */
         DLMS_MBUS_DATA_HEADER_TYPE_SHORT,
-        // Long data header is used.
+        /* Long data header is used. */
         DLMS_MBUS_DATA_HEADER_TYPE_LONG
-    }DLMS_MBUS_DATA_HEADER_TYPE;
+    } DLMS_MBUS_DATA_HEADER_TYPE;
 
-    // M-Bus control info.
+    /* M-Bus control info. */
     typedef enum
     {
-        // Long M-Bus data header present, direction master to slave
+        /* Long M-Bus data header present, direction master to slave */
         DLMS_MBUS_CONTROL_INFO_LONG_HEADER_MASTER = 0x60,
-        // Short M-Bus data header present, direction master to slave
+        /* Short M-Bus data header present, direction master to slave */
         DLMS_MBUS_CONTROL_INFO_SHORT_HEADER_MASTER = 0x61,
-        // Long M-Bus data header present, direction slave to master
+        /* Long M-Bus data header present, direction slave to master */
         DLMS_MBUS_CONTROL_INFO_LONG_HEADER_SLAVE = 0x7C,
-        // Short M-Bus data header present, direction slave to master
+        /* Short M-Bus data header present, direction slave to master */
         DLMS_MBUS_CONTROL_INFO_SHORT_HEADER_SLAVE = 0x7D,
-        // M-Bus short Header.
+        /* M-Bus short Header. */
         DLMS_MBUS_CONTROL_INFO_SHORT_HEADER = 0x7A,
-        // M-Bus long Header.
+        /* M-Bus long Header. */
         DLMS_MBUS_CONTROL_INFO_LONG_HEADER = 0x72
-    }DLMS_MBUS_CONTROL_INFO;
+    } DLMS_MBUS_CONTROL_INFO;
 
     /*M-Bus link status.*/
     typedef enum
@@ -3470,88 +3490,87 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         /* Link temporarily interrupted.*/
         DLMS_MBUS_LINK_STATUS_TEMPORARILY_INTERRUPTED,
         /*Link permanently interrupted.*/
-        DLMS_MBUS_LINK_STATUS_PERMANENTLY_INTERRUPTED,
-    }DLMS_MBUS_LINK_STATUS;
+        DLMS_MBUS_LINK_STATUS_PERMANENTLY_INTERRUPTED
+    } DLMS_MBUS_LINK_STATUS;
 
-    // Encryption modes.
+    /* Encryption modes. */
     typedef enum
     {
-        // Encryption is not used.
+        /* Encryption is not used. */
         DLMS_MBUS_ENCRYPTION_MODE_NONE,
-        //  AES with Counter Mode (CTR) noPadding and IV.
+        /*  AES with Counter Mode (CTR) noPadding and IV. */
         DLMS_MBUS_ENCRYPTION_MODE_AES_128,
-        //  DES with Cipher Block Chaining Mode (CBC).
+        /*  DES with Cipher Block Chaining Mode (CBC). */
         DLMS_MBUS_ENCRYPTION_MODE_DES_CBC,
-        //  DES with Cipher Block Chaining Mode (CBC) and Initial Vector.
+        /*  DES with Cipher Block Chaining Mode (CBC) and Initial Vector. */
         DLMS_MBUS_ENCRYPTION_MODE_DES_CBC_IV,
-        // AES with Cipher Block Chaining Mode (CBC) and Initial Vector.
+        /* AES with Cipher Block Chaining Mode (CBC) and Initial Vector. */
         DLMS_MBUS_ENCRYPTION_MODE_AES_CBC_IV = 5,
-        // AES 128 with Cipher Block Chaining Mode (CBC) and dynamic key and Initial Vector with 0.
+        /* AES 128 with Cipher Block Chaining Mode (CBC) and dynamic key and Initial Vector with 0. */
         DLMS_MBUS_ENCRYPTION_MODE_AES_CBC_IV_0 = 7,
-        // TLS
+        /* TLS */
         DLMS_MBUS_ENCRYPTION_MODE_TLS = 13
-    }DLMS_MBUS_ENCRYPTION_MODE;
+    } DLMS_MBUS_ENCRYPTION_MODE;
 
-    // Enumerates modulation types.
+    /* Enumerates modulation types. */
     typedef enum
     {
-        // Robust Mode.
+        /* Robust Mode. */
         DLMS_G3_PLC_MODULATION_ROBUST_MODE,
-        // DBPSK.
+        /* DBPSK. */
         DLMS_G3_PLC_MODULATION_DBPSK,
-        //  DQPSK.
+        /*  DQPSK. */
         DLMS_G3_PLC_MODULATION_DQPSK,
-        // D8PSK.
+        /* D8PSK. */
         DLMS_G3_PLC_MODULATION_D8PSK,
-        // 16-QAM.
+        /* 16-QAM. */
         DLMS_G3_PLC_MODULATION_QAM16
     } DLMS_G3_PLC_MODULATION;
 
-    // Enumerates gain resolution steps.
+    /* Enumerates gain resolution steps. */
     typedef enum
     {
-        // Step is 6 dB.
+        /* Step is 6 dB. */
         DLMS_G3_PLC_GAIN_RESOLUTION_DB6,
-        // Step is 3 dB.
+        /* Step is 3 dB. */
         DLMS_G3_PLC_GAIN_RESOLUTION_DB3
-    }DLMS_G3_PLC_GAIN_RESOLUTION;
+    } DLMS_G3_PLC_GAIN_RESOLUTION;
 
-    // Enumerates the type of the device connected to the modem.
+    /* Enumerates the type of the device connected to the modem. */
     typedef enum
     {
-        // PAN device.
+        /* PAN device. */
         DLMS_PAN_DEVICE_TYPE_DEVICE,
-        //  PAN coordinator.
+        /*  PAN coordinator. */
         DLMS_PAN_DEVICE_TYPE_COORDINATOR,
-        // Not Defined.
+        /* Not Defined. */
         DLMS_PAN_DEVICE_TYPE_NOT_DEFINED
-    }DLMS_PAN_DEVICE_TYPE;
+    } DLMS_PAN_DEVICE_TYPE;
 
-
-    // Defines the ZigBee status enumeration values.
+    /* Defines the ZigBee status enumeration values. */
     typedef enum
     {
-        /// <summary>
-        /// Authorised on PAN.
-        /// </summary>
+        /*/ <summary> */
+        /*/ Authorised on PAN. */
+        /*/ </summary> */
         DLMS_ZIG_BEE_STATUS_AUTHORISED = 0x1,
-        /// <summary>
-        /// Actively reporting on PAN.
-        /// </summary>
+        /*/ <summary> */
+        /*/ Actively reporting on PAN. */
+        /*/ </summary> */
         DLMS_ZIG_BEE_STATUS_REPORTING = 0x2,
-        /// <summary>
-        /// Unauthorised on PAN but has reported
-        /// </summary>
+        /*/ <summary> */
+        /*/ Unauthorised on PAN but has reported */
+        /*/ </summary> */
         DLMS_ZIG_BEE_STATUS_UNAUTHORISED = 0x4,
-        /// <summary>
-        /// Authorised after swap-out.
-        /// </summary>
+        /*/ <summary> */
+        /*/ Authorised after swap-out. */
+        /*/ </summary> */
         DLMS_ZIG_BEE_STATUS_AUTHORISED_SWAP_OUT = 0x8,
-        /// <summary>
-        /// SEP Transmitting.
-        /// </summary>
+        /*/ <summary> */
+        /*/ SEP Transmitting. */
+        /*/ </summary> */
         DLMS_ZIG_BEE_STATUS_SEP_TRANSMITTING = 0x10
-    }DLMS_ZIG_BEE_STATUS;
+    } DLMS_ZIG_BEE_STATUS;
 
     /*Encoding of selective access parameters with data_index.*/
     typedef enum
@@ -3588,7 +3607,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_SELECTIVE_ACCESS_PARAMETER_COMPLETE_DAYS = 0xE,
         /*Last complete number of months.*/
         DLMS_SELECTIVE_ACCESS_PARAMETER_COMPLETE_MONTHS = 0xF
-    }DLMS_SELECTIVE_ACCESS_PARAMETER;
+    } DLMS_SELECTIVE_ACCESS_PARAMETER;
 
     /*Defines NTP authentication methods.*/
     typedef enum
@@ -3599,21 +3618,19 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_NTP_AUTHENTICATION_METHOD_SHARED_SECRETS,
         /*IFF auto key is used.*/
         DLMS_NTP_AUTHENTICATION_METHOD_AUTOKEY_IFF
-    }
-    DLMS_NTP_AUTHENTICATION_METHOD;
+    } DLMS_NTP_AUTHENTICATION_METHOD;
 
     /*IPv6 Address type to add.*/
     typedef enum
     {
-        // Unicast address.
+        /* Unicast address. */
         DLMS_IPV6_ADDRESS_TYPE_UNICAST,
-        // Multicast address.
+        /* Multicast address. */
         DLMS_IPV6_ADDRESS_TYPE_MULTICAST,
-        // Gateway address.
+        /* Gateway address. */
         DLMS_IPV6_ADDRESS_TYPE_GATEWAY
-    }
-    DLMS_IPV6_ADDRESS_TYPE;
-   
+    } DLMS_IPV6_ADDRESS_TYPE;
+
     /*Used AES encryption.*/
     typedef enum
     {
@@ -3621,7 +3638,7 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
         DLMS_AES_128,
         /*AES 256 is used.*/
         DLMS_AES_256
-    }DLMS_AES;
+    } DLMS_AES;
 
     /* ACESM ESMP event definitions and assignments.
      * Encode the value as DLMS long_unsigned (DLMS_DATA_TYPE_UINT16).
@@ -5059,8 +5076,8 @@ static const unsigned char DEFAULT_AUTHENTICATION_KEY[] = { 0xD0, 0xD1, 0xD2, 0x
          * local port */
         DLMS_ESMP_NA_EVENT_CODE_CONFIGURATION_CHANGED_VIA_LOCAL_PORT = 320
     } DLMS_ESMP_NA_EVENT_CODE;
-#ifdef  __cplusplus
+#ifdef __cplusplus
 }
 #endif
 
-#endif //ENUMS_H
+#endif /*ENUMS_H */

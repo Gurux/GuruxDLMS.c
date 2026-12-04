@@ -1,34 +1,31 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #include "../include/gxignore.h"
 #ifndef DLMS_IGNORE_HIGH_MD5
@@ -60,34 +57,37 @@ unsigned int gxmd5_rotate_left(unsigned int x, int n)
     return (x << n) | (x >> (32 - n));
 }
 
-void gxmd5_FF(uint32_t* a, uint32_t b, uint32_t c, uint32_t d, uint32_t x, uint32_t s, uint32_t ac)
+void gxmd5_FF(uint32_t *a, uint32_t b, uint32_t c, uint32_t d, uint32_t x, uint32_t s, uint32_t ac)
 {
     *a = gxmd5_rotate_left(*a + gxmd5_F(b, c, d) + x + ac, s) + b;
 }
 
-void gxmd5_GG(uint32_t* a, uint32_t b, uint32_t c, uint32_t d, uint32_t x, uint32_t s, uint32_t ac) {
+void gxmd5_GG(uint32_t *a, uint32_t b, uint32_t c, uint32_t d, uint32_t x, uint32_t s, uint32_t ac)
+{
     *a = gxmd5_rotate_left(*a + gxmd5_G(b, c, d) + x + ac, s) + b;
 }
 
-void gxmd5_HH(uint32_t* a, uint32_t b, uint32_t c, uint32_t d, uint32_t x, uint32_t s, uint32_t ac) {
+void gxmd5_HH(uint32_t *a, uint32_t b, uint32_t c, uint32_t d, uint32_t x, uint32_t s, uint32_t ac)
+{
     *a = gxmd5_rotate_left(*a + gxmd5_H(b, c, d) + x + ac, s) + b;
 }
 
-void gxmd5_II(uint32_t* a, uint32_t b, uint32_t c, uint32_t d, uint32_t x, uint32_t s, uint32_t ac) {
+void gxmd5_II(uint32_t *a, uint32_t b, uint32_t c, uint32_t d, uint32_t x, uint32_t s, uint32_t ac)
+{
     *a = gxmd5_rotate_left(*a + gxmd5_I(b, c, d) + x + ac, s) + b;
 }
 
-void gxmd5_decode(uint32_t* output, unsigned char* input, unsigned int len)
+void gxmd5_decode(uint32_t *output, unsigned char *input, unsigned int len)
 {
     unsigned int i, j;
     for (i = 0, j = 0; j < len; i++, j += 4)
     {
         output[i] = (input[j]) | (((uint32_t)input[j + 1]) << 8) |
-            (((uint32_t)input[j + 2]) << 16) | (((uint32_t)input[j + 3]) << 24);
+                    (((uint32_t)input[j + 2]) << 16) | (((uint32_t)input[j + 3]) << 24);
     }
 }
 
-void gxmd5_encode(unsigned char* output, uint32_t* input, unsigned int len)
+void gxmd5_encode(unsigned char *output, uint32_t *input, unsigned int len)
 {
     unsigned int i, pos = 0;
     for (i = 0; i != len; ++i)
@@ -103,7 +103,7 @@ void gxmd5_encode(unsigned char* output, uint32_t* input, unsigned int len)
     }
 }
 
-void gxmd5_transform(unsigned char* block, uint32_t* state)
+void gxmd5_transform(unsigned char *block, uint32_t *state)
 {
     uint32_t a = state[0], b = state[1], c = state[2], d = state[3], x[16];
     gxmd5_decode(x, block, 64);
@@ -186,30 +186,31 @@ void gxmd5_transform(unsigned char* block, uint32_t* state)
     state[3] += d;
 }
 
-int gxmd5_update(unsigned char* data, uint32_t len, unsigned char* buffer, uint32_t* count, uint32_t* state)
+int gxmd5_update(unsigned char *data, uint32_t len, unsigned char *buffer, uint32_t *count, uint32_t *state)
 {
+    unsigned int firstpart;
+
     unsigned int i;
-    // Number of bytes.
+    /* Number of bytes. */
     unsigned int index = count[0] / 8 % 64;
 
-    // Update number of bits
+    /* Update number of bits */
     if ((count[0] += (len << 3)) < (len << 3))
     {
         count[1]++;
     }
     count[1] += (len >> 29);
 
-    // number of bytes we need to fill in buffer
-    unsigned int firstpart = 64 - index;
+    /* number of bytes we need to fill in buffer */
+    firstpart = 64 - index;
 
-
-    // transform as many times as possible.
+    /* transform as many times as possible. */
     if (len >= firstpart)
     {
         memcpy(&buffer[index], data, firstpart);
         gxmd5_transform(buffer, state);
 
-        // Transform block
+        /* Transform block */
         for (i = firstpart; i + 64 <= len; i += 64)
         {
             gxmd5_transform(data + i, state);
@@ -225,40 +226,47 @@ int gxmd5_update(unsigned char* data, uint32_t len, unsigned char* buffer, uint3
     return 0;
 }
 
-int gxmd5_encrypt(gxByteBuffer* data, gxByteBuffer* digest)
+int gxmd5_encrypt(gxByteBuffer *data, gxByteBuffer *digest)
 {
     static unsigned char padding[64] = {
         0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-    };
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     int ret;
-    // Bytes that didn't fit in last 64 byte chunk
+    /* Bytes that didn't fit in last 64 byte chunk */
     unsigned char buffer[64];
-    // Number of bits (lo, hi)
-    uint32_t count[2] = { 0, 0 };
-    // Digest
-    uint32_t state[4] = { 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476 };
+    /* Number of bits (lo, hi) */
+    uint32_t count[2] = {0, 0};
+    /* Digest */
+    uint32_t state[4] = {0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476};
     if ((ret = bb_capacity(digest, 16)) == 0)
     {
-        gxmd5_update(data->data, data->size, buffer, count, state);
-        // Save number of bits
         unsigned char bits[8];
+        unsigned int index;
+        unsigned int padLen;
+
+        gxmd5_update(data->data, data->size, buffer, count, state);
+        /* Save number of bits */
         gxmd5_encode(bits, count, 2);
 
-        // Pad out to 56 mod 64.
-        unsigned int index = count[0] / 8 % 64;
-        unsigned int padLen = (index < 56) ? (56 - index) : (120 - index);
+        /* Pad out to 56 mod 64. */
+        index = count[0] / 8 % 64;
+        padLen = (index < 56) ? (56 - index) : (120 - index);
         gxmd5_update(padding, padLen, buffer, count, state);
 
-        // Append length (before padding)
+        /* Append length (before padding) */
         gxmd5_update(bits, 8, buffer, count, state);
 
-        // Store state in digest
+        /* Store state in digest */
         gxmd5_encode(digest->data, state, 4);
         digest->size = 16;
     }
     return ret;
 }
 
-#endif //DLMS_IGNORE_HIGH_MD5
+#endif /*DLMS_IGNORE_HIGH_MD5 */
+
+/* A disabled module still needs a declaration in an ISO C90 translation unit. */
+#ifdef DLMS_IGNORE_HIGH_MD5
+typedef int gx_gxmd5_disabled_translation_unit;
+#endif

@@ -1,34 +1,31 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #include "../include/gxmem.h"
 #if _MSC_VER > 1400
@@ -36,7 +33,7 @@
 #endif
 #if defined(_WIN64) || defined(_WIN32) || defined(__linux__)
 #include <stdio.h>
-#endif //defined(_WIN64) || defined(_WIN32) || defined(__linux__)
+#endif /*defined(_WIN64) || defined(_WIN32) || defined(__linux__) */
 #include <string.h>
 #include "../include/objectarray.h"
 #include "../include/helpers.h"
@@ -44,31 +41,31 @@
 #if defined(_WIN64) || defined(_WIN32) || defined(__linux__)
 #include <stdio.h>
 #include "../include/helpers.h"
-#endif //defined(_WIN64) || defined(_WIN32) || defined(__linux__)
+#endif /*defined(_WIN64) || defined(_WIN32) || defined(__linux__) */
 
-//Initialize objectArray.
-void oa_init(objectArray* arr)
+/*Initialize objectArray. */
+void oa_init(objectArray *arr)
 {
     arr->capacity = 0;
     arr->data = NULL;
 #if !(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC))
     arr->position = 0;
-#endif //!(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC))
+#endif /*!(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC)) */
     arr->size = 0;
 }
 
-char oa_isAttached(objectArray* arr)
+char oa_isAttached(objectArray *arr)
 {
     return (arr->capacity & 0x8000) == 0x8000;
 }
 
-uint16_t oa_getCapacity(objectArray* arr)
+uint16_t oa_getCapacity(objectArray *arr)
 {
     return arr->capacity & 0x7FFF;
 }
 
-//Allocate new size for the array in bytes.
-int oa_capacity(objectArray* arr, const uint16_t capacity)
+/*Allocate new size for the array in bytes. */
+int oa_capacity(objectArray *arr, const uint16_t capacity)
 {
 #ifndef DLMS_IGNORE_MALLOC
     if (!oa_isAttached(arr))
@@ -77,8 +74,8 @@ int oa_capacity(objectArray* arr, const uint16_t capacity)
         arr->capacity = capacity;
         if (arr->data == NULL)
         {
-            arr->data = (gxObject**)gxmalloc(arr->capacity * sizeof(gxObject*));
-            //If not enought memory available.
+            arr->data = (gxObject **)gxmalloc(arr->capacity * sizeof(gxObject *));
+            /*If not enought memory available. */
             if (arr->data == NULL)
             {
                 arr->capacity = 0;
@@ -87,11 +84,11 @@ int oa_capacity(objectArray* arr, const uint16_t capacity)
         }
         else
         {
-            gxObject** old = arr->data;
+            gxObject **old = arr->data;
 #ifdef gxrealloc
-            //If compiler supports realloc.
-            arr->data = (gxObject**)gxrealloc(arr->data, arr->capacity * sizeof(gxObject*));
-            //If not enought memory available.
+            /*If compiler supports realloc. */
+            arr->data = (gxObject **)gxrealloc(arr->data, arr->capacity * sizeof(gxObject *));
+            /*If not enought memory available. */
             if (arr->data == NULL)
             {
                 arr->capacity = orig;
@@ -99,21 +96,21 @@ int oa_capacity(objectArray* arr, const uint16_t capacity)
                 return DLMS_ERROR_CODE_OUTOFMEMORY;
             }
 #else
-            //If compiler doesn't support realloc.
-            arr->data = (gxObject**)gxmalloc(arr->capacity * sizeof(gxObject*));
-            //If not enought memory available.
+            /*If compiler doesn't support realloc. */
+            arr->data = (gxObject **)gxmalloc(arr->capacity * sizeof(gxObject *));
+            /*If not enought memory available. */
             if (arr->data == NULL)
             {
                 arr->capacity = orig;
                 arr->data = old;
                 return DLMS_ERROR_CODE_OUTOFMEMORY;
             }
-            memcpy(arr->data, old, sizeof(gxObject*) * arr->size);
+            memcpy(arr->data, old, sizeof(gxObject *) * arr->size);
             gxfree(old);
- #endif // gxrealloc    
+#endif /* gxrealloc     */
         }
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     if (oa_getCapacity(arr) < capacity)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -121,22 +118,22 @@ int oa_capacity(objectArray* arr, const uint16_t capacity)
     return 0;
 }
 
-//Attach object to objectArray.
-void oa_attach(objectArray* arr, gxObject** item, uint16_t count)
+/*Attach object to objectArray. */
+void oa_attach(objectArray *arr, gxObject **item, uint16_t count)
 {
     arr->capacity = 0x8000 + count;
     arr->size = count;
 #if !(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC))
     arr->position = 0;
-#endif //!(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC))
+#endif /*!(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC)) */
     arr->data = item;
 }
 
-int oa_verify(objectArray* arr)
+int oa_verify(objectArray *arr)
 {
     uint16_t pos;
     int ret;
-    gxObject* it;
+    gxObject *it;
     for (pos = 0; pos != arr->size; ++pos)
     {
         if ((ret = oa_getByIndex(arr, pos, &it)) != 0)
@@ -157,7 +154,7 @@ int oa_verify(objectArray* arr)
                 printf("Last initialized object:%s\n", ln);
             }
 #endif
-            //If init2 is not called.
+            /*If init2 is not called. */
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
     }
@@ -165,16 +162,16 @@ int oa_verify(objectArray* arr)
 }
 
 #ifndef DLMS_IGNORE_MALLOC
-//Push new data to the objectArray.
-int oa_push(objectArray* arr, gxObject* item)
+/*Push new data to the objectArray. */
+int oa_push(objectArray *arr, gxObject *item)
 {
     if (!oa_isAttached(arr) && arr->size >= arr->capacity)
     {
         arr->capacity += OBJECT_ARRAY_CAPACITY;
         if (arr->data == NULL)
         {
-            arr->data = (gxObject**)gxmalloc(arr->capacity * sizeof(gxObject*));
-            //If not enought memory available.
+            arr->data = (gxObject **)gxmalloc(arr->capacity * sizeof(gxObject *));
+            /*If not enought memory available. */
             if (arr->data == NULL)
             {
                 return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -182,28 +179,28 @@ int oa_push(objectArray* arr, gxObject* item)
         }
         else
         {
-            gxObject** old = arr->data;
+            gxObject **old = arr->data;
 #ifdef gxrealloc
-            //If compiler supports realloc.
-            arr->data = (gxObject**)gxrealloc(arr->data, arr->capacity * sizeof(gxObject*));
-            //If not enought memory available.
+            /*If compiler supports realloc. */
+            arr->data = (gxObject **)gxrealloc(arr->data, arr->capacity * sizeof(gxObject *));
+            /*If not enought memory available. */
             if (arr->data == NULL)
             {
                 arr->data = old;
                 return DLMS_ERROR_CODE_OUTOFMEMORY;
             }
 #else
-            //If compiler doesn't support realloc.
-            arr->data = (gxObject**)gxmalloc(arr->capacity * sizeof(gxObject*));
-            //If not enought memory available.
+            /*If compiler doesn't support realloc. */
+            arr->data = (gxObject **)gxmalloc(arr->capacity * sizeof(gxObject *));
+            /*If not enought memory available. */
             if (arr->data == NULL)
             {
                 arr->data = old;
                 return DLMS_ERROR_CODE_OUTOFMEMORY;
             }
-            memcpy(arr->data, old, sizeof(gxObject*) * arr->size);
+            memcpy(arr->data, old, sizeof(gxObject *) * arr->size);
             gxfree(old);
- #endif // gxrealloc    
+#endif /* gxrealloc     */
         }
     }
     if (oa_getCapacity(arr) <= arr->size)
@@ -214,9 +211,9 @@ int oa_push(objectArray* arr, gxObject* item)
     ++arr->size;
     return DLMS_ERROR_CODE_OK;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
-void oa_copy(objectArray* target, objectArray* source)
+void oa_copy(objectArray *target, objectArray *source)
 {
     int pos;
     oa_empty(target);
@@ -228,7 +225,7 @@ void oa_copy(objectArray* target, objectArray* source)
     target->size = source->size;
 }
 
-void oa_move(objectArray* target, objectArray* source)
+void oa_move(objectArray *target, objectArray *source)
 {
     int pos;
     oa_empty(target);
@@ -241,18 +238,18 @@ void oa_move(objectArray* target, objectArray* source)
     source->size = 0;
 #if !(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC))
     source->position = 0;
-#endif //!(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC))
+#endif /*!(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC)) */
 }
 
 void oa_clear2(
-    objectArray* arr,
+    objectArray *arr,
     uint16_t index,
     uint16_t count)
 {
     uint16_t pos;
     if (arr->data != NULL)
     {
-        //Clear objects first.
+        /*Clear objects first. */
         for (pos = 0; pos != count; ++pos)
         {
             obj_clear(arr->data[index + pos]);
@@ -262,21 +259,21 @@ void oa_clear2(
         {
             gxfree(arr->data[index + pos]);
         }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
     arr->size = index;
 #if !(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC))
     arr->position = 0;
-#endif //!(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC))
+#endif /*!(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC)) */
 }
 
-void oa_clear(objectArray* arr, unsigned char releaseObjects)
+void oa_clear(objectArray *arr, unsigned char releaseObjects)
 {
 #ifndef DLMS_IGNORE_MALLOC
     uint16_t pos;
     if (arr->data != NULL)
     {
-        //Clear objects first.
+        /*Clear objects first. */
         for (pos = 0; pos != arr->size; ++pos)
         {
             obj_clear(arr->data[pos]);
@@ -295,14 +292,15 @@ void oa_clear(objectArray* arr, unsigned char releaseObjects)
             arr->capacity = 0;
         }
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
+    (void)releaseObjects;
     arr->size = 0;
 #if !(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC))
     arr->position = 0;
-#endif //!(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC))
+#endif /*!(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC)) */
 }
 
-void oa_empty(objectArray* arr)
+void oa_empty(objectArray *arr)
 {
 #ifndef DLMS_IGNORE_MALLOC
     if (!oa_isAttached(arr))
@@ -314,36 +312,36 @@ void oa_empty(objectArray* arr)
         }
         arr->capacity = 0;
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     arr->size = 0;
 #if !(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC))
     arr->position = 0;
-#endif //!(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC))
+#endif /*!(defined(GX_DLMS_MICROCONTROLLER) || defined(DLMS_IGNORE_MALLOC)) */
 }
 
-//Get item from object array by index.
+/*Get item from object array by index. */
 int oa_getByIndex(
-    const objectArray* arr,
+    const objectArray *arr,
     uint16_t index,
-    gxObject** item)
+    gxObject **item)
 {
     if (index >= arr->size)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    *item = (gxObject*)arr->data[index];
+    *item = (gxObject *)arr->data[index];
     return DLMS_ERROR_CODE_OK;
 }
 
 #ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
 int oa_findBySN(
-    objectArray* objects,
+    objectArray *objects,
     uint16_t sn,
-    gxObject** object)
+    gxObject **object)
 {
     uint16_t pos;
     int ret = DLMS_ERROR_CODE_OK;
-    gxObject* obj = NULL;
+    gxObject *obj = NULL;
     *object = NULL;
     for (pos = 0; pos != objects->size; ++pos)
     {
@@ -360,17 +358,17 @@ int oa_findBySN(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_ASSOCIATION_SHORT_NAME
+#endif /*DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
 
 int oa_findByLN(
-    objectArray* objects,
+    objectArray *objects,
     DLMS_OBJECT_TYPE type,
-    const unsigned char* ln,
-    gxObject** object)
+    const unsigned char *ln,
+    gxObject **object)
 {
     uint16_t pos;
     int ret = DLMS_ERROR_CODE_OK;
-    gxObject* obj = NULL;
+    gxObject *obj = NULL;
     *object = NULL;
     if (ln == NULL)
     {
@@ -391,11 +389,11 @@ int oa_findByLN(
     return ret;
 }
 
-int oa_getObjects(objectArray* src, DLMS_OBJECT_TYPE type, objectArray* objects)
+int oa_getObjects(objectArray *src, DLMS_OBJECT_TYPE type, objectArray *objects)
 {
     uint16_t pos;
     int ret = DLMS_ERROR_CODE_OK;
-    gxObject* obj = NULL;
+    gxObject *obj = NULL;
     if (src == NULL || objects == NULL)
     {
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
@@ -418,23 +416,23 @@ int oa_getObjects(objectArray* src, DLMS_OBJECT_TYPE type, objectArray* objects)
             ++objects->size;
 #else
             oa_push(objects, obj);
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
         }
     }
-    //Trim array.
+    /*Trim array. */
     oa_capacity(objects, objects->size);
     return ret;
 }
 
 int oa_getObjects2(
-    objectArray* src,
-    DLMS_OBJECT_TYPE* types,
+    objectArray *src,
+    DLMS_OBJECT_TYPE *types,
     unsigned char typeCount,
-    objectArray* objects)
+    objectArray *objects)
 {
     uint16_t pos, pos2;
     int ret = DLMS_ERROR_CODE_OK;
-    gxObject* obj = NULL;
+    gxObject *obj = NULL;
     oa_empty(objects);
     if (src == NULL || objects == NULL || types == NULL)
     {
@@ -461,12 +459,12 @@ int oa_getObjects2(
                 ++objects->size;
 #else
                 oa_push(objects, obj);
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
                 break;
             }
         }
     }
-    //Trim array.
+    /*Trim array. */
     oa_capacity(objects, objects->size);
     return ret;
 }

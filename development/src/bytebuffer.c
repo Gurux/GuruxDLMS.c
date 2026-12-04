@@ -1,39 +1,37 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #include "../include/gxmem.h"
-#ifndef DLMS_IGNORE_STRING_CONVERTER
-#include <stdio.h> //printf needs this or error is generated.
-#endif //DLMS_IGNORE_STRING_CONVERTER
+#if !defined(DLMS_IGNORE_STRING_CONVERTER) ||                                                                          \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+#include <stdio.h> /*printf needs this or error is generated. */
+#endif             /*DLMS_IGNORE_STRING_CONVERTER */
 
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
 #include <assert.h>
@@ -42,28 +40,33 @@
 #endif
 #endif
 #include <string.h>
+#include <float.h>
+#include <limits.h>
+#include <locale.h>
 #include "../include/errorcodes.h"
 #include "../include/bytebuffer.h"
 #include "../include/helpers.h"
 
-char bb_isAttached(gxByteBuffer* arr)
+char bb_isAttached(gxByteBuffer *arr)
 {
     if (arr == NULL)
     {
         return 0;
     }
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-    //If byte buffer is attached.
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+    /*If byte buffer is attached. */
     return (arr->capacity & 0x80000000) == 0x80000000;
 #else
     return (arr->capacity & 0x8000) == 0x8000;
 #endif
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-uint32_t bb_available(gxByteBuffer* arr)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+uint32_t bb_available(gxByteBuffer *arr)
 #else
-uint16_t bb_available(gxByteBuffer* arr)
+uint16_t bb_available(gxByteBuffer *arr)
 #endif
 {
     if (arr == NULL)
@@ -73,36 +76,37 @@ uint16_t bb_available(gxByteBuffer* arr)
     return arr->size - arr->position;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-uint32_t bb_getCapacity(gxByteBuffer* arr)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+uint32_t bb_getCapacity(gxByteBuffer *arr)
 #else
-uint16_t bb_getCapacity(gxByteBuffer* arr)
+uint16_t bb_getCapacity(gxByteBuffer *arr)
 #endif
 {
     if (arr == NULL)
     {
         return 0;
     }
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER)&& (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-    //If byte buffer is attached.
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+    /*If byte buffer is attached. */
     return arr->capacity & 0x7FFFFFFF;
 #else
     return arr->capacity & 0x7FFF;
 #endif
 }
 
-
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-uint32_t bb_size(gxByteBuffer* arr)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+uint32_t bb_size(gxByteBuffer *arr)
 #else
-uint16_t bb_size(gxByteBuffer* arr)
+uint16_t bb_size(gxByteBuffer *arr)
 #endif
 {
     return arr != NULL ? arr->size : 0;
 }
 
-int BYTE_BUFFER_INIT(
-    gxByteBuffer* arr)
+int BYTE_BUFFER_INIT(gxByteBuffer *arr)
 {
     if (arr == NULL)
     {
@@ -115,14 +119,11 @@ int BYTE_BUFFER_INIT(
     return 0;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_capacity(
-    gxByteBuffer* arr,
-    uint32_t capacity)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_capacity(gxByteBuffer *arr, uint32_t capacity)
 #else
-int bb_capacity(
-    gxByteBuffer* arr,
-    uint16_t capacity)
+int bb_capacity(gxByteBuffer *arr, uint16_t capacity)
 #endif
 {
     if (arr == NULL)
@@ -130,7 +131,7 @@ int bb_capacity(
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
 #ifndef DLMS_IGNORE_MALLOC
-    //Capacity can't change if it's attached.
+    /*Capacity can't change if it's attached. */
     if (!bb_isAttached(arr))
     {
         if (capacity == 0)
@@ -146,7 +147,7 @@ int bb_capacity(
         {
             if (arr->capacity == 0)
             {
-                arr->data = (unsigned char*)gxmalloc(capacity);
+                arr->data = (unsigned char *)gxmalloc(capacity);
                 if (arr->data == NULL)
                 {
                     return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -154,20 +155,20 @@ int bb_capacity(
             }
             else
             {
-                unsigned char* old = arr->data;
+                unsigned char *old = arr->data;
 #ifdef gxrealloc
-                //If compiler supports realloc.
-                arr->data = (unsigned char*)gxrealloc(arr->data, capacity);
-                //If not enought memory available.
+                /*If compiler supports realloc. */
+                arr->data = (unsigned char *)gxrealloc(arr->data, capacity);
+                /*If not enought memory available. */
                 if (arr->data == NULL)
                 {
                     arr->data = old;
                     return DLMS_ERROR_CODE_OUTOFMEMORY;
                 }
 #else
-                //If compiler doesn't support realloc.
-                arr->data = (unsigned char*)gxmalloc(capacity);
-                //If not enought memory available.
+                /*If compiler doesn't support realloc. */
+                arr->data = (unsigned char *)gxmalloc(capacity);
+                /*If not enought memory available. */
                 if (arr->data == NULL)
                 {
                     arr->data = old;
@@ -175,7 +176,7 @@ int bb_capacity(
                 }
                 memcpy(arr->data, old, arr->size);
                 gxfree(old);
-#endif // gxrealloc       
+#endif /* gxrealloc        */
             }
             if (arr->size > capacity)
             {
@@ -184,7 +185,7 @@ int bb_capacity(
         }
         arr->capacity = capacity;
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     if (bb_getCapacity(arr) < capacity)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -192,23 +193,19 @@ int bb_capacity(
     return DLMS_ERROR_CODE_OK;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_zero(
-    gxByteBuffer* arr,
-    uint32_t index,
-    uint32_t count)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_zero(gxByteBuffer *arr, uint32_t index, uint32_t count)
 #else
-int bb_zero(
-    gxByteBuffer* arr,
-    uint16_t index,
-    uint16_t count)
+int bb_zero(gxByteBuffer *arr, uint16_t index, uint16_t count)
 #endif
 {
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret;
     if (index + count > arr->capacity)
     {
         if ((ret = bb_capacity(arr, (index + count))) != 0)
@@ -224,15 +221,15 @@ int bb_zero(
     return 0;
 }
 
-int bb_setUInt8(
-    gxByteBuffer* arr,
-    unsigned char item)
+int bb_setUInt8(gxByteBuffer *arr, unsigned char item)
 {
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret = bb_setUInt8ByIndex(arr, bb_size(arr), item);
+    ret = bb_setUInt8ByIndex(arr, bb_size(arr), item);
     if (ret == 0)
     {
         ++arr->size;
@@ -240,28 +237,24 @@ int bb_setUInt8(
     return ret;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_insertUInt8(
-    gxByteBuffer* arr,
-    uint32_t index,
-    unsigned char item)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_insertUInt8(gxByteBuffer *arr, uint32_t index, unsigned char item)
 #else
-int bb_insertUInt8(
-    gxByteBuffer* arr,
-    uint16_t index,
-    unsigned char item)
+int bb_insertUInt8(gxByteBuffer *arr, uint16_t index, unsigned char item)
 #endif
 {
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret;
     if ((ret = bb_move(arr, index, index + 1, arr->size)) == 0)
     {
         if (index == 0 && arr->size == 0)
         {
-            //If buffer is empty and there is no data to move.
+            /*If buffer is empty and there is no data to move. */
             ++arr->size;
         }
         ret = bb_setUInt8ByIndex(arr, index, item);
@@ -269,31 +262,28 @@ int bb_insertUInt8(
     return ret;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_allocate(
-    gxByteBuffer* arr,
-    uint32_t index,
-    uint32_t dataSize)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_allocate(gxByteBuffer *arr, uint32_t index, uint32_t dataSize)
 #else
-int bb_allocate(
-    gxByteBuffer* arr,
-    uint16_t index,
-    uint16_t dataSize)
+int bb_allocate(gxByteBuffer *arr, uint16_t index, uint16_t dataSize)
 #endif
 {
-    if (arr == NULL)
-    {
-        return DLMS_ERROR_CODE_OUTOFMEMORY;
-    }
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
     const uint32_t maxCapacity = 0x7FFFFFFFUL;
     uint32_t required;
 #else
     const uint16_t maxCapacity = 0x7FFF;
     uint16_t required;
 #endif
-    //The top capacity bit is reserved for attached buffers.
-    //Check before adding so the required size cannot wrap around.
+
+    if (arr == NULL)
+    {
+        return DLMS_ERROR_CODE_OUTOFMEMORY;
+    }
+    /*The top capacity bit is reserved for attached buffers. */
+    /*Check before adding so the required size cannot wrap around. */
     if (index > maxCapacity || dataSize > maxCapacity - index)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -303,12 +293,12 @@ int bb_allocate(
     if (!bb_isAttached(arr) && (arr->capacity == 0 || required > arr->capacity))
     {
         unsigned char empty = arr->capacity == 0;
-        //If data is append fist time.
+        /*If data is append fist time. */
         if (!(dataSize > VECTOR_CAPACITY || arr->capacity == 0))
         {
             dataSize = VECTOR_CAPACITY;
         }
-        //Use the exact required size if spare capacity would exceed the limit.
+        /*Use the exact required size if spare capacity would exceed the limit. */
         if (dataSize > maxCapacity - arr->capacity)
         {
             dataSize = required - arr->capacity;
@@ -320,7 +310,7 @@ int bb_allocate(
         arr->capacity += dataSize;
         if (empty)
         {
-            arr->data = (unsigned char*)gxmalloc(arr->capacity);
+            arr->data = (unsigned char *)gxmalloc(arr->capacity);
             if (arr->data == NULL)
             {
                 arr->capacity -= dataSize;
@@ -329,10 +319,10 @@ int bb_allocate(
         }
         else
         {
-            unsigned char* old = arr->data;
+            unsigned char *old = arr->data;
 #ifdef gxrealloc
-            //If compiler supports realloc.
-            arr->data = (unsigned char*)gxrealloc(arr->data, arr->capacity);
+            /*If compiler supports realloc. */
+            arr->data = (unsigned char *)gxrealloc(arr->data, arr->capacity);
             if (arr->data == NULL)
             {
                 arr->capacity -= dataSize;
@@ -340,9 +330,9 @@ int bb_allocate(
                 return DLMS_ERROR_CODE_OUTOFMEMORY;
             }
 #else
-            //If compiler doesn't supports realloc.
-            arr->data = (unsigned char*)gxmalloc(arr->capacity);
-            //If not enought memory available.
+            /*If compiler doesn't supports realloc. */
+            arr->data = (unsigned char *)gxmalloc(arr->capacity);
+            /*If not enought memory available. */
             if (arr->data == NULL)
             {
                 arr->capacity -= dataSize;
@@ -351,10 +341,10 @@ int bb_allocate(
             }
             memcpy(arr->data, old, arr->size);
             gxfree(old);
-#endif //gxrealloc
+#endif /*gxrealloc */
         }
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     if (bb_getCapacity(arr) < required)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -362,23 +352,20 @@ int bb_allocate(
     return 0;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_setUInt8ByIndex(
-    gxByteBuffer* arr,
-    uint32_t index,
-    unsigned char item)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_setUInt8ByIndex(gxByteBuffer *arr, uint32_t index, unsigned char item)
 #else
-int bb_setUInt8ByIndex(
-    gxByteBuffer* arr,
-    uint16_t index,
-    unsigned char item)
+int bb_setUInt8ByIndex(gxByteBuffer *arr, uint16_t index, unsigned char item)
 #endif
 {
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
-    int ret = bb_allocate(arr, index, 1);
+    ret = bb_allocate(arr, index, 1);
     if (ret == 0)
     {
         arr->data[index] = item;
@@ -386,15 +373,15 @@ int bb_setUInt8ByIndex(
     return ret;
 }
 
-int bb_setUInt16(
-    gxByteBuffer* arr,
-    uint16_t item)
+int bb_setUInt16(gxByteBuffer *arr, uint16_t item)
 {
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret = bb_setUInt16ByIndex(arr, arr->size, item);
+    ret = bb_setUInt16ByIndex(arr, arr->size, item);
     if (ret == 0)
     {
         arr->size += 2;
@@ -402,27 +389,20 @@ int bb_setUInt16(
     return ret;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_setUInt16ByIndex(
-    gxByteBuffer* arr,
-    uint32_t index,
-    uint16_t item)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_setUInt16ByIndex(gxByteBuffer *arr, uint32_t index, uint16_t item)
 #else
-int bb_setUInt16ByIndex(
-    gxByteBuffer* arr,
-    uint16_t index,
-    uint16_t item)
+int bb_setUInt16ByIndex(gxByteBuffer *arr, uint16_t index, uint16_t item)
 #endif
 {
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret = 0;
-    if (index + 2 > arr->size)
-    {
-        ret = bb_allocate(arr, arr->size, 2);
-    }
+    ret = bb_allocate(arr, index, 2);
     if (ret == 0)
     {
         arr->data[index] = (item >> 8) & 0xFF;
@@ -431,15 +411,15 @@ int bb_setUInt16ByIndex(
     return ret;
 }
 
-int bb_setUInt32(
-    gxByteBuffer* arr,
-    uint32_t item)
+int bb_setUInt32(gxByteBuffer *arr, uint32_t item)
 {
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret = bb_setUInt32ByIndex(arr, arr->size, item);
+    ret = bb_setUInt32ByIndex(arr, arr->size, item);
     if (ret == 0)
     {
         arr->size += 4;
@@ -447,23 +427,20 @@ int bb_setUInt32(
     return ret;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_setUInt32ByIndex(
-    gxByteBuffer* arr,
-    uint32_t index,
-    uint32_t item)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_setUInt32ByIndex(gxByteBuffer *arr, uint32_t index, uint32_t item)
 #else
-int bb_setUInt32ByIndex(
-    gxByteBuffer* arr,
-    uint16_t index,
-    uint32_t item)
-#endif //defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_setUInt32ByIndex(gxByteBuffer *arr, uint16_t index, uint32_t item)
+#endif /*defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__))) */
 {
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret = bb_allocate(arr, index, 4);
+    ret = bb_allocate(arr, index, 4);
     if (ret == 0)
     {
         PUT32(arr->data + index, item);
@@ -471,55 +448,55 @@ int bb_setUInt32ByIndex(
     return ret;
 }
 
-int bb_setUInt64(
-    gxByteBuffer* arr,
-    uint64_t item)
+int bb_setUInt64(gxByteBuffer *arr, uint64_t item)
 {
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret = bb_allocate(arr, arr->size, 8);
+    ret = bb_allocate(arr, arr->size, 8);
     if (ret == 0)
     {
-        ((unsigned char*)arr->data)[arr->size + 7] = item & 0xFF;
+        ((unsigned char *)arr->data)[arr->size + 7] = item & 0xFF;
         item >>= 8;
-        ((unsigned char*)arr->data)[arr->size + 6] = item & 0xFF;
+        ((unsigned char *)arr->data)[arr->size + 6] = item & 0xFF;
         item >>= 8;
-        ((unsigned char*)arr->data)[arr->size + 5] = item & 0xFF;
+        ((unsigned char *)arr->data)[arr->size + 5] = item & 0xFF;
         item >>= 8;
-        ((unsigned char*)arr->data)[arr->size + 4] = item & 0xFF;
+        ((unsigned char *)arr->data)[arr->size + 4] = item & 0xFF;
         item >>= 8;
-        ((unsigned char*)arr->data)[arr->size + 3] = item & 0xFF;
+        ((unsigned char *)arr->data)[arr->size + 3] = item & 0xFF;
         item >>= 8;
-        ((unsigned char*)arr->data)[arr->size + 2] = item & 0xFF;
+        ((unsigned char *)arr->data)[arr->size + 2] = item & 0xFF;
         item >>= 8;
-        ((unsigned char*)arr->data)[arr->size + 1] = item & 0xFF;
+        ((unsigned char *)arr->data)[arr->size + 1] = item & 0xFF;
         item >>= 8;
-        ((unsigned char*)arr->data)[arr->size] = item & 0xFF;
+        ((unsigned char *)arr->data)[arr->size] = item & 0xFF;
         arr->size += 8;
     }
     return ret;
 }
 
 #ifndef DLMS_IGNORE_FLOAT32
-int bb_setFloat(
-    gxByteBuffer* arr,
-    float value)
+int bb_setFloat(gxByteBuffer *arr, float value)
 {
-    if (arr == NULL)
-    {
-        return DLMS_ERROR_CODE_OUTOFMEMORY;
-    }
     typedef union
     {
         float value;
         char b[sizeof(float)];
     } HELPER;
-
     HELPER tmp;
+    int ret;
+
+    if (arr == NULL)
+    {
+        return DLMS_ERROR_CODE_OUTOFMEMORY;
+    }
+
     tmp.value = value;
-    int ret = bb_allocate(arr, arr->size, 4);
+    ret = bb_allocate(arr, arr->size, 4);
     if (ret == 0)
     {
         arr->data[arr->size] = tmp.b[3];
@@ -530,26 +507,26 @@ int bb_setFloat(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_FLOAT32
+#endif /*DLMS_IGNORE_FLOAT32 */
 
 #ifndef DLMS_IGNORE_FLOAT64
-int bb_setDouble(
-    gxByteBuffer* arr,
-    double value)
+int bb_setDouble(gxByteBuffer *arr, double value)
 {
-    if (arr == NULL)
-    {
-        return DLMS_ERROR_CODE_OUTOFMEMORY;
-    }
     typedef union
     {
         double value;
         char b[sizeof(double)];
     } HELPER;
-
     HELPER tmp;
+    int ret;
+
+    if (arr == NULL)
+    {
+        return DLMS_ERROR_CODE_OUTOFMEMORY;
+    }
+
     tmp.value = value;
-    int ret = bb_allocate(arr, arr->size, 8);
+    ret = bb_allocate(arr, arr->size, 8);
     if (ret == 0)
     {
         arr->data[arr->size] = tmp.b[7];
@@ -564,11 +541,9 @@ int bb_setDouble(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_FLOAT64
+#endif /*DLMS_IGNORE_FLOAT64 */
 
-int bb_setInt8(
-    gxByteBuffer* arr,
-    char item)
+int bb_setInt8(gxByteBuffer *arr, char item)
 {
     if (arr == NULL)
     {
@@ -577,9 +552,7 @@ int bb_setInt8(
     return bb_setUInt8(arr, (unsigned char)item);
 }
 
-int bb_setInt16(
-    gxByteBuffer* arr,
-    int16_t item)
+int bb_setInt16(gxByteBuffer *arr, int16_t item)
 {
     if (arr == NULL)
     {
@@ -588,9 +561,7 @@ int bb_setInt16(
     return bb_setUInt16(arr, (uint16_t)item);
 }
 
-int bb_setInt32(
-    gxByteBuffer* arr,
-    int32_t item)
+int bb_setInt32(gxByteBuffer *arr, int32_t item)
 {
     if (arr == NULL)
     {
@@ -599,9 +570,7 @@ int bb_setInt32(
     return bb_setUInt32(arr, (uint32_t)item);
 }
 
-int bb_setInt64(
-    gxByteBuffer* arr,
-    int64_t item)
+int bb_setInt64(gxByteBuffer *arr, int64_t item)
 {
     if (arr == NULL)
     {
@@ -610,16 +579,11 @@ int bb_setInt64(
     return bb_setUInt64(arr, (uint64_t)item);
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_set(
-    gxByteBuffer* arr,
-    const unsigned char* pSource,
-    uint32_t count)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_set(gxByteBuffer *arr, const unsigned char *pSource, uint32_t count)
 #else
-int bb_set(
-    gxByteBuffer* arr,
-    const unsigned char* pSource,
-    uint16_t count)
+int bb_set(gxByteBuffer *arr, const unsigned char *pSource, uint16_t count)
 #endif
 {
     if (arr == NULL)
@@ -646,18 +610,11 @@ int bb_set(
     }
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_set2(
-    gxByteBuffer* arr,
-    gxByteBuffer* data,
-    uint32_t index,
-    uint32_t count)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_set2(gxByteBuffer *arr, gxByteBuffer *data, uint32_t index, uint32_t count)
 #else
-int bb_set2(
-    gxByteBuffer* arr,
-    gxByteBuffer* data,
-    uint16_t index,
-    uint16_t count)
+int bb_set2(gxByteBuffer *arr, gxByteBuffer *data, uint16_t index, uint16_t count)
 #endif
 {
     if (arr == NULL)
@@ -666,15 +623,30 @@ int bb_set2(
     }
     if (data != NULL && count != 0)
     {
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+        int ret;
+
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
         if (count == (uint32_t)-1)
 #else
         if (count == (uint16_t)-1)
 #endif
         {
+            if (index > data->size)
+            {
+                return DLMS_ERROR_CODE_OUTOFMEMORY;
+            }
             count = data->size - index;
         }
-        int ret = bb_set(arr, data->data + index, count);
+        if ((index > data->size) || (count > data->size - index))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+        if (count == 0)
+        {
+            return 0;
+        }
+        ret = bb_set(arr, data->data + index, count);
         if (ret == 0)
         {
             data->position += count;
@@ -684,9 +656,7 @@ int bb_set2(
     return 0;
 }
 
-int bb_addString(
-    gxByteBuffer* arr,
-    const char* value)
+int bb_addString(gxByteBuffer *arr, const char *value)
 {
     if (arr == NULL)
     {
@@ -697,10 +667,10 @@ int bb_addString(
         int len = (int)strlen(value);
         if (len > 0)
         {
-            int ret = bb_set(arr, (const unsigned char*)value, (uint16_t)(len + 1));
+            int ret = bb_set(arr, (const unsigned char *)value, (uint16_t)(len + 1));
             if (ret == 0)
             {
-                //Add end of string, but that is not added to the length.
+                /*Add end of string, but that is not added to the length. */
                 arr->data[arr->size - 1] = '\0';
                 --arr->size;
             }
@@ -710,31 +680,25 @@ int bb_addString(
     return 0;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_attach(
-    gxByteBuffer* arr,
-    unsigned char* value,
-    uint32_t count,
-    uint32_t capacity)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_attach(gxByteBuffer *arr, unsigned char *value, uint32_t count, uint32_t capacity)
 #else
-int bb_attach(
-    gxByteBuffer* arr,
-    unsigned char* value,
-    uint16_t count,
-    uint16_t capacity)
+int bb_attach(gxByteBuffer *arr, unsigned char *value, uint16_t count, uint16_t capacity)
 #endif
 {
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    //If capacity is 1 value is cast t
+    /*If capacity is 1 value is cast t */
     if (value == NULL || capacity < count)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
     arr->data = value;
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
     if (capacity >= 0x80000000)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -752,52 +716,45 @@ int bb_attach(
     return 0;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_attachString2(
-    gxByteBuffer* arr,
-    char* value,
-    uint32_t count,
-    uint32_t capacity)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_attachString2(gxByteBuffer *arr, char *value, uint32_t count, uint32_t capacity)
 #else
-int bb_attachString2(
-    gxByteBuffer* arr,
-    char* value,
-    uint16_t count,
-    uint16_t capacity)
+int bb_attachString2(gxByteBuffer *arr, char *value, uint16_t count, uint16_t capacity)
 #endif
 {
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    return bb_attach(arr, (unsigned char*)value, count, capacity);
+    return bb_attach(arr, (unsigned char *)value, count, capacity);
 }
 
 #ifndef DLMS_IGNORE_MALLOC
-int bb_attachString(
-    gxByteBuffer* arr,
-    char* value)
+int bb_attachString(gxByteBuffer *arr, char *value)
 {
+    int len;
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int len = (int)strlen(value);
-    int ret = bb_set(arr, (const unsigned char*)value, (uint16_t)len);
+    len = (int)strlen(value);
+    ret = bb_set(arr, (const unsigned char *)value, (uint16_t)len);
     gxfree(value);
     return ret;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
-int bb_clear(
-    gxByteBuffer* arr)
+int bb_clear(gxByteBuffer *arr)
 {
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
 #ifndef DLMS_IGNORE_MALLOC
-    //If byte buffer is attached.
+    /*If byte buffer is attached. */
     if (!bb_isAttached(arr))
     {
         if (arr->data != NULL)
@@ -807,14 +764,13 @@ int bb_clear(
         }
         arr->capacity = 0;
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     arr->size = 0;
     arr->position = 0;
     return 0;
 }
 
-int bb_empty(
-    gxByteBuffer* arr)
+int bb_empty(gxByteBuffer *arr)
 {
     if (arr == NULL)
     {
@@ -825,9 +781,7 @@ int bb_empty(
     return 0;
 }
 
-int bb_getUInt8(
-    gxByteBuffer* arr,
-    unsigned char* value)
+int bb_getUInt8(gxByteBuffer *arr, unsigned char *value)
 {
     if (arr == NULL)
     {
@@ -837,14 +791,12 @@ int bb_getUInt8(
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    *value = ((unsigned char*)arr->data)[arr->position];
+    *value = ((unsigned char *)arr->data)[arr->position];
     ++arr->position;
     return 0;
 }
 
-int bb_getInt8(
-    gxByteBuffer* arr,
-    signed char* value)
+int bb_getInt8(gxByteBuffer *arr, signed char *value)
 {
     if (arr == NULL)
     {
@@ -854,15 +806,12 @@ int bb_getInt8(
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    *value = (signed char)((unsigned char*)arr->data)[arr->position];
+    *value = (signed char)((unsigned char *)arr->data)[arr->position];
     ++arr->position;
     return 0;
 }
 
-int bb_getUInt8ByIndex(
-    gxByteBuffer* arr,
-    uint32_t index,
-    unsigned char* value)
+int bb_getUInt8ByIndex(gxByteBuffer *arr, uint32_t index, unsigned char *value)
 {
     if (arr == NULL)
     {
@@ -872,14 +821,11 @@ int bb_getUInt8ByIndex(
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    *value = ((unsigned char*)arr->data)[index];
+    *value = ((unsigned char *)arr->data)[index];
     return 0;
 }
 
-
-int bb_getUInt16(
-    gxByteBuffer* arr,
-    uint16_t* value)
+int bb_getUInt16(gxByteBuffer *arr, uint16_t *value)
 {
     if (arr == NULL)
     {
@@ -889,15 +835,13 @@ int bb_getUInt16(
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    *value = (uint16_t)(((unsigned char*)arr->data)[arr->position] << 8 |
-        ((unsigned char*)arr->data)[arr->position + 1]);
+    *value =
+        (uint16_t)(((unsigned char *)arr->data)[arr->position] << 8 | ((unsigned char *)arr->data)[arr->position + 1]);
     arr->position += 2;
     return 0;
 }
 
-int bb_getUInt32(
-    gxByteBuffer* arr,
-    uint32_t* value)
+int bb_getUInt32(gxByteBuffer *arr, uint32_t *value)
 {
     if (arr == NULL)
     {
@@ -913,9 +857,7 @@ int bb_getUInt32(
     return 0;
 }
 
-int bb_getInt16(
-    gxByteBuffer* arr,
-    int16_t* value)
+int bb_getInt16(gxByteBuffer *arr, int16_t *value)
 {
     if (arr == NULL)
     {
@@ -926,43 +868,40 @@ int bb_getInt16(
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    *value = (short)(((unsigned char*)arr->data)[arr->position] << 8 |
-        ((unsigned char*)arr->data)[arr->position + 1]);
+    *value =
+        (short)(((unsigned char *)arr->data)[arr->position] << 8 | ((unsigned char *)arr->data)[arr->position + 1]);
     arr->position += 2;
     return 0;
 }
 
-int bb_getUInt24(
-    gxByteBuffer* arr,
-    uint32_t* value)
+int bb_getUInt24(gxByteBuffer *arr, uint32_t *value)
 {
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret = bb_getUInt24ByIndex(arr, arr->position, value);
+    ret = bb_getUInt24ByIndex(arr, arr->position, value);
     arr->position += 3;
     return ret;
 }
 
-int bb_getInt32(
-    gxByteBuffer* arr,
-    int32_t* value)
+int bb_getInt32(gxByteBuffer *arr, int32_t *value)
 {
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
 
-    int ret = bb_getUInt32ByIndex(arr, arr->position, (uint32_t*)value);
+    ret = bb_getUInt32ByIndex(arr, arr->position, (uint32_t *)value);
     arr->position += 4;
     return ret;
 }
 
-int bb_getUInt24ByIndex(
-    gxByteBuffer* arr,
-    uint32_t index,
-    uint32_t* value)
+int bb_getUInt24ByIndex(gxByteBuffer *arr, uint32_t index, uint32_t *value)
 {
     if (arr == NULL)
     {
@@ -972,16 +911,12 @@ int bb_getUInt24ByIndex(
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    *value = ((uint32_t)(arr->data)[index] << 16) |
-        ((uint32_t)(arr->data)[index + 1] << 8) |
-        ((uint32_t)(arr->data)[index + 2]);
+    *value = ((uint32_t)(arr->data)[index] << 16) | ((uint32_t)(arr->data)[index + 1] << 8) |
+             ((uint32_t)(arr->data)[index + 2]);
     return 0;
 }
 
-int bb_getUInt32ByIndex(
-    gxByteBuffer* arr,
-    uint32_t index,
-    uint32_t* value)
+int bb_getUInt32ByIndex(gxByteBuffer *arr, uint32_t index, uint32_t *value)
 {
     if (arr == NULL)
     {
@@ -996,15 +931,15 @@ int bb_getUInt32ByIndex(
     return 0;
 }
 
-int bb_getInt64(
-    gxByteBuffer* arr,
-    int64_t* value)
+int bb_getInt64(gxByteBuffer *arr, int64_t *value)
 {
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret = bb_getUInt64ByIndex(arr, arr->position, (uint64_t*)value);
+    ret = bb_getUInt64ByIndex(arr, arr->position, (uint64_t *)value);
     if (ret == 0)
     {
         arr->position += 8;
@@ -1012,15 +947,15 @@ int bb_getInt64(
     return ret;
 }
 
-int bb_getUInt64(
-    gxByteBuffer* arr,
-    uint64_t* value)
+int bb_getUInt64(gxByteBuffer *arr, uint64_t *value)
 {
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret = bb_getUInt64ByIndex(arr, arr->position, value);
+    ret = bb_getUInt64ByIndex(arr, arr->position, value);
     if (ret == 0)
     {
         arr->position += 8;
@@ -1028,10 +963,7 @@ int bb_getUInt64(
     return ret;
 }
 
-int bb_getUInt64ByIndex(
-    gxByteBuffer* arr,
-    uint32_t index,
-    uint64_t* value)
+int bb_getUInt64ByIndex(gxByteBuffer *arr, uint32_t index, uint64_t *value)
 {
     if (arr == NULL)
     {
@@ -1042,33 +974,32 @@ int bb_getUInt64ByIndex(
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
     *value = GETU32(arr->data + index);
-    //Some 32 bit microcontrollers can't handle *value <<= 32;
-    //For this reason value is sifted on two parts.
+    /*Some 32 bit microcontrollers can't handle *value <<= 32; */
+    /*For this reason value is sifted on two parts. */
     *value <<= 16;
     *value <<= 16;
     *value |= GETU32(arr->data + index + 4);
     return 0;
 }
 
-int bb_getUInt128ByIndex(
-    gxByteBuffer* arr,
-    uint32_t index,
-    unsigned char* value)
+int bb_getUInt128ByIndex(gxByteBuffer *arr, uint32_t index, unsigned char *value)
 {
+    int ret;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret = bb_getUInt32ByIndex(arr, index, (uint32_t*)value);
+    ret = bb_getUInt32ByIndex(arr, index, (uint32_t *)value);
     if (ret == 0)
     {
-        ret = bb_getUInt32ByIndex(arr, index + 4, (uint32_t*)value + 1);
+        ret = bb_getUInt32ByIndex(arr, index + 4, (uint32_t *)value + 1);
         if (ret == 0)
         {
-            ret = bb_getUInt32ByIndex(arr, index + 8, (uint32_t*)value + 2);
+            ret = bb_getUInt32ByIndex(arr, index + 8, (uint32_t *)value + 2);
             if (ret == 0)
             {
-                ret = bb_getUInt32ByIndex(arr, index + 12, (uint32_t*)value + 3);
+                ret = bb_getUInt32ByIndex(arr, index + 12, (uint32_t *)value + 3);
             }
         }
     }
@@ -1076,20 +1007,20 @@ int bb_getUInt128ByIndex(
 }
 
 #ifndef DLMS_IGNORE_FLOAT32
-int bb_getFloat(
-    gxByteBuffer* arr,
-    float* value)
+int bb_getFloat(gxByteBuffer *arr, float *value)
 {
-    if (arr == NULL)
-    {
-        return DLMS_ERROR_CODE_OUTOFMEMORY;
-    }
     typedef union
     {
         float value;
         char b[sizeof(float)];
     } HELPER;
     HELPER tmp;
+
+    if (arr == NULL)
+    {
+        return DLMS_ERROR_CODE_OUTOFMEMORY;
+    }
+
     if (arr->position + 4 > arr->size)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -1102,23 +1033,23 @@ int bb_getFloat(
     arr->position += 4;
     return 0;
 }
-#endif //DLMS_IGNORE_FLOAT32
+#endif /*DLMS_IGNORE_FLOAT32 */
 
 #ifndef DLMS_IGNORE_FLOAT64
-int bb_getDouble(
-    gxByteBuffer* arr,
-    double* value)
+int bb_getDouble(gxByteBuffer *arr, double *value)
 {
-    if (arr == NULL)
-    {
-        return DLMS_ERROR_CODE_OUTOFMEMORY;
-    }
     typedef union
     {
         double value;
         char b[sizeof(double)];
     } HELPER;
     HELPER tmp;
+
+    if (arr == NULL)
+    {
+        return DLMS_ERROR_CODE_OUTOFMEMORY;
+    }
+
     if (arr->position + 8 > arr->size)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -1135,12 +1066,9 @@ int bb_getDouble(
     arr->position += 8;
     return 0;
 }
-#endif //DLMS_IGNORE_FLOAT64
+#endif /*DLMS_IGNORE_FLOAT64 */
 
-int bb_getUInt16ByIndex(
-    gxByteBuffer* arr,
-    uint32_t index,
-    uint16_t* value)
+int bb_getUInt16ByIndex(gxByteBuffer *arr, uint32_t index, uint16_t *value)
 {
     if (arr == NULL)
     {
@@ -1150,23 +1078,23 @@ int bb_getUInt16ByIndex(
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    *value = (uint16_t)(((unsigned char*)arr->data)[index] << 8 |
-        ((unsigned char*)arr->data)[index + 1]);
+    *value = (uint16_t)(((unsigned char *)arr->data)[index] << 8 | ((unsigned char *)arr->data)[index + 1]);
     return 0;
 }
 
 #ifndef DLMS_IGNORE_MALLOC
-int bb_addHexString(
-    gxByteBuffer* arr,
-    const char* str)
+int bb_addHexString(gxByteBuffer *arr, const char *str)
 {
+    uint16_t count;
+    int ret;
+    unsigned char *buffer;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    uint16_t count;
-    int ret;
-    unsigned char* buffer = NULL;
+
+    buffer = NULL;
     ret = hlp_hexToBytes(str, &buffer, &count);
     if (ret != 0)
     {
@@ -1179,12 +1107,14 @@ int bb_addHexString(
     }
     return 0;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
-int bb_addHexString2(
-    gxByteBuffer* arr,
-    const char* str)
+int bb_addHexString2(gxByteBuffer *arr, const char *str)
 {
+    int len;
+    int ret;
+    int lastValue;
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -1193,50 +1123,53 @@ int bb_addHexString2(
     {
         return 0;
     }
-    int len = (int)strlen(str);
+    len = (int)strlen(str);
     if (len == 0)
     {
         return 0;
     }
-    int ret = 0;
-    int lastValue = -1;
-    for (int pos = 0; pos != len; ++pos)
+    ret = 0;
+    lastValue = -1;
     {
-        if (*str >= '0' && *str < 'g')
+        int pos;
+        for (pos = 0; pos != len; ++pos)
         {
-            if (lastValue == -1)
+            if (*str >= '0' && *str < 'g')
             {
-                lastValue = hlp_getValue(*str);
+                if (lastValue == -1)
+                {
+                    lastValue = hlp_getValue(*str);
+                }
+                else if (lastValue != -1)
+                {
+                    if ((ret = bb_setUInt8(arr, (unsigned char)(lastValue << 4 | hlp_getValue(*str)))) != 0)
+                    {
+                        break;
+                    }
+                    lastValue = -1;
+                }
             }
             else if (lastValue != -1)
             {
-                if ((ret = bb_setUInt8(arr, (unsigned char)(lastValue << 4 | hlp_getValue(*str)))) != 0)
-                {
-                    break;
-                }
+                ret = bb_setUInt8(arr, hlp_getValue(*str));
                 lastValue = -1;
             }
+            ++str;
         }
-        else if (lastValue != -1)
-        {
-            ret = bb_setUInt8(arr, hlp_getValue(*str));
-            lastValue = -1;
-        }
-        ++str;
     }
     return ret;
 }
 
-int bb_addLogicalName(
-    gxByteBuffer* arr,
-    const unsigned char* str)
+int bb_addLogicalName(gxByteBuffer *arr, const unsigned char *str)
 {
+    int ret;
+    char buffer[25];
+
     if (arr == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret;
-    char buffer[25];
+
     if ((ret = hlp_bytesToHex2(str, 6, buffer, sizeof(buffer))) == 0)
     {
         ret = bb_addString(arr, buffer);
@@ -1244,10 +1177,7 @@ int bb_addLogicalName(
     return ret;
 }
 
-int bb_toHexString2(
-    gxByteBuffer* arr,
-    char* buffer,
-    uint16_t size)
+int bb_toHexString2(gxByteBuffer *arr, char *buffer, uint16_t size)
 {
     if (arr == NULL)
     {
@@ -1257,14 +1187,15 @@ int bb_toHexString2(
 }
 
 #if !(defined(DLMS_IGNORE_STRING_CONVERTER) || defined(DLMS_IGNORE_MALLOC))
-char* bb_toString(
-    gxByteBuffer* arr)
+char *bb_toString(gxByteBuffer *arr)
 {
+    char *buff;
+
     if (arr == NULL)
     {
         return NULL;
     }
-    char* buff = (char*)gxmalloc(arr->size + 1);
+    buff = (char *)gxmalloc(arr->size + 1);
     if (buff != NULL)
     {
         memcpy(buff, arr->data, arr->size);
@@ -1273,44 +1204,55 @@ char* bb_toString(
     return buff;
 }
 
-char* bb_toHexString(
-    gxByteBuffer* arr)
+char *bb_toHexString(gxByteBuffer *arr)
 {
+    char *buff;
+
     if (arr == NULL)
     {
         return NULL;
     }
-    char* buff = hlp_bytesToHex(arr->data, arr->size);
+    buff = hlp_bytesToHex(arr->data, arr->size);
     return buff;
 }
 
-int bb_addDoubleAsString(
-    gxByteBuffer* bb,
-    double value)
+int bb_addDoubleAsString(gxByteBuffer *bb, double value)
 {
+    /* Fixed precision needs all integer digits, sign, decimal point and NUL. */
+    char buff[DBL_MAX_10_EXP + 32];
+    int count;
+
     if (bb == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    char buff[20];
-    //Show as integer value if there is no fractal part.
-    if (value - (int32_t)value == 0)
+    /*Show as integer value if there is no fractal part. */
+    if (value >= INT_MIN && value <= INT_MAX && value - (int)value == 0)
     {
         return bb_addIntAsString(bb, (int)value);
     }
     else
     {
+        /* Bound the locale-dependent portion before using C90 sprintf. */
+        if (strlen(localeconv()->decimal_point) > 16)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
 #if _MSC_VER > 1000
-        sprintf_s(buff, 20, "%lf", value);
+        count = sprintf_s(buff, sizeof(buff), "%f", value);
 #else
-        sprintf(buff, "%lf", value);
+        count = sprintf(buff, "%f", value);
 #endif
+        if (count < 0 || (size_t)count >= sizeof(buff))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
         return bb_addString(bb, buff);
     }
 }
-#endif //!(defined(DLMS_IGNORE_STRING_CONVERTER) || defined(DLMS_IGNORE_MALLOC))
+#endif /*!(defined(DLMS_IGNORE_STRING_CONVERTER) || defined(DLMS_IGNORE_MALLOC)) */
 
-int bb_addIntAsString(gxByteBuffer* bb, int value)
+int bb_addIntAsString(gxByteBuffer *bb, int value)
 {
     if (bb == NULL)
     {
@@ -1319,34 +1261,28 @@ int bb_addIntAsString(gxByteBuffer* bb, int value)
     return bb_addIntAsString2(bb, value, 0);
 }
 
-int bb_addIntAsString2(gxByteBuffer* bb, int value, unsigned char digits)
+int bb_addIntAsString2(gxByteBuffer *bb, int value, unsigned char digits)
 {
+    int ret;
+    char str[20];
+
     if (bb == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret;
-    char str[20];
+
     hlp_intToString(str, 20, value, 1, digits);
     if ((ret = bb_addString(bb, str)) != 0)
     {
-
     }
     return ret;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_subArray(
-    gxByteBuffer* bb,
-    uint32_t index,
-    uint32_t count,
-    gxByteBuffer* target)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_subArray(gxByteBuffer *bb, uint32_t index, uint32_t count, gxByteBuffer *target)
 #else
-int bb_subArray(
-    gxByteBuffer* bb,
-    uint16_t index,
-    uint16_t count,
-    gxByteBuffer* target)
+int bb_subArray(gxByteBuffer *bb, uint16_t index, uint16_t count, gxByteBuffer *target)
 #endif
 {
     if (bb == NULL || target == NULL)
@@ -1358,23 +1294,19 @@ int bb_subArray(
     return 0;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_insert(const unsigned char* src,
-    uint32_t count,
-    gxByteBuffer* target,
-    uint32_t index)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_insert(const unsigned char *src, uint32_t count, gxByteBuffer *target, uint32_t index)
 #else
-int bb_insert(const unsigned char* src,
-    uint16_t count,
-    gxByteBuffer* target,
-    uint16_t index)
+int bb_insert(const unsigned char *src, uint16_t count, gxByteBuffer *target, uint16_t index)
 #endif
 {
+    int ret;
+
     if (target == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret;
     if (target->size == 0)
     {
         ret = bb_set(target, src, count);
@@ -1384,32 +1316,25 @@ int bb_insert(const unsigned char* src,
         if ((ret = bb_capacity(target, target->size + count)) == 0 &&
             (ret = bb_move(target, index, index + count, target->size - index)) == 0)
         {
-            //Do not use memcpy here!
+            /*Do not use memcpy here! */
             memmove(target->data + index, src + index, count);
         }
     }
     return ret;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_move(
-    gxByteBuffer* bb,
-    uint32_t srcPos,
-    uint32_t destPos,
-    uint32_t count)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_move(gxByteBuffer *bb, uint32_t srcPos, uint32_t destPos, uint32_t count)
 #else
-int bb_move(
-    gxByteBuffer* bb,
-    uint16_t srcPos,
-    uint16_t destPos,
-    uint16_t count)
+int bb_move(gxByteBuffer *bb, uint16_t srcPos, uint16_t destPos, uint16_t count)
 #endif
 {
     if (bb == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    //If items are removed.
+    /*If items are removed. */
     if (srcPos > destPos)
     {
         if (bb->size < destPos + count)
@@ -1419,7 +1344,7 @@ int bb_move(
     }
     else
     {
-        //Append data.
+        /*Append data. */
         if (bb_getCapacity(bb) < count + destPos)
         {
             int ret;
@@ -1435,7 +1360,7 @@ int bb_move(
     }
     if (count != 0)
     {
-        //Do not use memcpy here!
+        /*Do not use memcpy here! */
         memmove(bb->data + destPos, bb->data + srcPos, count);
         bb->size = (destPos + count);
         if (bb->position > bb->size)
@@ -1446,14 +1371,14 @@ int bb_move(
     return DLMS_ERROR_CODE_OK;
 }
 
-int bb_trim(
-    gxByteBuffer* bb)
+int bb_trim(gxByteBuffer *bb)
 {
+    int ret;
+
     if (bb == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    int ret;
     if (bb->size == bb->position)
     {
         bb->size = 0;
@@ -1469,24 +1394,20 @@ int bb_trim(
     return DLMS_ERROR_CODE_OK;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-unsigned char bb_compare(
-    gxByteBuffer* bb,
-    unsigned char* buff,
-    uint32_t length)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+unsigned char bb_compare(gxByteBuffer *bb, unsigned char *buff, uint32_t length)
 #else
-unsigned char bb_compare(
-    gxByteBuffer* bb,
-    unsigned char* buff,
-    uint16_t length)
+unsigned char bb_compare(gxByteBuffer *bb, unsigned char *buff, uint16_t length)
 #endif
 
 {
+    unsigned char equal;
+
     if (bb == NULL)
     {
         return 0;
     }
-    unsigned char equal;
     if (bb_available(bb) != length)
     {
         return 0;
@@ -1499,19 +1420,14 @@ unsigned char bb_compare(
     return equal;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_get(
-    gxByteBuffer* bb,
-    unsigned char* value,
-    uint32_t count)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_get(gxByteBuffer *bb, unsigned char *value, uint32_t count)
 #else
-int bb_get(
-    gxByteBuffer* bb,
-    unsigned char* value,
-    uint16_t count)
+int bb_get(gxByteBuffer *bb, unsigned char *value, uint16_t count)
 #endif
 {
-    if (bb == NULL || value == NULL || bb->size - bb->position < count)
+    if (bb == NULL || value == NULL || bb->position > bb->size || bb->size - bb->position < count)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
@@ -1520,9 +1436,7 @@ int bb_get(
     return 0;
 }
 
-uint32_t bb_indexOf(
-    gxByteBuffer* bb,
-    char ch)
+uint32_t bb_indexOf(gxByteBuffer *bb, char ch)
 {
     uint32_t pos;
     if (bb == NULL)
@@ -1539,22 +1453,22 @@ uint32_t bb_indexOf(
     return (uint32_t)-1;
 }
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int bb_reverse(gxByteBuffer* bb,
-    uint32_t index,
-    uint32_t count)
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+int bb_reverse(gxByteBuffer *bb, uint32_t index, uint32_t count)
 #else
-int bb_reverse(gxByteBuffer* bb,
-    uint16_t index,
-    uint16_t count)
+int bb_reverse(gxByteBuffer *bb, uint16_t index, uint16_t count)
 #endif
 {
+    unsigned long pos;
+    unsigned long endPos;
+    unsigned char tmp;
+
     if (bb == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    unsigned long pos;
-    unsigned long endPos;
+
     if (index == 0)
     {
         endPos = bb->size - 1;
@@ -1563,7 +1477,6 @@ int bb_reverse(gxByteBuffer* bb,
     {
         endPos = index + count - 1;
     }
-    unsigned char tmp;
     count /= 2;
     for (pos = 0; pos != count; ++pos)
     {
@@ -1577,33 +1490,38 @@ int bb_reverse(gxByteBuffer* bb,
 
 #ifndef GX_DLMS_MICROCONTROLLER
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-int bb_print(gxByteBuffer* bb)
+int bb_print(gxByteBuffer *bb)
 {
     if (bb == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    const char hexArray[] = { '0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F' };
-    uint32_t pos;
-    char hexChars[4];
-    hexChars[2] = ' ';
-    hexChars[3] = '\0';
-    for (pos = 0; pos != bb->size; ++pos)
+
     {
-        if (bb->position != 0 && bb->position == pos)
+
+        const char hexArray[] = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
+        uint32_t pos;
+        char hexChars[4];
+
+        hexChars[2] = ' ';
+        hexChars[3] = '\0';
+        for (pos = 0; pos != bb->size; ++pos)
         {
-            printf("%c", '[');
+            if (bb->position != 0 && bb->position == pos)
+            {
+                printf("%c", '[');
+            }
+            hexChars[0] = hexArray[bb->data[pos] >> 4];
+            hexChars[1] = hexArray[bb->data[pos] & 0x0F];
+            printf("%s", hexChars);
         }
-        hexChars[0] = hexArray[bb->data[pos] >> 4];
-        hexChars[1] = hexArray[bb->data[pos] & 0x0F];
-        printf("%s", hexChars);
+        if (bb->size != 0 && bb->position != 0)
+        {
+            printf("%c", ']');
+        }
+        return 0;
     }
-    if (bb->size != 0 && bb->position != 0)
-    {
-        printf("%c", ']');
-    }
-    return 0;
 }
 
-#endif //defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-#endif //GX_DLMS_MICROCONTROLLER
+#endif /*defined(_WIN32) || defined(_WIN64) || defined(__linux__) */
+#endif /*GX_DLMS_MICROCONTROLLER */

@@ -1,40 +1,38 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #ifndef GXREPLYDATA_H
 #define GXREPLYDATA_H
 
-#ifdef  __cplusplus
-extern "C" {
+#ifdef __cplusplus
+extern "C"
+{
 #endif
 
 #include "variant.h"
@@ -86,14 +84,14 @@ extern "C" {
         */
         uint32_t packetLength;
 #else
-        /**
+    /**
         * Last read position. This is used in peek to solve how far data is read.
         */
-        uint16_t readPosition;
-        /**
+    uint16_t readPosition;
+    /**
         * Packet length.
         */
-        uint16_t packetLength;
+    uint16_t packetLength;
 #endif
         /**
          * Try Get value.
@@ -118,8 +116,8 @@ extern "C" {
 #ifdef DLMS_USE_EPOCH_TIME
         uint32_t time;
 #else
-        struct tm time;
-#endif // DLMS_USE_EPOCH_TIME
+    struct tm time;
+#endif /* DLMS_USE_EPOCH_TIME */
         /**
         * Pre-established connection.
         */
@@ -128,33 +126,54 @@ extern "C" {
         /* Full Long-Invoke-Id-And-Priority for DataNotification and its confirmation. */
         uint32_t longInvokeId;
 
-        //GBT block number.
+        /*GBT block number. */
         uint16_t blockNumber;
-        //GBT block number ACK.
+        /*GBT block number ACK. */
         uint16_t blockNumberAck;
-        //GBT is streaming used.
+        /*GBT is streaming used. */
         unsigned streaming;
-        //GBT window size
+        /*GBT window size */
         unsigned windowSize;
-        //Server address.
+        /*Server address. */
         uint16_t serverAddress;
-        //Client address.
+        /*Client address. */
         uint16_t clientAddress;
     } gxReplyData;
 
-    unsigned char reply_isMoreData(gxReplyData* reply);
+    /**
+     * Test whether more frame or block data is expected.
+     * @param reply Initialized reply state.
+     * @return Nonzero when moreData differs from DLMS_DATA_REQUEST_TYPES_NONE.
+     */
+    unsigned char reply_isMoreData(gxReplyData *reply);
 
     /**
     * Initialize reply structure.
     */
-    void reply_init(gxReplyData* reply);
+    /**
+     * Initialize reply parsing state and its empty data buffer and variant.
+     * @param reply State to initialize; release existing owned contents before reinitializing.
+     * @see reply_clear
+     */
+    void reply_init(gxReplyData *reply);
 
-    void reply_clear(gxReplyData* reply);
+    /**
+     * Reset reply state and release owned data-buffer and variant storage.
+     * @param reply Initialized reply state; attached data-buffer storage is retained.
+     * @see reply_clear2
+     */
+    void reply_clear(gxReplyData *reply);
 
-    void reply_clear2(gxReplyData* reply, unsigned char clearData);
+    /**
+     * Reset decoded value and reply metadata, optionally clearing raw data.
+     * @param reply Initialized reply state.
+     * @param clearData Nonzero calls bb_clear on data and resets preEstablished; zero preserves both.
+     * @note The decoded variant is cleared in either case. commandType is retained.
+     */
+    void reply_clear2(gxReplyData *reply, unsigned char clearData);
 
-#ifdef  __cplusplus
+#ifdef __cplusplus
 }
 #endif
 
-#endif //GXREPLYDATA_H
+#endif /*GXREPLYDATA_H */

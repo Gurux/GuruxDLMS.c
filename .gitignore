@@ -260,3 +260,4 @@ GuruxDLMSClientExample/VS/.vs/
 /Espressif/GuruxDLMSServerExample/dlms/src
 /development/.vs
 /development/tests
+*.rej

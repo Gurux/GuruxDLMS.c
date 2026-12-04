@@ -1,34 +1,31 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #if _MSC_VER > 1400
 #include <stdio.h>
@@ -40,16 +37,16 @@
 
 #if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
-#endif //defined(_WIN32) || defined(_WIN64)
+#endif /*defined(_WIN32) || defined(_WIN64) */
 
 #if !defined(DLMS_IGNORE_STRING_CONVERTER) && !defined(DLMS_IGNORE_MALLOC)
-#include <stdio.h> //printf needs this or error is generated.
-#endif //!defined(DLMS_IGNORE_STRING_CONVERTER) && !defined(DLMS_IGNORE_MALLOC)
+#include <stdio.h> /*printf needs this or error is generated. */
+#endif             /*!defined(DLMS_IGNORE_STRING_CONVERTER) && !defined(DLMS_IGNORE_MALLOC) */
 
 #include "../include/helpers.h"
 #include "../include/errorcodes.h"
 
-#if defined(_WIN32) || defined(_WIN64)//Windows
+#if defined(_WIN32) || defined(_WIN64) /*Windows */
 #include <direct.h>
 #endif
 #if defined(__linux__)
@@ -58,16 +55,16 @@
 #include <stdio.h>
 #endif
 
-//Check byte order.
+/*Check byte order. */
 unsigned char hlp_isBigEndian(void)
 {
     uint16_t a = 0x1234;
-    return *((unsigned char*)&a) == 0x12;
+    return *((unsigned char *)&a) == 0x12;
 }
 
-const char* hlp_getErrorMessage(int error)
+const char *hlp_getErrorMessage(int error)
 {
-    const char* str;
+    const char *str;
     if ((error & DLMS_ERROR_TYPE_EXCEPTION_RESPONSE) != 0)
     {
         switch (error & 0xFF)
@@ -103,11 +100,11 @@ const char* hlp_getErrorMessage(int error)
     {
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
 #if defined(_WIN32) || defined(_WIN64)
-        wchar_t* s = NULL;
+        wchar_t *s = NULL;
         FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-            NULL, error & ~DLMS_ERROR_TYPE_COMMUNICATION_ERROR,
-            MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-            (LPWSTR)&s, 0, NULL);
+                       NULL, error & ~DLMS_ERROR_TYPE_COMMUNICATION_ERROR,
+                       MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+                       (LPWSTR)&s, 0, NULL);
         printf("%S\n", s);
         LocalFree(s);
         str = GET_STR_FROM_EEPROM("Connection error.");
@@ -310,7 +307,7 @@ unsigned char hlp_getObjectCountSizeInBytes(uint32_t count)
     }
 }
 
-int hlp_getObjectCount(gxByteBuffer* buff)
+int hlp_getObjectCount(gxByteBuffer *buff)
 {
     int ret;
     unsigned char ch;
@@ -363,7 +360,7 @@ int hlp_getObjectCount(gxByteBuffer* buff)
     return ch;
 }
 
-int hlp_getObjectCount2(gxByteBuffer* buff, uint16_t* count)
+int hlp_getObjectCount2(gxByteBuffer *buff, uint16_t *count)
 {
     int ret;
     unsigned char ch;
@@ -407,8 +404,8 @@ int hlp_getObjectCount2(gxByteBuffer* buff, uint16_t* count)
     return ret;
 }
 
-// Set count of items.
-int hlp_setObjectCount(uint32_t count, gxByteBuffer* buff)
+/* Set count of items. */
+int hlp_setObjectCount(uint32_t count, gxByteBuffer *buff)
 {
     int ret;
     if (count < 0x80)
@@ -440,15 +437,15 @@ int hlp_setObjectCount(uint32_t count, gxByteBuffer* buff)
 }
 
 #ifndef DLMS_IGNORE_MALLOC
-char* hlp_bytesToHex(const unsigned char* bytes, int count)
+char *hlp_bytesToHex(const unsigned char *bytes, int count)
 {
-    const char hexArray[] = { '0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F' };
+    const char hexArray[] = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
     unsigned char tmp;
     int pos;
-    char* hexChars;
+    char *hexChars;
     if (count != 0)
     {
-        hexChars = (char*)gxmalloc(3 * count);
+        hexChars = (char *)gxmalloc(3 * count);
         if (hexChars != NULL)
         {
             for (pos = 0; pos != count; ++pos)
@@ -463,26 +460,26 @@ char* hlp_bytesToHex(const unsigned char* bytes, int count)
     }
     else
     {
-        hexChars = (char*)gxmalloc(1);
+        hexChars = (char *)gxmalloc(1);
         hexChars[0] = '\0';
     }
     return hexChars;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
-int hlp_bytesToHex2(const unsigned char* bytes, uint16_t count, char* buff, uint16_t size)
+int hlp_bytesToHex2(const unsigned char *bytes, uint16_t count, char *buff, uint16_t size)
 {
     return hlp_bytesToHex3(bytes, count, buff, size, 3);
 }
 
 int hlp_bytesToHex3(
-    const unsigned char* bytes,
+    const unsigned char *bytes,
     uint16_t count,
-    char* buff,
+    char *buff,
     uint16_t size,
     unsigned char addSpace)
 {
-    const char hexArray[] = { '0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F' };
+    const char hexArray[] = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
     unsigned char tmp;
     int pos;
     uint16_t amount = addSpace ? 3 : 2;
@@ -537,10 +534,14 @@ unsigned char hlp_getValue(char c)
 
 #ifndef DLMS_IGNORE_MALLOC
 int hlp_hexToBytes(
-    const char* str,
-    unsigned char** buffer,
-    uint16_t* count)
+    const char *str,
+    unsigned char **buffer,
+    uint16_t *count)
 {
+    int len;
+    unsigned char *tmp;
+    int lastValue;
+
     *count = 0;
     if (buffer != NULL && *buffer != NULL)
     {
@@ -550,63 +551,69 @@ int hlp_hexToBytes(
     {
         return 0;
     }
-    int len = (int)strlen(str);
+    len = (int)strlen(str);
     if (len == 0)
     {
         return 0;
     }
-    unsigned char* tmp = (unsigned char*)gxmalloc(len / 2);
+    tmp = (unsigned char *)gxmalloc(len / 2);
     if (tmp == NULL)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
     *buffer = tmp;
-    int lastValue = -1;
-    for (int pos = 0; pos != len; ++pos)
+    lastValue = -1;
     {
-        if (*str >= '0' && *str < 'g')
+        int pos;
+        for (pos = 0; pos != len; ++pos)
         {
-            if (lastValue == -1)
+            if (*str >= '0' && *str < 'g')
             {
-                lastValue = hlp_getValue(*str);
+                if (lastValue == -1)
+                {
+                    lastValue = hlp_getValue(*str);
+                }
+                else if (lastValue != -1)
+                {
+                    tmp[*count] = (unsigned char)(lastValue << 4 | hlp_getValue(*str));
+                    lastValue = -1;
+                    ++*count;
+                }
             }
             else if (lastValue != -1)
             {
-                tmp[*count] = (unsigned char)(lastValue << 4 | hlp_getValue(*str));
+                tmp[*count] = hlp_getValue(*str);
                 lastValue = -1;
                 ++*count;
             }
+            ++str;
         }
-        else if (lastValue != -1)
-        {
-            tmp[*count] = hlp_getValue(*str);
-            lastValue = -1;
-            ++*count;
-        }
-        ++str;
     }
     if (len / 2 != *count)
     {
 #ifdef gxrealloc
-        //If compiler supports realloc.
-        * buffer = gxrealloc(*buffer, *count);
+        /*If compiler supports realloc. */
+        *buffer = gxrealloc(*buffer, *count);
         if (tmp == NULL)
         {
             return DLMS_ERROR_CODE_OUTOFMEMORY;
         }
 #else
-        //A few extra bytes are returned if compiler doesn't support realloc.
-#endif // gxrealloc  
+        /*A few extra bytes are returned if compiler doesn't support realloc. */
+#endif /* gxrealloc   */
     }
     return 0;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
 int hlp_hexToBytes2(
-    const char* str,
-    unsigned char* buffer,
-    uint16_t* count)
+    const char *str,
+    unsigned char *buffer,
+    uint16_t *count)
 {
+    int len;
+    int lastValue;
+
     uint16_t max = *count;
     *count = 0;
     if (buffer == NULL)
@@ -617,46 +624,49 @@ int hlp_hexToBytes2(
     {
         return 0;
     }
-    int len = (int)strlen(str);
+    len = (int)strlen(str);
     if (len == 0)
     {
         return 0;
     }
-    int lastValue = -1;
-    for (int pos = 0; pos != len; ++pos)
+    lastValue = -1;
     {
-        if (*str >= '0' && *str < 'g')
+        int pos;
+        for (pos = 0; pos != len; ++pos)
         {
-            if (lastValue == -1)
+            if (*str >= '0' && *str < 'g')
             {
-                lastValue = hlp_getValue(*str);
+                if (lastValue == -1)
+                {
+                    lastValue = hlp_getValue(*str);
+                }
+                else if (lastValue != -1)
+                {
+                    buffer[*count] = (unsigned char)(lastValue << 4 | hlp_getValue(*str));
+                    lastValue = -1;
+                    ++*count;
+                }
             }
             else if (lastValue != -1)
             {
-                buffer[*count] = (unsigned char)(lastValue << 4 | hlp_getValue(*str));
+                buffer[*count] = hlp_getValue(*str);
                 lastValue = -1;
                 ++*count;
             }
+            if (max < *count)
+            {
+                return DLMS_ERROR_CODE_OUTOFMEMORY;
+            }
+            ++str;
         }
-        else if (lastValue != -1)
-        {
-            buffer[*count] = hlp_getValue(*str);
-            lastValue = -1;
-            ++*count;
-        }
-        if (max < *count)
-        {
-            return DLMS_ERROR_CODE_OUTOFMEMORY;
-        }
-        ++str;
     }
     return 0;
 }
 
 #if !defined(DLMS_IGNORE_STRING_CONVERTER) && !defined(DLMS_IGNORE_MALLOC)
-void hlp_trace(unsigned char* data, int index, int count, unsigned char send)
+void hlp_trace(unsigned char *data, int index, int count, unsigned char send)
 {
-    char* buff = hlp_bytesToHex(data + index, count);
+    char *buff = hlp_bytesToHex(data + index, count);
     if (send)
     {
         printf("<- %s\r\n", buff);
@@ -668,22 +678,22 @@ void hlp_trace(unsigned char* data, int index, int count, unsigned char send)
     gxfree(buff);
 }
 
-int hlp_parseLogicalName(gxByteBuffer* value, unsigned char ln[6])
+int hlp_parseLogicalName(gxByteBuffer *value, unsigned char ln[6])
 {
-    char* ch;
-    char* pOriginalBuff;
-    char* pBuff;
+    char *ch;
+    char *pOriginalBuff;
+    char *pBuff;
     int val = 0, count = 0, size = value->size;
     if (size < 11)
     {
         return -1;
     }
-    pBuff = (char*)gxmalloc(size + 1);
+    pBuff = (char *)gxmalloc(size + 1);
     pOriginalBuff = pBuff;
     memcpy(pBuff, value->data, size);
     pBuff[value->size] = 0;
-    //AVR compiler can't handle this if casting to char* is removed.
-    while ((ch = (char*)strchr(pBuff, '.')) != NULL)
+    /*AVR compiler can't handle this if casting to char* is removed. */
+    while ((ch = (char *)strchr(pBuff, '.')) != NULL)
     {
         *ch = '\0';
         val = hlp_stringToInt(pBuff);
@@ -715,8 +725,8 @@ int hlp_parseLogicalName(gxByteBuffer* value, unsigned char ln[6])
     return DLMS_ERROR_CODE_OK;
 }
 
-//Set logical name from string.
-int hlp_setLogicalName2(dlmsVARIANT* ln, const char* name)
+/*Set logical name from string. */
+int hlp_setLogicalName2(dlmsVARIANT *ln, const char *name)
 {
     int ret;
     unsigned char tmp[6];
@@ -729,7 +739,7 @@ int hlp_setLogicalName2(dlmsVARIANT* ln, const char* name)
     return DLMS_ERROR_CODE_OK;
 }
 
-int hlp_printLogicalName(const char* format, const unsigned char value[6])
+int hlp_printLogicalName(const char *format, const unsigned char value[6])
 {
     char ln[25];
     int ret = hlp_getLogicalNameToString(value, ln);
@@ -748,7 +758,7 @@ int hlp_printLogicalName(const char* format, const unsigned char value[6])
     return 0;
 }
 
-int hlp_appendLogicalName(gxByteBuffer* bb, const unsigned char value[6])
+int hlp_appendLogicalName(gxByteBuffer *bb, const unsigned char value[6])
 {
     char ln[25];
     int ret = hlp_getLogicalNameToString(value, ln);
@@ -759,10 +769,9 @@ int hlp_appendLogicalName(gxByteBuffer* bb, const unsigned char value[6])
     return bb_addString(bb, ln);
 }
 
+#endif /*!defined(DLMS_IGNORE_STRING_CONVERTER) && !defined(DLMS_IGNORE_MALLOC) */
 
-#endif //!defined(DLMS_IGNORE_STRING_CONVERTER) && !defined(DLMS_IGNORE_MALLOC)
-
-int hlp_getLogicalNameToString(const unsigned char value[6], char* ln)
+int hlp_getLogicalNameToString(const unsigned char value[6], char *ln)
 {
     int ret;
 #if defined(_WIN32) || defined(_WIN64)
@@ -770,7 +779,7 @@ int hlp_getLogicalNameToString(const unsigned char value[6], char* ln)
     ret = sprintf_s(ln, 25, "%d.%d.%d.%d.%d.%d", value[0], value[1], value[2], value[3], value[4], value[5]);
 #else
     ret = sprintf(ln, "%d.%d.%d.%d.%d.%d", value[0], value[1], value[2], value[3], value[4], value[5]);
-#endif  
+#endif
     if (ret != -1)
     {
         ret = 0;
@@ -816,28 +825,28 @@ int hlp_getLogicalNameToString(const unsigned char value[6], char* ln)
     {
         ret = 0;
     }
-#endif //WIN32
+#endif /*WIN32 */
     return ret;
 }
 
 #if !defined(DLMS_IGNORE_MALLOC)
-//Set logical name from string.
-int hlp_setLogicalName(unsigned char ln[6], const char* name)
+/*Set logical name from string. */
+int hlp_setLogicalName(unsigned char ln[6], const char *name)
 {
-    char* ch;
-    char* pOriginalBuff;
-    char* pBuff;
+    char *ch;
+    char *pOriginalBuff;
+    char *pBuff;
     int val = 0, count = 0, size = (int)strlen(name);
     if (size < 11)
     {
         return -1;
     }
-    pBuff = (char*)gxmalloc(size + 1);
+    pBuff = (char *)gxmalloc(size + 1);
     pOriginalBuff = pBuff;
     memcpy(pBuff, name, size);
     pBuff[size] = 0;
-    //AVR compiler can't handle this if casting to char* is removed.
-    while ((ch = (char*)strchr(pBuff, '.')) != NULL)
+    /*AVR compiler can't handle this if casting to char* is removed. */
+    while ((ch = (char *)strchr(pBuff, '.')) != NULL)
     {
         *ch = '\0';
         val = hlp_stringToInt(pBuff);
@@ -870,9 +879,9 @@ int hlp_setLogicalName(unsigned char ln[6], const char* name)
     }
     return DLMS_ERROR_CODE_OK;
 }
-#endif //!defined(DLMS_IGNORE_MALLOC)
+#endif /*!defined(DLMS_IGNORE_MALLOC) */
 
-void hlp_replace(gxByteBuffer* str, char oldCh, char newCh)
+void hlp_replace(gxByteBuffer *str, char oldCh, char newCh)
 {
     uint32_t pos;
     for (pos = 0; pos != str->size; ++pos)
@@ -886,7 +895,7 @@ void hlp_replace(gxByteBuffer* str, char oldCh, char newCh)
 
 double hlp_getScaler(int scaler)
 {
-    //If OS
+    /*If OS */
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
     return pow((float)10, scaler);
 #else
@@ -929,14 +938,12 @@ int hlp_getDataTypeSize(DLMS_DATA_TYPE type)
     case DLMS_DATA_TYPE_ENUM:
         size = 1;
         break;
-#ifndef GX_DLMS_MICROCONTROLLER
     case DLMS_DATA_TYPE_FLOAT32:
         size = 4;
         break;
     case DLMS_DATA_TYPE_FLOAT64:
         size = 8;
         break;
-#endif //GX_DLMS_MICROCONTROLLER
     case DLMS_DATA_TYPE_INT16:
         size = 2;
         break;
@@ -967,7 +974,7 @@ int hlp_getDataTypeSize(DLMS_DATA_TYPE type)
     case DLMS_DATA_TYPE_UINT8:
         size = 1;
         break;
-#ifndef DLMS_IGNORE_DELTA
+#ifndef DLMS_IGNORE_DELTA_VALUE
     case DLMS_DATA_TYPE_DELTA_INT16:
     case DLMS_DATA_TYPE_DELTA_UINT16:
         size = 2;
@@ -980,136 +987,115 @@ int hlp_getDataTypeSize(DLMS_DATA_TYPE type)
     case DLMS_DATA_TYPE_DELTA_INT8:
         size = 1;
         break;
-#endif //DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_DELTA_VALUE */
     default:
         break;
     }
     return size;
 }
 
-int hlp_intToString(char* str, int bufsize, int32_t value, unsigned char isSigned, unsigned char digits)
+int hlp_intToString(char *str, int bufsize, int32_t value, unsigned char isSigned, unsigned char digits)
 {
-    int cnt = 0;
-    int32_t val = value;
-    if (isSigned && value < 0)
+    int length = 1;
+    int pos;
+    int negative = (isSigned && value < 0);
+    uint32_t magnitude = (uint32_t)value;
+    uint32_t remaining;
+
+    /* Unsigned subtraction also represents the signed minimum safely. */
+    if (negative)
     {
-        if (bufsize < 1)
-        {
-            return -1;
-        }
-        *str = '-';
-        ++str;
-        --bufsize;
-        value = -value;
-        val = value;
-        ++cnt;
+        magnitude = (uint32_t)0 - magnitude;
     }
-    if (digits != 0)
+    remaining = magnitude;
+    while (remaining >= 10)
     {
-        --digits;
+        remaining /= 10;
+        ++length;
     }
-    //Find length.
-    while ((val = (val / 10)) > 0)
+    if (length < (int)digits)
     {
-        ++str;
-        if (digits != 0)
-        {
-            --digits;
-        }
+        length = (int)digits;
     }
-    *(str + digits + 1) = '\0';
-    while (digits != 0)
+    /* Validate the complete result before writing or forming output pointers. */
+    if (str == NULL || bufsize <= length + negative)
     {
-        if (bufsize < 1)
-        {
-            return -1;
-        }
-        *str = '0';
-        --digits;
-        --bufsize;
-        ++str;
-        ++cnt;
+        return -1;
     }
+    pos = length + negative;
+    str[pos] = '\0';
     do
     {
-        if (bufsize < 1)
-        {
-            return -1;
-        }
-        *str = (value % 10) + '0';
-        value /= 10;
-        if (value != 0)
-        {
-            --str;
-        }
-        --bufsize;
-        ++cnt;
-    } while (value != 0);
-    return cnt;
+        --pos;
+        str[pos] = (char)('0' + magnitude % 10);
+        magnitude /= 10;
+    } while (magnitude != 0);
+    while (pos > negative)
+    {
+        --pos;
+        str[pos] = '0';
+    }
+    if (negative)
+    {
+        str[0] = '-';
+    }
+    return length + negative;
 }
 
-
-int hlp_uint64ToString(char* str, int bufsize, uint64_t value, unsigned char digits)
+int hlp_uint64ToString(char *str, int bufsize, uint64_t value, unsigned char digits)
 {
-    int cnt = 0;
-    uint64_t val = value;
-    if (digits != 0)
+    int length = 1;
+    int pos;
+    uint64_t magnitude = value;
+    uint64_t remaining;
+
+    remaining = magnitude;
+    while (remaining >= 10)
     {
-        --digits;
+        remaining /= 10;
+        ++length;
     }
-    //Find length.
-    while ((val = (val / 10)) > 0)
+    if (length < (int)digits)
     {
-        ++str;
-        if (digits != 0)
-        {
-            --digits;
-        }
+        length = (int)digits;
     }
-    *(str + digits + 1) = '\0';
-    while (digits != 0)
+    /* Validate the complete result before writing or forming output pointers. */
+    if (str == NULL || bufsize <= length)
     {
-        if (bufsize < 1)
-        {
-            return -1;
-        }
-        *str = '0';
-        --digits;
-        --bufsize;
-        ++str;
-        ++cnt;
+        return -1;
     }
+    pos = length;
+    str[pos] = '\0';
     do
     {
-        if (bufsize < 1)
-        {
-            return -1;
-        }
-        *str = (value % 10) + '0';
-        value /= 10;
-        if (value != 0)
-        {
-            --str;
-        }
-        --bufsize;
-        ++cnt;
-    } while (value != 0);
-    return cnt;
+        --pos;
+        str[pos] = (char)('0' + magnitude % 10);
+        magnitude /= 10;
+    } while (magnitude != 0);
+    while (pos > 0)
+    {
+        --pos;
+        str[pos] = '0';
+    }
+    return length;
 }
 
-int32_t hlp_stringToInt(const char* str)
+int32_t hlp_stringToInt(const char *str)
 {
     return hlp_stringToInt2(str, NULL);
 }
 
-int32_t hlp_stringToInt2(const char* str, const char* end)
+int32_t hlp_stringToInt2(const char *str, const char *end)
 {
+    int32_t value;
+    unsigned char minus;
+
     if (str == NULL)
     {
         return -1;
     }
-    int32_t value = 0;
-    unsigned char minus = 0;
+    value = 0;
+    minus = 0;
     if (*str == '-')
     {
         minus = 1;
@@ -1132,51 +1118,62 @@ int32_t hlp_stringToInt2(const char* str, const char* end)
     return value;
 }
 
-int hlp_int64ToString(char* str, int bufsize, int64_t value, unsigned char isSigned)
+int hlp_int64ToString(char *str, int bufsize, int64_t value, unsigned char isSigned)
 {
-    int cnt = 0;
-    int64_t val = value;
-    if (isSigned && value < 0)
+    int length = 1;
+    int pos;
+    int negative = (isSigned && value < 0);
+    uint64_t magnitude = (uint64_t)value;
+    uint64_t remaining;
+
+    /* Unsigned subtraction also represents the signed minimum safely. */
+    if (negative)
     {
-        if (bufsize < 1)
-        {
-            return -1;
-        }
-        *str = '-';
-        ++str;
-        --bufsize;
-        value = -value;
-        ++cnt;
+        magnitude = (uint64_t)0 - magnitude;
     }
-    //Find length.
-    while ((val = (val / 10)) > 0)
+    remaining = magnitude;
+    while (remaining >= 10)
     {
-        ++str;
+        remaining /= 10;
+        ++length;
     }
-    *(str + 1) = '\0';
+
+    /* Validate the complete result before writing or forming output pointers. */
+    if (str == NULL || bufsize <= length + negative)
+    {
+        return -1;
+    }
+    pos = length + negative;
+    str[pos] = '\0';
     do
     {
-        if (bufsize < 1)
-        {
-            return -1;
-        }
-        *str = (value % 10) + '0';
-        --str;
-        value /= 10;
-        --bufsize;
-        ++cnt;
-    } while (value != 0);
-    return cnt;
+        --pos;
+        str[pos] = (char)('0' + magnitude % 10);
+        magnitude /= 10;
+    } while (magnitude != 0);
+    while (pos > negative)
+    {
+        --pos;
+        str[pos] = '0';
+    }
+    if (negative)
+    {
+        str[0] = '-';
+    }
+    return length + negative;
 }
 
-int64_t hlp_stringToInt64(const char* str)
+int64_t hlp_stringToInt64(const char *str)
 {
+    int32_t value;
+    unsigned char minus;
+
     if (str == NULL)
     {
         return -1;
     }
-    int32_t value = 0;
-    unsigned char minus = 0;
+    value = 0;
+    minus = 0;
     if (*str == '-')
     {
         minus = 1;
@@ -1200,6 +1197,75 @@ int64_t hlp_stringToInt64(const char* str)
 }
 
 #ifndef DLMS_SECURE_RANDOM_GENERATOR
+int hlp_getRandomBytes(unsigned char *data, uint16_t size)
+{
+#if (defined(_WIN32) || defined(_WIN64)) && !defined(GX_DLMS_MICROCONTROLLER)
+    typedef BOOLEAN (WINAPI *random_bytes_function)(PVOID, ULONG);
+    static const char module_name[] = "\\advapi32.dll";
+    char module_path[MAX_PATH];
+    UINT length;
+    HMODULE module;
+    random_bytes_function random_bytes;
+    int ret = DLMS_ERROR_CODE_HARDWARE_FAULT;
+#elif defined(__linux__) && !defined(GX_DLMS_MICROCONTROLLER)
+    size_t count;
+    FILE *stream;
+#else
+    uint16_t pos;
+#endif
+    if (size == 0)
+    {
+        return 0;
+    }
+    if (data == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#if (defined(_WIN32) || defined(_WIN64)) && !defined(GX_DLMS_MICROCONTROLLER)
+    /* Load only the OS-owned DLL, independently of the current DLL search path.
+     * Dynamic lookup preserves older SDKs and needs no additional import library. */
+    length = GetSystemDirectoryA(module_path, (UINT)sizeof(module_path));
+    if (length == 0 || length > sizeof(module_path) - sizeof(module_name))
+    {
+        return DLMS_ERROR_CODE_HARDWARE_FAULT;
+    }
+    memcpy(module_path + length, module_name, sizeof(module_name));
+    module = LoadLibraryA(module_path);
+    if (module == NULL)
+    {
+        return DLMS_ERROR_CODE_HARDWARE_FAULT;
+    }
+    random_bytes = (random_bytes_function)GetProcAddress(module, "SystemFunction036");
+    if (random_bytes != NULL && random_bytes(data, (ULONG)size))
+    {
+        ret = 0;
+    }
+    if (!FreeLibrary(module))
+    {
+        ret = DLMS_ERROR_CODE_HARDWARE_FAULT;
+    }
+    return ret;
+#elif defined(__linux__) && !defined(GX_DLMS_MICROCONTROLLER)
+    stream = fopen("/dev/urandom", "rb");
+    if (stream == NULL)
+    {
+        return DLMS_ERROR_CODE_HARDWARE_FAULT;
+    }
+    count = fread(data, 1, size, stream);
+    fclose(stream);
+    return count == size ? 0 : DLMS_ERROR_CODE_HARDWARE_FAULT;
+#else
+    /* No platform generator is available; preserve the legacy LFSR sequence. */
+    for (pos = 0; pos < size; ++pos)
+    {
+        data[pos] = hlp_rand();
+    }
+    return 0;
+#endif
+}
+#endif
+
+#ifndef DLMS_SECURE_RANDOM_GENERATOR
 static uint16_t lfsr = 0xACE1u;
 unsigned bit;
 unsigned char hlp_rand(void)
@@ -1207,7 +1273,7 @@ unsigned char hlp_rand(void)
     bit = ((lfsr >> 0) ^ (lfsr >> 2) ^ (lfsr >> 3) ^ (lfsr >> 5)) & 1;
     return (unsigned char)(lfsr = (uint16_t)((lfsr >> 1) | (bit << 15)));
 }
-#endif //DLMS_SECURE_RANDOM_GENERATOR
+#endif /*DLMS_SECURE_RANDOM_GENERATOR */
 
 unsigned char hlp_swapBits(unsigned char value)
 {
@@ -1220,7 +1286,7 @@ unsigned char hlp_swapBits(unsigned char value)
     return ret;
 }
 
-int hlp_add(bitArray* arr, gxByteBuffer* bytes, uint16_t count)
+int hlp_add(bitArray *arr, gxByteBuffer *bytes, uint16_t count)
 {
     uint16_t pos, bytePos = 0;
     int ret;
@@ -1233,7 +1299,7 @@ int hlp_add(bitArray* arr, gxByteBuffer* bytes, uint16_t count)
     {
         for (pos = 0; pos != count; ++pos)
         {
-            //Get next byte.
+            /*Get next byte. */
             if ((pos % 8) == 0)
             {
                 bytePos = 7;
@@ -1255,39 +1321,44 @@ int hlp_add(bitArray* arr, gxByteBuffer* bytes, uint16_t count)
 }
 
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-int hlp_load(const char* path, char* value, uint16_t* length)
+int hlp_load(const char *path, char *value, uint16_t *length)
 {
-#if defined(_WIN32) || defined(_WIN64)//Windows
-    FILE* f = NULL;
+    uint16_t length2;
+
+#if defined(_WIN32) || defined(_WIN64) /*Windows */
+    FILE *f = NULL;
     if (fopen_s(&f, path, "r") != 0)
     {
         return errno;
     }
 #else
-    FILE* f = fopen(path, "r");
+    FILE *f = fopen(path, "r");
     if (f == NULL)
     {
         return errno;
     }
 #endif
-    uint16_t length2 = *length;
+    length2 = *length;
     *length = 0;
     while (!feof(f))
     {
+        char *s;
+        uint16_t size;
+
         if (length2 == 0)
         {
-            //If buffer is full.
+            /*If buffer is full. */
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
-        char* s = fgets(value, length2, f);
+        s = fgets(value, length2, f);
         if (s == NULL)
         {
             break;
         }
-        uint16_t size = (uint16_t)strlen(s);
+        size = (uint16_t)strlen(s);
         if (size == 0)
         {
-            //If buffer is full.
+            /*If buffer is full. */
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
         *length += size;
@@ -1298,16 +1369,16 @@ int hlp_load(const char* path, char* value, uint16_t* length)
     return 0;
 }
 
-int hlp_save(const char* path, const char* value)
+int hlp_save(const char *path, const char *value)
 {
-#if defined(_WIN32) || defined(_WIN64)//Windows
-    FILE* f = NULL;
+#if defined(_WIN32) || defined(_WIN64) /*Windows */
+    FILE *f = NULL;
     if (fopen_s(&f, path, "r") != 0)
     {
         return errno;
     }
 #else
-    FILE* f = fopen(path, "r");
+    FILE *f = fopen(path, "r");
     if (f == NULL)
     {
         return errno;
@@ -1322,22 +1393,22 @@ int hlp_save(const char* path, const char* value)
 }
 
 #ifndef DLMS_IGNORE_DIRECTORY
-int hlp_createDir(const char* path)
+int hlp_createDir(const char *path)
 {
-#if defined(_WIN32) || defined(_WIN64)//Windows
+#if defined(_WIN32) || defined(_WIN64) /*Windows */
     return _mkdir(path);
 #else
     return mkdir(path, 0777);
 #endif
 }
 
-unsigned char hlp_directoryExists(const char* path)
+unsigned char hlp_directoryExists(const char *path)
 {
-#if defined(_WIN32) || defined(_WIN64)//Windows
+#if defined(_WIN32) || defined(_WIN64) /*Windows */
     DWORD ftyp = GetFileAttributesA(path);
     if (ftyp == INVALID_FILE_ATTRIBUTES)
     {
-        //Invalid path.
+        /*Invalid path. */
         return 0;
     }
     return (ftyp & FILE_ATTRIBUTE_DIRECTORY) != 0;
@@ -1350,7 +1421,7 @@ unsigned char hlp_directoryExists(const char* path)
 #endif
     return 0;
 }
-#endif //DLMS_IGNORE_DIRECTORY
+#endif /*DLMS_IGNORE_DIRECTORY */
 
 /**
     * Get index of given char.
@@ -1358,7 +1429,7 @@ unsigned char hlp_directoryExists(const char* path)
     * @param ch
     * @return
     */
-static int hlp_getIndex(const char ch, uint16_t* value)
+static int hlp_getIndex(const char ch, uint16_t *value)
 {
     if (ch == '+')
     {
@@ -1398,15 +1469,18 @@ static int hlp_getIndex(const char ch, uint16_t* value)
  *            Base64 string.
  * @return Converted byte array.
  */
-int hlp_fromBase64(const char* input, uint16_t length, gxByteBuffer* decoded)
+int hlp_fromBase64(const char *input, uint16_t length, gxByteBuffer *decoded)
 {
+    int ret;
+    uint16_t pos;
+    uint16_t b1, b2, b3, b4;
+
     if (length % 4 != 0)
     {
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
-    int ret = 0;
-    uint16_t pos = (uint16_t)(strstr(input, "=") - input);
-    uint16_t b1, b2, b3, b4;
+    ret = 0;
+    pos = (uint16_t)(strstr(input, "=") - input);
     pos = 0;
     while (pos < length)
     {
@@ -1425,9 +1499,11 @@ int hlp_fromBase64(const char* input, uint16_t length, gxByteBuffer* decoded)
                 break;
             }
             pos += 4;
-            if (b3 < 64) {
+            if (b3 < 64)
+            {
                 bb_setUInt8(decoded, (b2 << 4) | (b3 >> 2));
-                if (b4 < 64) {
+                if (b4 < 64)
+                {
                     bb_setUInt8(decoded, (b3 << 6) | b4);
                 }
             }
@@ -1435,4 +1511,4 @@ int hlp_fromBase64(const char* input, uint16_t length, gxByteBuffer* decoded)
     }
     return ret;
 }
-#endif //defined(_WIN32) || defined(_WIN64) || defined(__linux__)
+#endif /*defined(_WIN32) || defined(_WIN64) || defined(__linux__) */

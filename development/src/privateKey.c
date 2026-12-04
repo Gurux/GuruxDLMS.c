@@ -1,35 +1,33 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
+#include <stddef.h>
 #include "../include/privateKey.h"
 #if defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2)
 
@@ -39,52 +37,64 @@
 #include "../include/curve.h"
 #include "../include/shamirs.h"
 
-void priv_init(gxPrivateKey* key)
+void priv_init(gxPrivateKey *key)
 {
     key->scheme = ECC_P256;
     BB_ATTACH(key->rawValue, key->buff, 0);
     pub_init(&key->publicKey);
 }
-void priv_clear(gxPrivateKey* key)
+void priv_clear(gxPrivateKey *key)
 {
-    volatile unsigned char* p = key->buff;
+    volatile unsigned char *p = key->buff;
     unsigned int count = sizeof(key->buff);
-    while (count--) *p++ = 0;
+    while (count--)
+    {
+        *p++ = 0;
+    }
     key->scheme = ECC_P256;
     bb_clear(&key->rawValue);
     pub_clear(&key->publicKey);
 }
 
-int priv_fromRawBytes(
-    gxByteBuffer* value,
-    gxPrivateKey* key)
+int priv_validateScalar(ECC scheme, gxByteBuffer *value)
 {
-    int ret = 0;
-    //If private key is given
-    if (bb_size(value) == 32)
+    gxCurve curve;
+    bigInteger scalar;
+    volatile unsigned char *p = (volatile unsigned char *)&scalar;
+    unsigned int n = sizeof(scalar);
+    int ret;
+    if (value == NULL || value->data == NULL || (scheme != ECC_P256 && scheme != ECC_P384) ||
+        value->size != (scheme == ECC_P256 ? 32 : 48) || value->size > bb_getCapacity(value))
     {
-        key->scheme = ECC_P256;
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
-    else if (bb_size(value) == 48)
-    {
-        key->scheme = ECC_P384;
-    }
-    else
+    bi_init(&scalar);
+    ret = curve_init(&curve, scheme);
+    if (ret == 0 && (ret = bi_fromByteBuffer(&scalar, value)) == 0 &&
+        (bi_isZero(&scalar) || bi_compare(&scalar, &curve.n) >= 0))
     {
         ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
+    while (n-- != 0)
+    {
+        *p++ = 0;
+    }
+    return ret;
+}
+
+int priv_fromRawBytes(gxByteBuffer *value, gxPrivateKey *key)
+{
+    ECC scheme;
+    int ret;
+    if (key == NULL || value == NULL || (value->size != 32 && value->size != 48))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    scheme = value->size == 32 ? ECC_P256 : ECC_P384;
+    ret = priv_validateScalar(scheme, value);
     if (ret == 0)
     {
-        bigInteger scalar;
-        gxCurve curve;
-        bi_init(&scalar);
-        if ((ret = curve_init(&curve, key->scheme)) != 0 ||
-            (ret = bi_fromByteBuffer(&scalar, value)) != 0) return ret;
-        if (bi_isZero(&scalar) || bi_compare(&scalar, &curve.n) >= 0)
-            ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
-        { volatile unsigned char* p = (volatile unsigned char*)&scalar; unsigned int n = sizeof(scalar); while(n--) *p++=0; }
-        if (ret) return ret;
-        //Clear the public key associated with the private key.
+        key->scheme = scheme;
         pub_clear(&key->publicKey);
         bb_clear(&key->rawValue);
         ret = bb_set(&key->rawValue, value->data, value->size);
@@ -92,12 +102,12 @@ int priv_fromRawBytes(
     return ret;
 }
 
-int priv_getPublicKey(gxPrivateKey* key, gxPublicKey* pub)
+int priv_getPublicKey(gxPrivateKey *key, gxPublicKey *pub)
 {
     int ret = 0;
     if (bb_size(&key->publicKey.rawValue) == 0)
     {
-        //Public key = private key multiple by curve.G.
+        /*Public key = private key multiple by curve.G. */
         bigInteger pk;
         bigInteger tmp;
         gxCurve curve;
@@ -115,15 +125,23 @@ int priv_getPublicKey(gxPrivateKey* key, gxPublicKey* pub)
                 unsigned char raw[PUBLIC_KEY_SIZE];
                 gxByteBuffer bb;
                 raw[0] = 4;
-                for (pos = 0; pos < size; ++pos) {
-                    raw[size-pos] = pos/4 < p.x.size ? (unsigned char)(p.x.data[pos/4] >> (8*(pos%4))) : 0;
-                    raw[2*size-pos] = pos/4 < p.y.size ? (unsigned char)(p.y.data[pos/4] >> (8*(pos%4))) : 0;
+                for (pos = 0; pos < size; ++pos)
+                {
+                    raw[size - pos] = pos / 4 < p.x.size ? (unsigned char)(p.x.data[pos / 4] >> (8 * (pos % 4))) : 0;
+                    raw[2 * size - pos] = pos / 4 < p.y.size ? (unsigned char)(p.y.data[pos / 4] >> (8 * (pos % 4))) : 0;
                 }
-                bb_attach(&bb, raw, 1+2*size, sizeof(raw));
+                bb_attach(&bb, raw, 1 + 2 * size, sizeof(raw));
                 ret = pub_fromRawBytes(&key->publicKey, &bb);
             }
         }
-        { volatile unsigned char* p = (volatile unsigned char*)&pk; unsigned int n = sizeof(pk); while(n--) *p++=0; }
+        {
+            volatile unsigned char *p = (volatile unsigned char *)&pk;
+            unsigned int n = sizeof(pk);
+            while (n--)
+            {
+                *p++ = 0;
+            }
+        }
     }
     if (ret == 0 && pub != &key->publicKey)
     {
@@ -133,4 +151,7 @@ int priv_getPublicKey(gxPrivateKey* key, gxPublicKey* pub)
     }
     return ret;
 }
-#endif //defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2)
+#endif /*defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2) */
+
+/* Keep disabled feature builds valid translation units. */
+typedef int gx_privateKey_translation_unit;

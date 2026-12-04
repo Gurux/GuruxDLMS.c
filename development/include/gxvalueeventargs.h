@@ -1,45 +1,54 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
+
 #ifndef VALUE_EVENT_ARG_H
 #define VALUE_EVENT_ARG_H
 
-#ifdef  __cplusplus
-extern "C" {
+#ifdef __cplusplus
+extern "C"
+{
 #endif
 
 #include "gxignore.h"
 #include "gxobjects.h"
 #include "errorcodes.h"
 
+/* Capability marker: gxValueEventArg exposes trusted server invocation origin. */
+#define GX_DLMS_INTERNAL_INVOCATION 1
+
+    /**
+     * One synchronous attribute or method event, initialized with ve_init and cleared with ve_clear.
+     * Target is a borrowed COSEM object. value and parameters follow variant ownership rules;
+     * application callbacks must not retain temporary event pointers. The internal member records
+     * trusted autonomous origin and is inherited by script descendants, independently of action and
+     * authentication; it does not authorize bypassing application policy.
+     */
     typedef struct
     {
         /**
@@ -51,7 +60,7 @@ extern "C" {
         * Data type of the value.
         */
         DLMS_DATA_TYPE dataType;
-#endif //!defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+#endif /*!defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES) */
         /**
         * Is request handled.
         */
@@ -59,7 +68,7 @@ extern "C" {
         /**
         * Target DLMS object
         */
-        gxObject* target;
+        gxObject *target;
 
         /**
         * Attribute index.
@@ -68,13 +77,16 @@ extern "C" {
         /**
         * Data index.
         */
-        uint16_t dataIndex;        
+        uint16_t dataIndex;
         /**
         * Optional selector.
         */
         unsigned char selector;
         /**
-        * Optional parameters.
+        * Optional parameters. In no-malloc GET callbacks, selective access is
+        * supplied as an encoded OCTET_STRING byte-buffer view. This borrowed
+        * view is valid only for the synchronous callback/getter dispatch;
+        * applications must not retain or free the view or its backing bytes.
         */
         dlmsVARIANT parameters;
         /**
@@ -85,6 +97,15 @@ extern "C" {
         * Is action. This is reserved for internal use.
         */
         unsigned char action;
+
+        /**
+        * Nonzero only for server-initiated work (for example svr_run) and its
+        * nested script actions/writes. Client requests initialize this to zero.
+        * This is invocation origin, not permission to skip application policy
+        * such as image verification. Do not infer this from action or session
+        * authentication. All library/application units must use the same header.
+        */
+        unsigned char internal;
 
         /**
         * Is value added as byte array.
@@ -104,7 +125,7 @@ extern "C" {
         *  Transaction end index.
         */
         uint32_t transactionEndIndex;
-        //It this transaction.
+        /*It this transaction. */
         uint16_t transaction;
     } gxValueEventArg;
 
@@ -112,74 +133,79 @@ extern "C" {
     * Initialize value event arg.
     */
     void ve_init(
-        gxValueEventArg* ve);
+        gxValueEventArg *ve);
 
     /**
-    * Clear value event arg.
+    * Clear an initialized value event argument for reuse.
+    * @param ve Caller-owned argument previously initialized with ve_init.
+    * Releases owned value and parameter storage. Borrowed BYREF storage is
+    * neither freed nor modified; both references are detached and their types
+    * become DLMS_DATA_TYPE_NONE. The argument itself remains caller-owned.
+    * Does not perform transport I/O. Serialize access to the same argument;
+    * allocation cleanup is not intended for interrupt context.
     */
     void ve_clear(
-        gxValueEventArg* ve);
+        gxValueEventArg *ve);
 
     typedef struct
     {
 #ifdef DLMS_IGNORE_MALLOC
-        gxValueEventArg* data;
+        gxValueEventArg *data;
 #else
-        gxValueEventArg** data;
-#endif //DLMS_IGNORE_MALLOC
+    gxValueEventArg **data;
+#endif /*DLMS_IGNORE_MALLOC */
         unsigned char capacity;
         unsigned char size;
         unsigned char position;
     } gxValueEventCollection;
 
-
-    //Initialize value event collection.
+    /*Initialize value event collection. */
     void vec_init(
-        gxValueEventCollection* arr);
+        gxValueEventCollection *arr);
 
 #ifdef DLMS_IGNORE_MALLOC
-    //Attach value event collection.
+    /*Attach value event collection. */
     void vec_attach(
-        gxValueEventCollection* arr,
-        gxValueEventArg* value,
+        gxValueEventCollection *arr,
+        gxValueEventArg *value,
         unsigned char count,
         unsigned char capacity);
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     /*
     * Is static buffer used.
     */
     char vec_isAttached(
-        gxValueEventCollection* arr);
+        gxValueEventCollection *arr);
 
-    //Value event collection capacity.
+    /*Value event collection capacity. */
     unsigned char vec_getCapacity(
-        gxValueEventCollection* arr);
+        gxValueEventCollection *arr);
 
-    //Allocate new size for the value event collection.
-    int vec_capacity(gxValueEventCollection* arr, unsigned char capacity);
+    /*Allocate new size for the value event collection. */
+    int vec_capacity(gxValueEventCollection *arr, unsigned char capacity);
 
 #ifndef DLMS_IGNORE_MALLOC
-    //Push new data to the value event collection.
+    /*Push new data to the value event collection. */
     int vec_push(
-        gxValueEventCollection* arr,
-        gxValueEventArg* item);
-#endif //DLMS_IGNORE_MALLOC
+        gxValueEventCollection *arr,
+        gxValueEventArg *item);
+#endif /*DLMS_IGNORE_MALLOC */
 
-    //empty array, but items are not free.
+    /*empty array, but items are not free. */
     void vec_empty(
-        gxValueEventCollection* arr);
+        gxValueEventCollection *arr);
 
-    //Clear array. All items are automatically free.
+    /*Clear array. All items are automatically free. */
     void vec_clear(
-        gxValueEventCollection* arr);
+        gxValueEventCollection *arr);
 
     int vec_getByIndex(
-        gxValueEventCollection* arr,
+        gxValueEventCollection *arr,
         int index,
-        gxValueEventArg** value);
+        gxValueEventArg **value);
 
-#ifdef  __cplusplus
+#ifdef __cplusplus
 }
 #endif
 
-#endif //VALUE_EVENT_ARG_H
+#endif /*VALUE_EVENT_ARG_H */

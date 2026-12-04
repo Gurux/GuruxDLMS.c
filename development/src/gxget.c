@@ -1,34 +1,31 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
 #include <assert.h>
@@ -53,7 +50,7 @@
 
 #ifndef DLMS_IGNORE_COMPACT_DATA
 #include "../include/gxinvoke.h"
-#endif // DLMS_IGNORE_COMPACT_DATA
+#endif /* DLMS_IGNORE_COMPACT_DATA */
 
 #ifdef DLMS_IGNORE_OBJECT_POINTERS
 #define OBJECT_TYPE it->objectType
@@ -61,9 +58,9 @@
 #else
 #define OBJECT_TYPE it->target->objectType
 #define SCRIPT_LOGICAL_NAME action->script == NULL ? EMPTY_LN : action->script->logicalName
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
 
-int cosem_getByteBuffer(gxValueEventArg* e)
+int cosem_getByteBuffer(gxValueEventArg *e)
 {
     if (e->value.vt != DLMS_DATA_TYPE_OCTET_STRING)
     {
@@ -71,33 +68,34 @@ int cosem_getByteBuffer(gxValueEventArg* e)
 #ifndef DLMS_IGNORE_MALLOC
         if (e->value.byteArr == NULL)
         {
-            e->value.byteArr = (gxByteBuffer*)gxmalloc(sizeof(gxByteBuffer));
+            e->value.byteArr = (gxByteBuffer *)gxmalloc(sizeof(gxByteBuffer));
             if (e->value.byteArr == NULL)
             {
                 return DLMS_ERROR_CODE_OUTOFMEMORY;
             }
             BYTE_BUFFER_INIT(e->value.byteArr);
         }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
     e->byteArray = 1;
     return 0;
 }
 
 #ifndef DLMS_IGNORE_DATA
-int cosem_getData(gxValueEventArg* e)
+int cosem_getData(gxValueEventArg *e)
 {
     int ret;
     if (e->index == 2)
     {
-        //Return plain value if request is coming from action.
+        /*Return plain value if request is coming from action. */
         if (e->action)
         {
-            ret = var_copy(&e->value, &((gxData*)e->target)->value);
+            e->byteArray = 0; /* GX_COMPACT_PLAIN_VARIANT */
+            ret = var_copy(&e->value, &((gxData *)e->target)->value);
         }
         else
         {
-            ret = cosem_setVariant(e->value.byteArr, &((gxData*)e->target)->value);
+            ret = cosem_setVariant(e->value.byteArr, &((gxData *)e->target)->value);
         }
     }
     else
@@ -106,32 +104,33 @@ int cosem_getData(gxValueEventArg* e)
     }
     return ret;
 }
-#endif //DLMS_IGNORE_DATA
+#endif /*DLMS_IGNORE_DATA */
 #ifndef DLMS_IGNORE_REGISTER
 int cosem_getRegister(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxByteBuffer* data = e->value.byteArr;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
-        //Return plain value if request is coming from action.
+        /*Return plain value if request is coming from action. */
         if (e->action)
         {
-            ret = var_copy(&e->value, &((gxRegister*)e->target)->value);
+            e->byteArray = 0; /* GX_COMPACT_PLAIN_VARIANT */
+            ret = var_copy(&e->value, &((gxRegister *)e->target)->value);
         }
         else
         {
-            ret = cosem_setVariant(e->value.byteArr, &((gxRegister*)e->target)->value);
+            ret = cosem_setVariant(e->value.byteArr, &((gxRegister *)e->target)->value);
         }
     }
     else if (e->index == 3)
     {
         if ((ret = cosem_setStructure(data, 2)) != 0 ||
-            (ret = cosem_setInt8(data, ((gxRegister*)e->target)->scaler)) != 0 ||
-            (ret = cosem_setEnum(data, ((gxRegister*)e->target)->unit)) != 0)
+            (ret = cosem_setInt8(data, ((gxRegister *)e->target)->scaler)) != 0 ||
+            (ret = cosem_setEnum(data, ((gxRegister *)e->target)->unit)) != 0)
         {
-            //Error code is returned at the end of the function.
+            /*Error code is returned at the end of the function. */
         }
     }
     else
@@ -140,70 +139,128 @@ int cosem_getRegister(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_REGISTER
+#endif /*DLMS_IGNORE_REGISTER */
 #ifndef DLMS_IGNORE_REGISTER_TABLE
-int cosem_getRegisterTable(
-    gxValueEventArg* e)
+int cosem_getRegisterTable(gxValueEventArg *e)
 {
+    gxRegisterTable *object = (gxRegisterTable *)e->target;
+    gxByteBuffer *bb = e->value.byteArr;
     int ret;
-    if (e->index == 2)
+    switch (e->index)
     {
-        //TODO:  ret = cosem_setVariant(e->value.byteArr, &((gxRegisterTable*)e->target)->value);
-        ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
-    }
-    else if (e->index == 4)
+    case 2:
     {
-        gxByteBuffer* data = e->value.byteArr;
-        if ((ret = cosem_setStructure(data, 2)) != 0 ||
-            (ret = cosem_setInt8(data, ((gxRegisterTable*)e->target)->scaler)) != 0 ||
-            (ret = cosem_setEnum(data, ((gxRegisterTable*)e->target)->unit)) != 0)
+        dlmsVARIANT *v;
+        uint16_t pos;
+        if ((ret = cosem_setArray(bb, object->tableCellValues.size)) != 0)
         {
-            //Error code is returned at the end of the function.
+            return ret;
+        }
+        for (pos = 0; pos != object->tableCellValues.size; ++pos)
+        {
+            if ((ret = va_getByIndex(&object->tableCellValues, pos, &v)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setVariant(bb, v)) != 0)
+            {
+                return ret;
+            }
         }
     }
-    else
-    {
-        ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+        return 0;
+    case 3:
+        if (object->tableCellDefinition.classId == 0 || object->tableCellDefinition.logicalName[4] != 255 || object->tableCellDefinition.attributeIndex < 0)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        if ((ret = cosem_setStructure(bb, 4)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt16(bb, object->tableCellDefinition.classId)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setOctetString2(bb, object->tableCellDefinition.logicalName, 6)) != 0)
+        {
+            return ret;
+        }
+        {
+            uint16_t pos;
+            if ((ret = cosem_setArray(bb, (uint16_t)object->tableCellDefinition.groupEValues.size)) != 0)
+            {
+                return ret;
+            }
+            for (pos = 0; pos != object->tableCellDefinition.groupEValues.size; ++pos)
+            {
+                if ((ret = cosem_setUInt8(bb, object->tableCellDefinition.groupEValues.data[pos])) != 0)
+                {
+                    return ret;
+                }
+            }
+        }
+        if ((ret = cosem_setInt8(bb, object->tableCellDefinition.attributeIndex)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 4:
+        if ((ret = cosem_setStructure(bb, 2)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setInt8(bb, object->scaler)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setEnum(bb, object->unit)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
-    return ret;
 }
-#endif //DLMS_IGNORE_REGISTER_TABLE
+
+#endif /*DLMS_IGNORE_REGISTER_TABLE */
 #ifndef DLMS_IGNORE_CLOCK
 int cosem_getClock(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
     if (e->index == 2)
     {
-        ret = cosem_setDateTimeAsOctetString(e->value.byteArr, &((gxClock*)e->target)->time);
+        ret = cosem_setDateTimeAsOctetString(e->value.byteArr, &((gxClock *)e->target)->time);
     }
     else if (e->index == 3)
     {
-        ret = cosem_setInt16(e->value.byteArr, ((gxClock*)e->target)->timeZone);
+        ret = cosem_setInt16(e->value.byteArr, ((gxClock *)e->target)->timeZone);
     }
     else if (e->index == 4)
     {
-        ret = cosem_setUInt8(e->value.byteArr, ((gxClock*)e->target)->status);
+        ret = cosem_setUInt8(e->value.byteArr, ((gxClock *)e->target)->status);
     }
     else if (e->index == 5)
     {
-        ret = cosem_setDateTimeAsOctetString(e->value.byteArr, &((gxClock*)e->target)->begin);
+        ret = cosem_setDateTimeAsOctetString(e->value.byteArr, &((gxClock *)e->target)->begin);
     }
     else if (e->index == 6)
     {
-        ret = cosem_setDateTimeAsOctetString(e->value.byteArr, &((gxClock*)e->target)->end);
+        ret = cosem_setDateTimeAsOctetString(e->value.byteArr, &((gxClock *)e->target)->end);
     }
     else if (e->index == 7)
     {
-        ret = cosem_setInt8(e->value.byteArr, ((gxClock*)e->target)->deviation);
+        ret = cosem_setInt8(e->value.byteArr, ((gxClock *)e->target)->deviation);
     }
     else if (e->index == 8)
     {
-        ret = cosem_setBoolean(e->value.byteArr, ((gxClock*)e->target)->enabled);
+        ret = cosem_setBoolean(e->value.byteArr, ((gxClock *)e->target)->enabled);
     }
     else if (e->index == 9)
     {
-        ret = cosem_setEnum(e->value.byteArr, ((gxClock*)e->target)->clockBase);
+        ret = cosem_setEnum(e->value.byteArr, ((gxClock *)e->target)->clockBase);
     }
     else
     {
@@ -211,31 +268,31 @@ int cosem_getClock(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_CLOCK
+#endif /*DLMS_IGNORE_CLOCK */
 #ifndef DLMS_IGNORE_ACTION_SCHEDULE
 int cosem_getActionSchedule(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = DLMS_ERROR_CODE_OK;
     uint16_t pos;
-    gxtime* tm;
-    gxActionSchedule* object = (gxActionSchedule*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxtime *tm;
+    gxActionSchedule *object = (gxActionSchedule *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
         if ((ret = cosem_setStructure(data, 2)) != 0 ||
-            //Add LN.
+            /*Add LN. */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
             (ret = hlp_setObjectCount(6, data)) != 0 ||
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
-            (ret = bb_set(data, obj_getLogicalName((gxObject*)object->executedScript), 6)) != 0 ||
+            (ret = bb_set(data, obj_getLogicalName((gxObject *)object->executedScript), 6)) != 0 ||
 #else
             (ret = bb_set(data, object->executedScriptLogicalName, 6)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-            //Add executed script selector.
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+            /*Add executed script selector. */
             (ret = cosem_setUInt16(data, object->executedScriptSelector)) != 0)
         {
-            //Error code is returned at the end of the function.
+            /*Error code is returned at the end of the function. */
         }
     }
     else if (e->index == 3)
@@ -253,16 +310,16 @@ int cosem_getActionSchedule(
                     break;
                 }
 #ifndef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->executionTime, pos, (void**)&tm)) != 0)
+                if ((ret = arr_getByIndex(&object->executionTime, pos, (void **)&tm)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->executionTime, pos, (void**)&tm, sizeof(gxtime))) != 0)
+                if ((ret = arr_getByIndex(&object->executionTime, pos, (void **)&tm, sizeof(gxtime))) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
                 if ((ret = cosem_setTimeAsOctetString(data, tm)) != 0 ||
                     (ret = cosem_setDateAsOctetString(data, tm)) != 0)
                 {
@@ -277,18 +334,18 @@ int cosem_getActionSchedule(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_ACTION_SCHEDULE
+#endif /*DLMS_IGNORE_ACTION_SCHEDULE */
 #ifndef DLMS_IGNORE_ACTIVITY_CALENDAR
-int getActivityCalendarDayProfileTable(dlmsSettings* settings,
-    gxValueEventArg* e,
-    gxArray* list,
-    gxByteBuffer* ba)
+int getActivityCalendarDayProfileTable(dlmsSettings *settings,
+                                       gxValueEventArg *e,
+                                       gxArray *list,
+                                       gxByteBuffer *ba)
 {
     uint16_t pduSize = 0;
-    //ignoreCount is used to skip already read items.
+    /*ignoreCount is used to skip already read items. */
     uint16_t ignoreCount = e->transactionStartIndex;
-    gxDayProfile* dp;
-    gxDayProfileAction* action;
+    gxDayProfile *dp;
+    gxDayProfileAction *action;
     int ret;
     uint16_t pos, pos2;
     if ((ret = bb_capacity(ba, settings->maxPduSize)) != 0)
@@ -297,7 +354,7 @@ int getActivityCalendarDayProfileTable(dlmsSettings* settings,
     }
     if (e->transactionEndIndex == 0)
     {
-        //Add count only for first time.
+        /*Add count only for first time. */
         if ((ret = cosem_setArray(ba, list->size)) != 0)
         {
             return ret;
@@ -306,16 +363,16 @@ int getActivityCalendarDayProfileTable(dlmsSettings* settings,
         for (pos = 0; pos != list->size; ++pos)
         {
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(list, pos, (void**)&dp)) != 0)
+            if ((ret = arr_getByIndex(list, pos, (void **)&dp)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(list, pos, (void**)&dp, sizeof(gxDayProfile))) != 0)
+            if ((ret = arr_getByIndex(list, pos, (void **)&dp, sizeof(gxDayProfile))) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             e->transactionEndIndex += dp->daySchedules.size;
         }
     }
@@ -323,28 +380,28 @@ int getActivityCalendarDayProfileTable(dlmsSettings* settings,
     {
         pduSize = (uint16_t)ba->size;
 #ifndef DLMS_IGNORE_MALLOC
-        if ((ret = arr_getByIndex(list, pos, (void**)&dp)) != 0)
+        if ((ret = arr_getByIndex(list, pos, (void **)&dp)) != 0)
         {
             break;
         }
 #else
-        if ((ret = arr_getByIndex(list, pos, (void**)&dp, sizeof(gxDayProfile))) != 0)
+        if ((ret = arr_getByIndex(list, pos, (void **)&dp, sizeof(gxDayProfile))) != 0)
         {
             break;
         }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
         if (ignoreCount == 0)
         {
             if ((ret = cosem_setStructure(ba, 2)) != 0 ||
                 (ret = cosem_setUInt8(ba, dp->dayId)) != 0 ||
-                //Add count
+                /*Add count */
                 (ret = cosem_setArray(ba, dp->daySchedules.size)) != 0)
             {
                 break;
             }
             if (settings->server)
             {
-                //If PDU is full.
+                /*If PDU is full. */
                 if (!e->skipMaxPduSize && dlms_isPduFull(settings, ba, NULL))
                 {
                     ret = DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -365,16 +422,16 @@ int getActivityCalendarDayProfileTable(dlmsSettings* settings,
                 {
                     pduSize = (uint16_t)ba->size;
 #ifndef DLMS_IGNORE_MALLOC
-                    if ((ret = arr_getByIndex(&dp->daySchedules, pos2, (void**)&action)) != 0)
+                    if ((ret = arr_getByIndex(&dp->daySchedules, pos2, (void **)&action)) != 0)
                     {
                         break;
                     }
 #else
-                    if ((ret = arr_getByIndex(&dp->daySchedules, pos2, (void**)&action, sizeof(gxDayProfileAction))) != 0)
+                    if ((ret = arr_getByIndex(&dp->daySchedules, pos2, (void **)&action, sizeof(gxDayProfileAction))) != 0)
                     {
                         break;
                     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
                     if ((ret = cosem_setStructure(ba, 3)) != 0 ||
                         (ret = cosem_setTimeAsOctetString(ba, &action->startTime)) != 0 ||
                         (ret = cosem_setOctetString2(ba, SCRIPT_LOGICAL_NAME, 6)) != 0 ||
@@ -384,7 +441,7 @@ int getActivityCalendarDayProfileTable(dlmsSettings* settings,
                     }
                     if (settings->server)
                     {
-                        //If PDU is full.
+                        /*If PDU is full. */
                         if (!e->skipMaxPduSize && dlms_isPduFull(settings, ba, NULL))
                         {
                             ret = DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -416,12 +473,12 @@ int getActivityCalendarDayProfileTable(dlmsSettings* settings,
     return ret;
 }
 
-int getActivityCalendarWeekProfileTable(gxArray* list, gxByteBuffer* ba)
+int getActivityCalendarWeekProfileTable(gxArray *list, gxByteBuffer *ba)
 {
     int ret = 0;
     uint16_t pos;
-    gxWeekProfile* wp;
-    //Add count
+    gxWeekProfile *wp;
+    /*Add count */
     if ((ret = cosem_setArray(ba, list->size)) != 0)
     {
         return ret;
@@ -430,7 +487,7 @@ int getActivityCalendarWeekProfileTable(gxArray* list, gxByteBuffer* ba)
     {
 #ifdef DLMS_IGNORE_MALLOC
         if ((ret = cosem_setStructure(ba, 8)) != 0 ||
-            (ret = arr_getByIndex(list, pos, (void**)&wp, sizeof(gxWeekProfile))) != 0 ||
+            (ret = arr_getByIndex(list, pos, (void **)&wp, sizeof(gxWeekProfile))) != 0 ||
             (ret = cosem_setOctetString2(ba, wp->name.value, wp->name.size)) != 0 ||
             (ret = cosem_setUInt8(ba, wp->monday)) != 0 ||
             (ret = cosem_setUInt8(ba, wp->tuesday)) != 0 ||
@@ -444,7 +501,7 @@ int getActivityCalendarWeekProfileTable(gxArray* list, gxByteBuffer* ba)
         }
 #else
         if ((ret = cosem_setStructure(ba, 8)) != 0 ||
-            (ret = arr_getByIndex(list, pos, (void**)&wp)) != 0 ||
+            (ret = arr_getByIndex(list, pos, (void **)&wp)) != 0 ||
             (ret = cosem_setOctetString(ba, &wp->name)) != 0 ||
             (ret = cosem_setUInt8(ba, wp->monday)) != 0 ||
             (ret = cosem_setUInt8(ba, wp->tuesday)) != 0 ||
@@ -456,17 +513,17 @@ int getActivityCalendarWeekProfileTable(gxArray* list, gxByteBuffer* ba)
         {
             break;
         }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
     return ret;
 }
 
-int getActivityCalendarSeasonProfile(gxArray* list, gxByteBuffer* ba)
+int getActivityCalendarSeasonProfile(gxArray *list, gxByteBuffer *ba)
 {
     int ret = 0;
     uint16_t pos;
-    gxSeasonProfile* sp;
-    //Add count
+    gxSeasonProfile *sp;
+    /*Add count */
     if ((ret = cosem_setArray(ba, list->size)) != 0)
     {
         return ret;
@@ -474,50 +531,50 @@ int getActivityCalendarSeasonProfile(gxArray* list, gxByteBuffer* ba)
     for (pos = 0; pos != list->size; ++pos)
     {
 #ifdef DLMS_IGNORE_MALLOC
-        if ((ret = arr_getByIndex(list, pos, (void**)&sp, sizeof(gxSeasonProfile))) != 0)
+        if ((ret = arr_getByIndex(list, pos, (void **)&sp, sizeof(gxSeasonProfile))) != 0)
         {
             break;
         }
         if ((ret = cosem_setStructure(ba, 3)) != 0 ||
-            //Add name.
+            /*Add name. */
             (ret = cosem_setOctetString2(ba, sp->name.value, sp->name.size)) != 0 ||
-            //Add start time.
+            /*Add start time. */
             (ret = cosem_setDateTimeAsOctetString(ba, &sp->start)) != 0 ||
-            //Add week day.
+            /*Add week day. */
             (ret = cosem_setOctetString2(ba, sp->weekName.value, sp->weekName.size)) != 0)
         {
             break;
         }
 #else
         if ((ret = cosem_setStructure(ba, 3)) != 0 ||
-            (ret = arr_getByIndex(list, pos, (void**)&sp)) != 0 ||
-            //Add name.
+            (ret = arr_getByIndex(list, pos, (void **)&sp)) != 0 ||
+            /*Add name. */
             (ret = cosem_setOctetString(ba, &sp->name)) != 0 ||
-            //Add start time.
+            /*Add start time. */
             (ret = cosem_setDateTimeAsOctetString(ba, &sp->start)) != 0 ||
-            //Add week day.
+            /*Add week day. */
             (ret = cosem_setOctetString(ba, &sp->weekName)) != 0)
         {
             break;
         }
 
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
     return ret;
 }
 
 int getActivityCalendarName(
-    gxByteBuffer* name,
-    gxByteBuffer* ba)
+    gxByteBuffer *name,
+    gxByteBuffer *ba)
 {
     return cosem_setOctetString(ba, name);
 }
 
-int cosem_getActivityCalendar(dlmsSettings* settings, gxValueEventArg* e)
+int cosem_getActivityCalendar(dlmsSettings *settings, gxValueEventArg *e)
 {
     int ret;
-    gxByteBuffer* data = e->value.byteArr;
-    gxActivityCalendar* object = (gxActivityCalendar*)e->target;
+    gxByteBuffer *data = e->value.byteArr;
+    gxActivityCalendar *object = (gxActivityCalendar *)e->target;
     if (e->index == 2)
     {
         ret = getActivityCalendarName(&object->calendarNameActive, data);
@@ -560,12 +617,12 @@ int cosem_getActivityCalendar(dlmsSettings* settings, gxValueEventArg* e)
     }
     return ret;
 }
-#endif //DLMS_IGNORE_ACTIVITY_CALENDAR
+#endif /*DLMS_IGNORE_ACTIVITY_CALENDAR */
 #ifndef DLMS_IGNORE_SERVER
 int getLNAccessRights(
-    dlmsSettings* settings,
-    gxObject* object,
-    gxByteBuffer* data)
+    dlmsSettings *settings,
+    gxObject *object,
+    gxByteBuffer *data)
 {
     unsigned char pos, cnt;
     int ret;
@@ -579,11 +636,11 @@ int getLNAccessRights(
     for (pos = 1; pos != cnt + 1; ++pos)
     {
         ch = (unsigned char)svr_getAttributeAccess(settings, object, pos);
-        //attribute_access_item
+        /*attribute_access_item */
         if ((ret = cosem_setStructure(data, 3)) != 0 ||
-            //Add index.
+            /*Add index. */
             (ret = cosem_setInt8(data, pos)) != 0 ||
-            //Add value.
+            /*Add value. */
             (ret = cosem_setEnum(data, ch)) != 0)
         {
             break;
@@ -593,12 +650,12 @@ int getLNAccessRights(
         {
             break;
         }
-#else 
+#else
         if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_NONE)) != 0)
         {
             break;
         }
-#endif //DLMS_USE_ACCESS_SELECTOR
+#endif /*DLMS_USE_ACCESS_SELECTOR */
     }
     if (ret != 0)
     {
@@ -618,46 +675,48 @@ int getLNAccessRights(
     for (pos = 1; pos != cnt + 1; ++pos)
     {
         ch = (unsigned char)svr_getMethodAccess(settings, object, pos);
-        //attribute_access_item
+        /*attribute_access_item */
         if ((ret = cosem_setStructure(data, 2)) != 0 ||
-            //Add index.
+            /*Add index. */
             (ret = cosem_setInt8(data, pos)) != 0 ||
-            //Add value.
+            /*Add value. */
             (ret = cosem_setEnum(data, ch)) != 0)
         {
             return ret;
         }
     }
-#endif //INDIAN_STANDARD
+#endif /*INDIAN_STANDARD */
     return 0;
 }
-#endif //DLMS_IGNORE_SERVER
+#endif /*DLMS_IGNORE_SERVER */
 
 #ifndef DLMS_IGNORE_SERVER
 
 #ifndef DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
-// Returns LN Association View.
+/* Returns LN Association View. */
 int getLNObjects(
-    dlmsSettings* settings,
-    gxValueEventArg* e,
-    gxByteBuffer* data)
+    dlmsSettings *settings,
+    gxValueEventArg *e,
+    gxByteBuffer *data)
 {
+    uint16_t pos2;
+
     uint16_t pduSize = 0;
-    gxAssociationLogicalName* object = (gxAssociationLogicalName*)e->target;
+    gxAssociationLogicalName *object = (gxAssociationLogicalName *)e->target;
     int ret;
     uint16_t pos;
     unsigned char found = 0;
-    gxObject* it, * it2;
-    static const unsigned char ln[] = { 0, 0, 40, 0, 0, 255 };
+    gxObject *it, *it2;
+    static const unsigned char ln[] = {0, 0, 40, 0, 0, 255};
     if ((ret = bb_capacity(data, settings->maxPduSize)) != 0)
     {
         return ret;
     }
-    //Add count only for first time.
+    /*Add count only for first time. */
     if (!e->transaction)
     {
         uint16_t count = object->objectList.size;
-        //Find current association and if nout found add it.
+        /*Find current association and if nout found add it. */
         for (pos = 0; pos != object->objectList.size; ++pos)
         {
             if ((ret = oa_getByIndex(&object->objectList, pos, &it)) != 0)
@@ -673,13 +732,13 @@ int getLNObjects(
                 else
                 {
 #ifndef DLMS_MULTIPLE_ASSOCIATION_VIEWS
-                    //Remove extra association view.
+                    /*Remove extra association view. */
                     --count;
-#endif //DLMS_MULTIPLE_ASSOCIATION_VIEWS
+#endif /*DLMS_MULTIPLE_ASSOCIATION_VIEWS */
                 }
             }
         }
-        //Remove objects that are only internal use.
+        /*Remove objects that are only internal use. */
         for (pos = 0; pos != settings->internalObjects.size; ++pos)
         {
             if ((ret = oa_getByIndex(&settings->internalObjects, pos, &it)) != 0)
@@ -703,18 +762,18 @@ int getLNObjects(
         }
         if (!found)
         {
-            //Count
+            /*Count */
             if ((ret = cosem_setStructure(data, 4)) != 0 ||
-                //ClassID
+                /*ClassID */
                 (ret = cosem_setUInt16(data, DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME)) != 0 ||
-                //Version
+                /*Version */
                 (ret = cosem_setUInt8(data, object->base.version)) != 0 ||
-                //LN.
+                /*LN. */
                 (ret = cosem_setOctetString2(data, ln, 6)) != 0)
             {
                 return ret;
             }
-            //Access rights.
+            /*Access rights. */
             ret = getLNAccessRights(settings, &object->base, data);
             if (ret != 0)
             {
@@ -722,7 +781,7 @@ int getLNObjects(
             }
         }
     }
-    uint16_t pos2 = 0;
+    pos2 = 0;
     for (pos = 0; pos != object->objectList.size; ++pos)
     {
         ret = oa_getByIndex(&object->objectList, pos, &it);
@@ -730,12 +789,12 @@ int getLNObjects(
         {
             return ret;
         }
-        //Remove objects that are only for internal use.
+        /*Remove objects that are only for internal use. */
         if ((ret = oa_findByLN(&settings->internalObjects, it->objectType, it->logicalName, &it2)) != 0)
         {
             break;
         }
-        //If this is not ignored.
+        /*If this is not ignored. */
         if (it2 == NULL)
         {
 #ifndef DLMS_MULTIPLE_ASSOCIATION_VIEWS
@@ -746,22 +805,22 @@ int getLNObjects(
                     continue;
                 }
             }
-#endif //DLMS_MULTIPLE_ASSOCIATION_VIEWS
+#endif /*DLMS_MULTIPLE_ASSOCIATION_VIEWS */
             if (!(pos2 < (uint16_t)e->transactionStartIndex))
             {
                 pduSize = (uint16_t)data->size;
-                //Count
+                /*Count */
                 if ((ret = cosem_setStructure(data, 4)) != 0 ||
-                    //ClassID
+                    /*ClassID */
                     (ret = cosem_setUInt16(data, it->objectType)) != 0 ||
-                    //Version
+                    /*Version */
                     (ret = cosem_setUInt8(data, (unsigned char)it->version)) != 0 ||
-                    //LN.
+                    /*LN. */
                     (ret = cosem_setOctetString2(data, it->logicalName, 6)) != 0)
                 {
                     break;
                 }
-                //Access rights.
+                /*Access rights. */
                 ret = getLNAccessRights(settings, it, data);
                 if (ret != 0)
                 {
@@ -769,7 +828,7 @@ int getLNObjects(
                 }
                 if (settings->server)
                 {
-                    //If PDU is full.
+                    /*If PDU is full. */
                     if (!e->skipMaxPduSize && dlms_isPduFull(settings, data, NULL))
                     {
                         ret = DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -788,35 +847,37 @@ int getLNObjects(
     }
     else if (pos == object->objectList.size)
     {
-        //If all objects fit to one PDU.
+        /*If all objects fit to one PDU. */
         e->transactionEndIndex = e->transactionStartIndex = 0;
     }
     return ret;
 }
-#endif //DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
-#endif //DLMS_IGNORE_SERVER
+#endif /*DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME */
+#endif /*DLMS_IGNORE_SERVER */
 
 #ifndef DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
 /*
 * Returns User list.
 */
+#if DLMS_ASSOCIATION_LOGICAL_NAME_VERSION >= 2
 int getUserList(
-    dlmsSettings* settings,
-    gxValueEventArg* e,
-    gxByteBuffer* data)
+    dlmsSettings *settings,
+    gxValueEventArg *e,
+    gxByteBuffer *data)
 {
     unsigned char len;
     uint16_t pos = 0;
     int ret;
 #ifndef DLMS_IGNORE_MALLOC
-    gxKey2* it;
+    gxKey2 *it;
 #else
-    gxUser* it;
-#endif //DLMS_IGNORE_MALLOC
+    gxUser *it;
+#endif /*DLMS_IGNORE_MALLOC */
     unsigned id;
-    char* name;
-    gxAssociationLogicalName* target = (gxAssociationLogicalName*)e->target;
-    // Add count only for first time.
+    char *name;
+    gxAssociationLogicalName *target = (gxAssociationLogicalName *)e->target;
+    /* Add count only for first time. */
+    (void)settings;
     if (e->transactionStartIndex == 0)
     {
         e->transactionEndIndex = target->userList.size;
@@ -828,7 +889,7 @@ int getUserList(
     for (pos = (uint16_t)e->transactionStartIndex; pos < target->userList.size; ++pos)
     {
 #ifndef DLMS_IGNORE_MALLOC
-        if ((ret = arr_getByIndex(&target->userList, pos, (void**)&it)) != 0)
+        if ((ret = arr_getByIndex(&target->userList, pos, (void **)&it)) != 0)
         {
             break;
         }
@@ -836,19 +897,19 @@ int getUserList(
         name = it->value;
         len = (unsigned char)strlen(name);
 #else
-        if ((ret = arr_getByIndex(&target->userList, pos, (void**)&it, sizeof(gxUser))) != 0)
+        if ((ret = arr_getByIndex(&target->userList, pos, (void **)&it, sizeof(gxUser))) != 0)
         {
             break;
         }
         id = it->id;
         name = it->name;
         len = (unsigned char)strlen(it->name);
-#endif //DLMS_IGNORE_MALLOC
-        // Count
+#endif /*DLMS_IGNORE_MALLOC */
+        /* Count */
         if ((ret = cosem_setStructure(data, 2)) != 0 ||
-            // Id
+            /* Id */
             (ret = cosem_setUInt8(data, (unsigned char)id)) != 0 ||
-            // Name
+            /* Name */
             (ret = cosem_setString(data, name, len)) != 0)
         {
             return ret;
@@ -858,13 +919,19 @@ int getUserList(
     return 0;
 }
 
+#endif
+
 int cosem_getAssociationLogicalName(
-    dlmsSettings* settings,
-    gxValueEventArg* e)
+    dlmsSettings *settings,
+    gxValueEventArg *e)
 {
     int ret = 0;
-    gxAssociationLogicalName* object = ((gxAssociationLogicalName*)e->target);
-    gxByteBuffer* data = e->value.byteArr;
+    gxAssociationLogicalName *object = ((gxAssociationLogicalName *)e->target);
+    gxByteBuffer *data = e->value.byteArr;
+    if (object->base.version > DLMS_ASSOCIATION_LOGICAL_NAME_VERSION)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     if (e->index < 1 || e->index > obj_attributeCount(e->target))
     {
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
@@ -873,11 +940,11 @@ int cosem_getAssociationLogicalName(
     {
 #ifndef DLMS_IGNORE_SERVER
         ret = getLNObjects(settings, e, data);
-#endif //DLMS_IGNORE_SERVER
+#endif /*DLMS_IGNORE_SERVER */
     }
     else if (e->index == 3)
     {
-        //Add count
+        /*Add count */
         if ((ret = cosem_setStructure(data, 2)) != 0 ||
             (ret = cosem_setInt8(data, object->clientSAP)) != 0 ||
             (ret = cosem_setUInt16(data, object->serverSAP)) != 0)
@@ -887,12 +954,12 @@ int cosem_getAssociationLogicalName(
     else if (e->index == 4)
     {
         if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
-            //Add count
+            /*Add count */
             (ret = bb_setUInt8(data, 0x7)) != 0 ||
             (ret = bb_setUInt8(data, 0x60)) != 0 ||
             (ret = bb_setUInt8(data, 0x85)) != 0 ||
             (ret = bb_setUInt8(data, 0x74)) != 0 ||
-            //Add data.
+            /*Add data. */
             (ret = bb_setUInt8(data, object->applicationContextName.identifiedOrganization)) != 0 ||
             (ret = bb_setUInt8(data, object->applicationContextName.dlmsUA)) != 0 ||
             (ret = bb_setUInt8(data, object->applicationContextName.applicationContext)) != 0 ||
@@ -905,9 +972,9 @@ int cosem_getAssociationLogicalName(
         unsigned char buff[4];
         gxByteBuffer tmp;
         bb_attach(&tmp, buff, 0, sizeof(buff));
-        //Add count
+        /*Add count */
         if ((ret = cosem_setStructure(data, 6)) != 0 ||
-            //Add data.
+            /*Add data. */
             (ret = cosem_setBitString(data, object->xDLMSContextInfo.conformance, 24)) != 0 ||
             (ret = cosem_setUInt16(data, object->xDLMSContextInfo.maxReceivePduSize)) != 0 ||
             (ret = cosem_setUInt16(data, object->xDLMSContextInfo.maxSendPduSize)) != 0 ||
@@ -920,9 +987,9 @@ int cosem_getAssociationLogicalName(
     else if (e->index == 6)
     {
         if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
-            //Add count
+            /*Add count */
             (ret = bb_setUInt8(data, 0x7)) != 0 ||
-            //Add data.
+            /*Add data. */
             (ret = bb_setUInt8(data, 0x60)) != 0 ||
             (ret = bb_setUInt8(data, 0x85)) != 0 ||
             (ret = bb_setUInt8(data, 0x74)) != 0 ||
@@ -942,28 +1009,35 @@ int cosem_getAssociationLogicalName(
     {
         ret = cosem_setEnum(e->value.byteArr, object->associationStatus);
     }
+#if DLMS_ASSOCIATION_LOGICAL_NAME_VERSION >= 1
     else if (e->index == 9)
     {
 #if !(defined(DLMS_IGNORE_OBJECT_POINTERS) || defined(DLMS_IGNORE_SECURITY_SETUP))
-        ret = cosem_setOctetString2(e->value.byteArr, obj_getLogicalName((gxObject*)object->securitySetup), 6);
+        ret = cosem_setOctetString2(e->value.byteArr, obj_getLogicalName((gxObject *)object->securitySetup), 6);
 #else
         ret = cosem_setOctetString2(e->value.byteArr, object->securitySetupReference, 6);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
     }
+#if DLMS_ASSOCIATION_LOGICAL_NAME_VERSION >= 2
     else if (e->index == 10)
     {
         ret = getUserList(settings, e, e->value.byteArr);
     }
     else if (e->index == 11)
     {
-        // Add structure size.
+#ifdef DLMS_IGNORE_MALLOC
+        char *str;
+        unsigned char len;
+#endif
+
+        /* Add structure size. */
         if ((ret = cosem_setStructure(data, 2)) != 0)
         {
             return ret;
         }
 #ifdef DLMS_IGNORE_MALLOC
-        char* str = (char*)object->currentUser.name;
-        unsigned char len = (unsigned char)strlen(str);
+        str = (char *)object->currentUser.name;
+        len = (unsigned char)strlen(str);
         if ((ret = cosem_setUInt8(data, object->currentUser.id)) != 0 ||
             (ret = cosem_setString(data, str, len)) != 0)
         {
@@ -981,7 +1055,7 @@ int cosem_getAssociationLogicalName(
         }
         else
         {
-            char* str = (char*)object->currentUser.value;
+            char *str = (char *)object->currentUser.value;
             unsigned char len = (unsigned char)strlen(str);
             if ((ret = cosem_setUInt8(data, object->currentUser.key)) != 0 ||
                 (ret = cosem_setString(data, str, len)) != 0)
@@ -989,37 +1063,40 @@ int cosem_getAssociationLogicalName(
                 return ret;
             }
         }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
+#endif
+#endif
+
     else
     {
         ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
     return ret;
 }
-#endif //DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
+#endif /*DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME */
 
 #ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
-// Returns SN Association View.
+/* Returns SN Association View. */
 int getSNObjects(
-    dlmsSettings* settings,
-    gxValueEventArg* e,
-    gxByteBuffer* ba)
+    dlmsSettings *settings,
+    gxValueEventArg *e,
+    gxByteBuffer *ba)
 {
     uint16_t pduSize = 0;
-    objectArray* list = &((gxAssociationShortName*)e->target)->objectList;
+    objectArray *list = &((gxAssociationShortName *)e->target)->objectList;
     uint16_t pos;
     int ret = DLMS_ERROR_CODE_OK;
-    gxObject* it;
+    gxObject *it;
     if ((ret = bb_capacity(ba, settings->maxPduSize)) != 0)
     {
         return ret;
     }
-    //Add count only for first time.
+    /*Add count only for first time. */
     if (!e->transaction)
     {
         e->transactionEndIndex = list->size;
-        //Add count
+        /*Add count */
         if ((ret = cosem_setArray(ba, list->size)) != 0)
         {
             return ret;
@@ -1029,22 +1106,22 @@ int getSNObjects(
     {
         pduSize = (uint16_t)ba->size;
         if ((ret = oa_getByIndex(list, pos, &it)) != 0 ||
-            //Count
+            /*Count */
             (ret = cosem_setStructure(ba, 4)) != 0 ||
-            //Base address.
+            /*Base address. */
             (ret = cosem_setInt16(ba, it->shortName)) != 0 ||
-            //ClassID.
+            /*ClassID. */
             (ret = cosem_setUInt16(ba, it->objectType)) != 0 ||
-            //Version.
+            /*Version. */
             (ret = cosem_setUInt8(ba, (unsigned char)it->version)) != 0 ||
-            //LN.
+            /*LN. */
             (ret = cosem_setOctetString2(ba, it->logicalName, 6)) != 0)
         {
             break;
         }
         if (settings->server)
         {
-            //If PDU is full.
+            /*If PDU is full. */
             if (dlms_isPduFull(settings, ba, NULL))
             {
                 ret = DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -1063,17 +1140,17 @@ int getSNObjects(
 
 #ifndef DLMS_IGNORE_SERVER
 int getSNAccessRights(
-    dlmsSettings* settings,
-    gxObject* object,
-    gxByteBuffer* ba)
+    dlmsSettings *settings,
+    gxObject *object,
+    gxByteBuffer *ba)
 {
     int ret;
     unsigned char ch, pos, cnt;
     cnt = obj_attributeCount(object);
     if ((ret = cosem_setStructure(ba, 3)) != 0 ||
-        //Add SN.
+        /*Add SN. */
         (ret = cosem_setUInt16(ba, object->shortName)) != 0 ||
-        //Add attribute access modes.
+        /*Add attribute access modes. */
         (ret = cosem_setArray(ba, cnt)) != 0)
     {
         return ret;
@@ -1082,17 +1159,17 @@ int getSNAccessRights(
     {
         ch = (unsigned char)svr_getAttributeAccess(settings, object, pos);
         if ((ret = cosem_setStructure(ba, 3)) != 0 ||
-            //Add index.
+            /*Add index. */
             (ret = cosem_setInt8(ba, pos)) != 0 ||
-            //Add access.
+            /*Add access. */
             (ret = cosem_setEnum(ba, ch)) != 0 ||
-            //Add None.
+            /*Add None. */
             (ret = bb_setUInt8(ba, DLMS_DATA_TYPE_NONE)) != 0)
         {
             return ret;
         }
     }
-    //Add mthod access modes.
+    /*Add mthod access modes. */
     cnt = obj_methodCount(object);
     if ((ret = cosem_setArray(ba, cnt)) == 0)
     {
@@ -1100,9 +1177,9 @@ int getSNAccessRights(
         {
             ch = (unsigned char)svr_getMethodAccess(settings, object, pos);
             if ((ret = cosem_setStructure(ba, 3)) != 0 ||
-                //Add index.
+                /*Add index. */
                 (ret = cosem_setInt8(ba, pos)) != 0 ||
-                //Add access.
+                /*Add access. */
                 (ret = cosem_setEnum(ba, ch)) != 0)
             {
                 return ret;
@@ -1113,14 +1190,14 @@ int getSNAccessRights(
 }
 
 int cosem_getAssociationShortName(
-    dlmsSettings* settings,
-    gxValueEventArg* e)
+    dlmsSettings *settings,
+    gxValueEventArg *e)
 {
     int ret = DLMS_ERROR_CODE_OK;
     uint16_t pos;
-    gxObject* it;
-    gxAssociationShortName* object = (gxAssociationShortName*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxObject *it;
+    gxAssociationShortName *object = (gxAssociationShortName *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
         ret = getSNObjects(settings, e, data);
@@ -1142,10 +1219,10 @@ int cosem_getAssociationShortName(
     else if (e->index == 4)
     {
 #if !(defined(DLMS_IGNORE_OBJECT_POINTERS) || defined(DLMS_IGNORE_SECURITY_SETUP))
-        ret = cosem_setOctetString2(e->value.byteArr, obj_getLogicalName((gxObject*)object->securitySetup), 6);
+        ret = cosem_setOctetString2(e->value.byteArr, obj_getLogicalName((gxObject *)object->securitySetup), 6);
 #else
         ret = cosem_setOctetString2(e->value.byteArr, object->securitySetupReference, 6);
-#endif //!(defined(DLMS_IGNORE_OBJECT_POINTERS) || defined(DLMS_IGNORE_SECURITY_SETUP))
+#endif /*!(defined(DLMS_IGNORE_OBJECT_POINTERS) || defined(DLMS_IGNORE_SECURITY_SETUP)) */
     }
     else
     {
@@ -1153,17 +1230,17 @@ int cosem_getAssociationShortName(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_SERVER
-#endif //DLMS_IGNORE_ASSOCIATION_SHORT_NAME
+#endif /*DLMS_IGNORE_SERVER */
+#endif /*DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
 
 #ifndef DLMS_IGNORE_AUTO_ANSWER
 int cosem_getAutoAnswer(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
     uint16_t pos;
-    gxAutoAnswer* object = (gxAutoAnswer*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxAutoAnswer *object = (gxAutoAnswer *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
         ret = cosem_setEnum(data, object->mode);
@@ -1171,10 +1248,10 @@ int cosem_getAutoAnswer(
     else if (e->index == 3)
     {
 #ifndef DLMS_IGNORE_MALLOC
-        gxKey* kv;
+        gxKey *kv;
 #else
-        gxTimePair* kv;
-#endif //DLMS_IGNORE_MALLOC
+        gxTimePair *kv;
+#endif /*DLMS_IGNORE_MALLOC */
         if ((ret = cosem_setArray(data, object->listeningWindow.size)) == 0)
         {
             for (pos = 0; pos != object->listeningWindow.size; ++pos)
@@ -1184,22 +1261,22 @@ int cosem_getAutoAnswer(
                     break;
                 }
 #ifndef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->listeningWindow, pos, (void**)&kv)) != 0 ||
-                    (ret = cosem_setDateTimeAsOctetString(data, (gxtime*)kv->key)) != 0 ||
-                    (ret = cosem_setDateTimeAsOctetString(data, (gxtime*)kv->value)) != 0)
+                if ((ret = arr_getByIndex(&object->listeningWindow, pos, (void **)&kv)) != 0 ||
+                    (ret = cosem_setDateTimeAsOctetString(data, (gxtime *)kv->key)) != 0 ||
+                    (ret = cosem_setDateTimeAsOctetString(data, (gxtime *)kv->value)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->listeningWindow, pos, (void**)&kv, sizeof(gxTimePair))) != 0 ||
-                    //start_time
+                if ((ret = arr_getByIndex(&object->listeningWindow, pos, (void **)&kv, sizeof(gxTimePair))) != 0 ||
+                    /*start_time */
                     (ret = cosem_setDateTimeAsOctetString(data, &kv->first)) != 0 ||
-                    //end_time
+                    /*end_time */
                     (ret = cosem_setDateTimeAsOctetString(data, &kv->second)) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             }
         }
     }
@@ -1225,22 +1302,22 @@ int cosem_getAutoAnswer(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_AUTO_ANSWER
+#endif /*DLMS_IGNORE_AUTO_ANSWER */
 #ifndef DLMS_IGNORE_AUTO_CONNECT
 int cosem_getAutoConnect(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = DLMS_ERROR_CODE_OK;
     uint16_t pos;
 #ifndef DLMS_IGNORE_MALLOC
-    gxKey* k;
-    gxByteBuffer* it;
+    gxKey *k;
+    gxByteBuffer *it;
 #else
-    gxTimePair* k;
-    gxDestination* it;
-#endif //DLMS_IGNORE_MALLOC
-    gxAutoConnect* object = (gxAutoConnect*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxTimePair *k;
+    gxDestination *it;
+#endif /*DLMS_IGNORE_MALLOC */
+    gxAutoConnect *object = (gxAutoConnect *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
         ret = cosem_setEnum(data, object->mode);
@@ -1255,7 +1332,7 @@ int cosem_getAutoConnect(
     }
     else if (e->index == 5)
     {
-        //Add count
+        /*Add count */
         if ((ret = cosem_setArray(data, object->callingWindow.size)) != 0)
         {
             return ret;
@@ -1267,14 +1344,14 @@ int cosem_getAutoConnect(
                 break;
             }
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->callingWindow, pos, (void**)&k)) != 0 ||
-                (ret = cosem_setDateTimeAsOctetString(data, (gxtime*)k->key)) != 0 ||
-                (ret = cosem_setDateTimeAsOctetString(data, (gxtime*)k->value)) != 0)
+            if ((ret = arr_getByIndex(&object->callingWindow, pos, (void **)&k)) != 0 ||
+                (ret = cosem_setDateTimeAsOctetString(data, (gxtime *)k->key)) != 0 ||
+                (ret = cosem_setDateTimeAsOctetString(data, (gxtime *)k->value)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(&object->callingWindow, pos, (void**)&k, sizeof(gxTimePair))) != 0)
+            if ((ret = arr_getByIndex(&object->callingWindow, pos, (void **)&k, sizeof(gxTimePair))) != 0)
             {
                 break;
             }
@@ -1283,12 +1360,12 @@ int cosem_getAutoConnect(
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
         }
     }
     else if (e->index == 6)
     {
-        //Add count
+        /*Add count */
         if ((ret = cosem_setArray(data, object->destinations.size)) != 0)
         {
             return ret;
@@ -1296,18 +1373,18 @@ int cosem_getAutoConnect(
         for (pos = 0; pos != object->destinations.size; ++pos)
         {
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->destinations, pos, (void**)&it)) != 0 ||
+            if ((ret = arr_getByIndex(&object->destinations, pos, (void **)&it)) != 0 ||
                 (ret = cosem_setOctetString(data, it)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(&object->destinations, pos, (void**)&it, sizeof(gxDestination))) != 0 ||
+            if ((ret = arr_getByIndex(&object->destinations, pos, (void **)&it, sizeof(gxDestination))) != 0 ||
                 (ret = cosem_setOctetString2(data, it->value, it->size)) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
         }
     }
     else
@@ -1316,18 +1393,18 @@ int cosem_getAutoConnect(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_AUTO_CONNECT
+#endif /*DLMS_IGNORE_AUTO_CONNECT */
 #ifndef DLMS_IGNORE_DEMAND_REGISTER
 int cosem_getDemandRegister(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxByteBuffer* data = e->value.byteArr;
-    gxDemandRegister* object = (gxDemandRegister*)e->target;
+    gxByteBuffer *data = e->value.byteArr;
+    gxDemandRegister *object = (gxDemandRegister *)e->target;
     switch (e->index)
     {
     case 2:
-        //Return plain value if request is coming from action.
+        /*Return plain value if request is coming from action. */
         if (e->action)
         {
             ret = var_copy(&e->value, &object->currentAverageValue);
@@ -1338,7 +1415,7 @@ int cosem_getDemandRegister(
         }
         break;
     case 3:
-        //Return plain value if request is coming from action.
+        /*Return plain value if request is coming from action. */
         if (e->action)
         {
             ret = var_copy(&e->value, &object->lastAverageValue);
@@ -1356,9 +1433,10 @@ int cosem_getDemandRegister(
         }
         break;
     case 5:
-        //Return plain value if request is coming from action.
+        /*Return plain value if request is coming from action. */
         if (e->action)
         {
+            e->byteArray = 0; /* GX_COMPACT_PLAIN_VARIANT */
             ret = var_copy(&e->value, &object->status);
         }
         else
@@ -1384,15 +1462,15 @@ int cosem_getDemandRegister(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_DEMAND_REGISTER
+#endif /*DLMS_IGNORE_DEMAND_REGISTER */
 #ifndef DLMS_IGNORE_MAC_ADDRESS_SETUP
 int cosem_getMacAddressSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
     if (e->index == 2)
     {
-        gxMacAddressSetup* object = (gxMacAddressSetup*)e->target;
+        gxMacAddressSetup *object = (gxMacAddressSetup *)e->target;
         ret = cosem_setOctetString(e->value.byteArr, &object->macAddress);
     }
     else
@@ -1401,19 +1479,20 @@ int cosem_getMacAddressSetup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_MAC_ADDRESS_SETUP
+#endif /*DLMS_IGNORE_MAC_ADDRESS_SETUP */
 #ifndef DLMS_IGNORE_EXTENDED_REGISTER
 int cosem_getExtendedRegister(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = DLMS_ERROR_CODE_OK;
-    gxExtendedRegister* object = (gxExtendedRegister*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxExtendedRegister *object = (gxExtendedRegister *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
-        //Return plain value if request is coming from action.
+        /*Return plain value if request is coming from action. */
         if (e->action)
         {
+            e->byteArray = 0; /* GX_COMPACT_PLAIN_VARIANT */
             ret = var_copy(&e->value, &object->value);
         }
         else
@@ -1432,9 +1511,10 @@ int cosem_getExtendedRegister(
     }
     else if (e->index == 4)
     {
-        //Return plain value if request is coming from action.
+        /*Return plain value if request is coming from action. */
         if (e->action)
         {
+            e->byteArray = 0; /* GX_COMPACT_PLAIN_VARIANT */
             ret = var_copy(&e->value, &object->status);
         }
         else
@@ -1452,22 +1532,22 @@ int cosem_getExtendedRegister(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_EXTENDED_REGISTER
+#endif /*DLMS_IGNORE_EXTENDED_REGISTER */
 
 #ifndef DLMS_IGNORE_GPRS_SETUP
-int cosem_getQualityOfService(gxQualityOfService* service, gxByteBuffer* ba)
+int cosem_getQualityOfService(gxQualityOfService *service, gxByteBuffer *ba)
 {
     int ret;
     if ((ret = cosem_setStructure(ba, 5)) != 0 ||
-        //Precedence
+        /*Precedence */
         (ret = cosem_setUInt8(ba, service->precedence)) != 0 ||
-        //Delay
+        /*Delay */
         (ret = cosem_setUInt8(ba, service->delay)) != 0 ||
-        //Reliability
+        /*Reliability */
         (ret = cosem_setUInt8(ba, service->reliability)) != 0 ||
-        //PeakThroughput
+        /*PeakThroughput */
         (ret = cosem_setUInt8(ba, service->peakThroughput)) != 0 ||
-        //MeanThroughput
+        /*MeanThroughput */
         (ret = cosem_setUInt8(ba, service->meanThroughput)) != 0)
     {
     }
@@ -1475,11 +1555,11 @@ int cosem_getQualityOfService(gxQualityOfService* service, gxByteBuffer* ba)
 }
 
 int cosem_getGprsSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxGPRSSetup* object = (gxGPRSSetup*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxGPRSSetup *object = (gxGPRSSetup *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
         ret = cosem_setOctetString(data, &object->apn);
@@ -1503,14 +1583,14 @@ int cosem_getGprsSetup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_GPRS_SETUP
+#endif /*DLMS_IGNORE_GPRS_SETUP */
 #ifndef DLMS_IGNORE_SECURITY_SETUP
 int cosem_getSecuritySetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxSecuritySetup* object = (gxSecuritySetup*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxSecuritySetup *object = (gxSecuritySetup *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
         ret = cosem_setEnum(data, object->securityPolicy);
@@ -1530,31 +1610,33 @@ int cosem_getSecuritySetup(
 #if defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2)
     else if (e->index == 6)
     {
-        gxCertificateInfo* it;
+        gxCertificateInfo *it;
         uint16_t pos;
         if ((ret = cosem_setArray(data, object->certificates.size)) == 0)
         {
             for (pos = 0; pos != object->certificates.size; ++pos)
             {
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->certificates, pos, (void**)&it, sizeof(gxCertificateInfo))) != 0)
+                if ((ret = arr_getByIndex(&object->certificates, pos, (void **)&it, sizeof(gxCertificateInfo))) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->certificates, pos, (void**)&it)) != 0)
+                if ((ret = arr_getByIndex(&object->certificates, pos, (void **)&it)) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 #ifndef DLMS_IGNORE_SERVER
                 if (bb_size(&it->cert) != 0)
                 {
                     gx509Certificate cert;
                     gx509Certificate_init(&cert);
                     if ((ret = gx509Certificate_fromBytes(&cert,
-                        DLMS_X509_CERTIFICATE_DATA_NONE, &it->cert)) == 0)
+                                                          DLMS_X509_CERTIFICATE_DATA_NONE, &it->cert)) == 0)
                     {
+                        DLMS_CERTIFICATE_ENTITY entity;
+
                         DLMS_CERTIFICATE_TYPE type;
                         if (cert.keyUsage == DLMS_KEY_USAGE_DIGITAL_SIGNATURE)
                         {
@@ -1572,7 +1654,6 @@ int cosem_getSecuritySetup(
                         {
                             return DLMS_ERROR_CODE_INVALID_PARAMETER;
                         }
-                        DLMS_CERTIFICATE_ENTITY entity;
                         if (memcmp(object->serverSystemTitle.data, cert.systemTitle, 8) == 0)
                         {
                             entity = DLMS_CERTIFICATE_ENTITY_SERVER;
@@ -1603,44 +1684,49 @@ int cosem_getSecuritySetup(
                     }
                 }
                 if (bb_size(&it->cert) == 0)
-#endif //DLMS_IGNORE_SERVER
+#endif /*DLMS_IGNORE_SERVER */
                 {
-
                 }
 #ifndef DLMS_IGNORE_CLIENT
                 {
+                    uint16_t len;
+
                     if ((ret = cosem_setStructure(data, 6)) != 0 ||
                         (ret = cosem_setEnum(data, it->entity)) != 0 ||
                         (ret = cosem_setEnum(data, it->type)) != 0)
                     {
                         break;
                     }
-                    uint16_t len = it->serialNumber == NULL ? 0 : (uint16_t)strlen(it->serialNumber);
-                    if ((ret = cosem_setOctetString2(data, (unsigned char*)it->serialNumber, len)) != 0)
+#ifndef DLMS_IGNORE_MALLOC
+                    len = it->serialNumber == NULL ? 0 : (uint16_t)strlen(it->serialNumber);
+#else
+                    len = (uint16_t)strlen(it->serialNumber);
+#endif
+                    if ((ret = cosem_setOctetString2(data, (unsigned char *)it->serialNumber, len)) != 0)
                     {
                         break;
                     }
                     len = (uint16_t)strlen(it->issuer);
-                    if ((ret = cosem_setOctetString2(data, (unsigned char*)it->issuer, len)) != 0)
+                    if ((ret = cosem_setOctetString2(data, (unsigned char *)it->issuer, len)) != 0)
                     {
                         break;
                     }
                     len = (uint16_t)strlen(it->subject);
-                    if ((ret = cosem_setOctetString2(data, (unsigned char*)it->subject, len)) != 0)
+                    if ((ret = cosem_setOctetString2(data, (unsigned char *)it->subject, len)) != 0)
                     {
                         break;
                     }
                     len = (uint16_t)strlen(it->subjectAltName);
-                    if ((ret = cosem_setOctetString2(data, (unsigned char*)it->subjectAltName, len)) != 0)
+                    if ((ret = cosem_setOctetString2(data, (unsigned char *)it->subjectAltName, len)) != 0)
                     {
                         break;
                     }
                 }
-#endif //DLMS_IGNORE_CLIENT
+#endif /*DLMS_IGNORE_CLIENT */
             }
         }
     }
-#endif //defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2)
+#endif /*defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2) */
     else
     {
         ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
@@ -1648,13 +1734,13 @@ int cosem_getSecuritySetup(
     return ret;
 }
 
-#endif //DLMS_IGNORE_SECURITY_SETUP
+#endif /*DLMS_IGNORE_SECURITY_SETUP */
 #ifndef DLMS_IGNORE_IEC_HDLC_SETUP
 int cosem_getIecHdlcSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxIecHdlcSetup* object = (gxIecHdlcSetup*)e->target;
+    gxIecHdlcSetup *object = (gxIecHdlcSetup *)e->target;
     switch (e->index)
     {
     case 2:
@@ -1687,13 +1773,13 @@ int cosem_getIecHdlcSetup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_IEC_HDLC_SETUP
+#endif /*DLMS_IGNORE_IEC_HDLC_SETUP */
 #ifndef DLMS_IGNORE_IEC_LOCAL_PORT_SETUP
 int cosem_getIecLocalPortSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxLocalPortSetup* object = (gxLocalPortSetup*)e->target;
+    gxLocalPortSetup *object = (gxLocalPortSetup *)e->target;
     if (e->index == 2)
     {
         ret = cosem_setEnum(e->value.byteArr, object->defaultMode);
@@ -1732,16 +1818,17 @@ int cosem_getIecLocalPortSetup(
     }
     return ret;
 }
-#endif // DLMS_IGNORE_IEC_LOCAL_PORT_SETUP
+#endif /* DLMS_IGNORE_IEC_LOCAL_PORT_SETUP */
 
 #ifndef DLMS_IGNORE_IEC_TWISTED_PAIR_SETUP
 int cosem_getIecTwistedPairSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     unsigned char ch;
-    int pos, ret = 0;
-    gxIecTwistedPairSetup* object = (gxIecTwistedPairSetup*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    uint32_t pos;
+    int ret = 0;
+    gxIecTwistedPairSetup *object = (gxIecTwistedPairSetup *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
         ret = cosem_setEnum(e->value.byteArr, object->mode);
@@ -1784,20 +1871,20 @@ int cosem_getIecTwistedPairSetup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_IEC_TWISTED_PAIR_SETUP
+#endif /*DLMS_IGNORE_IEC_TWISTED_PAIR_SETUP */
 
 #ifndef DLMS_IGNORE_IP4_SETUP
 int cosem_getIP4Setup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
     uint16_t pos;
 #if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
-    dlmsVARIANT* tmp;
-#endif //!defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
-    gxip4SetupIpOption* it;
-    gxIp4Setup* object = (gxIp4Setup*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    dlmsVARIANT *tmp;
+#endif /*!defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES) */
+    gxip4SetupIpOption *it;
+    gxIp4Setup *object = (gxIp4Setup *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
@@ -1808,14 +1895,14 @@ int cosem_getIP4Setup(
         else
         {
             ret = cosem_setOctetString2(data, object->dataLinkLayer->logicalName, 6);
-            //Error code is returned at the end of the function.
+            /*Error code is returned at the end of the function. */
         }
 #else
         ret = cosem_setOctetString2(e->value.byteArr, object->dataLinkLayerReference, 6);
         {
-            //Error code is returned at the end of the function.
+            /*Error code is returned at the end of the function. */
         }
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
     }
     else if (e->index == 3)
     {
@@ -1826,10 +1913,10 @@ int cosem_getIP4Setup(
         if ((ret = cosem_setArray(data, object->multicastIPAddress.size)) == 0)
         {
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-            uint32_t* v;
+            uint32_t *v;
             for (pos = 0; pos != object->multicastIPAddress.size; ++pos)
             {
-                if ((ret = arr_getByIndex2(&object->multicastIPAddress, pos, (void**)&v, sizeof(uint32_t))) != 0 ||
+                if ((ret = arr_getByIndex2(&object->multicastIPAddress, pos, (void **)&v, sizeof(uint32_t))) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT32)) != 0 ||
                     (ret = bb_setUInt32(data, *v)) != 0)
                 {
@@ -1845,7 +1932,7 @@ int cosem_getIP4Setup(
                     break;
                 }
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
         }
     }
     else if (e->index == 5)
@@ -1855,16 +1942,16 @@ int cosem_getIP4Setup(
             for (pos = 0; pos != object->ipOptions.size; ++pos)
             {
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->ipOptions, pos, (void**)&it, sizeof(gxip4SetupIpOption))) != 0 ||
+                if ((ret = arr_getByIndex(&object->ipOptions, pos, (void **)&it, sizeof(gxip4SetupIpOption))) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 3)) != 0 ||
-                    //Type
+                    /*Type */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT8)) != 0 ||
                     (ret = bb_setUInt8(data, it->type)) != 0 ||
-                    //Len
+                    /*Len */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT8)) != 0 ||
                     (ret = bb_setUInt8(data, (unsigned char)it->length)) != 0 ||
-                    //Data
+                    /*Data */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                     (ret = bb_setUInt8(data, (unsigned char)it->data.size)) != 0 ||
                     (ret = bb_set(data, it->data.value, it->data.size)) != 0)
@@ -1872,23 +1959,23 @@ int cosem_getIP4Setup(
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->ipOptions, pos, (void**)&it)) != 0 ||
+                if ((ret = arr_getByIndex(&object->ipOptions, pos, (void **)&it)) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 3)) != 0 ||
-                    //Type
+                    /*Type */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT8)) != 0 ||
                     (ret = bb_setUInt8(data, it->type)) != 0 ||
-                    //Len
+                    /*Len */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT8)) != 0 ||
                     (ret = bb_setUInt8(data, (unsigned char)it->length)) != 0 ||
-                    //Data
+                    /*Data */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                     (ret = bb_setUInt8(data, (unsigned char)bb_size(&it->data))) != 0 ||
                     (ret = bb_set2(data, &it->data, 0, bb_size(&it->data))) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             }
         }
     }
@@ -1918,17 +2005,17 @@ int cosem_getIP4Setup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_IP4_SETUP
+#endif /*DLMS_IGNORE_IP4_SETUP */
 
 #ifndef DLMS_IGNORE_IP6_SETUP
 
-int getIpv6Address(IN6_ADDR* address, gxValueEventArg* e)
+int getIpv6Address(IN6_ADDR *address, gxValueEventArg *e)
 {
-    unsigned char* tmp;
-    IN6_ADDR empty = { 0 };
-#if defined(_WIN32) || defined(_WIN64)//Windows includes
+    unsigned char *tmp;
+    IN6_ADDR empty = {0};
+#if defined(_WIN32) || defined(_WIN64) /*Windows includes */
     tmp = address->u.Byte;
-#else //Linux includes.
+#else /*Linux includes. */
 #if __has_include(<netinet/in.h>)
     tmp = address->s6_addr;
 #else
@@ -1937,15 +2024,15 @@ int getIpv6Address(IN6_ADDR* address, gxValueEventArg* e)
 #endif
     if (memcmp(tmp, &empty, sizeof(IN6_ADDR)) == 0)
     {
-        //According to the Blue Book, an empty octet string must be returned when the IP address is unset.
+        /*According to the Blue Book, an empty octet string must be returned when the IP address is unset. */
         return cosem_setOctetString2(e->value.byteArr, tmp, 0);
     }
     return cosem_setOctetString2(e->value.byteArr, tmp, 16);
 }
 
-int getAddressList(gxArray* list, gxValueEventArg* e)
+int getAddressList(gxArray *list, gxValueEventArg *e)
 {
-    IN6_ADDR* it;
+    IN6_ADDR *it;
     int ret = 0;
     uint16_t pos;
     if ((ret = cosem_setArray(e->value.byteArr, list->size)) == 0)
@@ -1953,16 +2040,16 @@ int getAddressList(gxArray* list, gxValueEventArg* e)
         for (pos = 0; pos != list->size; ++pos)
         {
 #ifdef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(list, pos, (void**)&it, sizeof(IN6_ADDR))) != 0)
+            if ((ret = arr_getByIndex(list, pos, (void **)&it, sizeof(IN6_ADDR))) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(list, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(list, pos, (void **)&it)) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             if ((ret = getIpv6Address(it, e)) != 0)
             {
                 break;
@@ -1973,10 +2060,10 @@ int getAddressList(gxArray* list, gxValueEventArg* e)
 }
 
 int cosem_getIP6Setup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
-    gxIp6Setup* object = (gxIp6Setup*)e->target;
+    gxIp6Setup *object = (gxIp6Setup *)e->target;
     switch (e->index)
     {
     case 2:
@@ -1989,14 +2076,14 @@ int cosem_getIP6Setup(
         else
         {
             ret = cosem_setOctetString2(e->value.byteArr, object->dataLinkLayer->logicalName, 6);
-            //Error code is returned at the end of the function.
+            /*Error code is returned at the end of the function. */
         }
 #else
         ret = cosem_setOctetString2(e->value.byteArr, object->dataLinkLayerReference, 6);
         {
-            //Error code is returned at the end of the function.
+            /*Error code is returned at the end of the function. */
         }
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
     }
     break;
     case 3:
@@ -2022,13 +2109,13 @@ int cosem_getIP6Setup(
         break;
     case 10:
     {
-        gxNeighborDiscoverySetup* it;
+        gxNeighborDiscoverySetup *it;
         uint16_t pos;
         if ((ret = cosem_setArray(e->value.byteArr, object->neighborDiscoverySetup.size)) == 0)
         {
             for (pos = 0; pos != object->neighborDiscoverySetup.size; ++pos)
             {
-                if ((ret = arr_getByIndex2(&object->neighborDiscoverySetup, pos, (void**)&it, sizeof(gxNeighborDiscoverySetup))) != 0)
+                if ((ret = arr_getByIndex2(&object->neighborDiscoverySetup, pos, (void **)&it, sizeof(gxNeighborDiscoverySetup))) != 0)
                 {
                     break;
                 }
@@ -2049,14 +2136,14 @@ int cosem_getIP6Setup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_IP6_SETUP
+#endif /*DLMS_IGNORE_IP6_SETUP */
 
 #ifndef DLMS_IGNORE_MBUS_SLAVE_PORT_SETUP
 int cosem_getMbusSlavePortSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxMbusSlavePortSetup* object = (gxMbusSlavePortSetup*)e->target;
+    gxMbusSlavePortSetup *object = (gxMbusSlavePortSetup *)e->target;
     if (e->index == 2)
     {
         ret = cosem_setEnum(e->value.byteArr, object->defaultBaud);
@@ -2079,16 +2166,16 @@ int cosem_getMbusSlavePortSetup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_MBUS_SLAVE_PORT_SETUP
+#endif /*DLMS_IGNORE_MBUS_SLAVE_PORT_SETUP */
 #ifndef DLMS_IGNORE_IMAGE_TRANSFER
 int cosem_getImageTransfer(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
     uint16_t pos;
-    gxImageActivateInfo* ai;
-    gxImageTransfer* object = (gxImageTransfer*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxImageActivateInfo *ai;
+    gxImageTransfer *object = (gxImageTransfer *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
         ret = cosem_setUInt32(e->value.byteArr, object->imageBlockSize);
@@ -2103,7 +2190,7 @@ int cosem_getImageTransfer(
         if (object->imageTransferredBlocksStatus.size != 0)
         {
             ret = bb_set(e->value.byteArr, object->imageTransferredBlocksStatus.data,
-                ba_getByteCount(object->imageTransferredBlocksStatus.size));
+                         ba_getByteCount(object->imageTransferredBlocksStatus.size));
         }
     }
     else if (e->index == 4)
@@ -2120,7 +2207,7 @@ int cosem_getImageTransfer(
     }
     else if (e->index == 7)
     {
-        //ImageActivateInfo is returned only after verification is succeeded.
+        /*ImageActivateInfo is returned only after verification is succeeded. */
         if (object->imageTransferStatus != DLMS_IMAGE_TRANSFER_STATUS_VERIFICATION_SUCCESSFUL)
         {
             if ((ret = cosem_setArray(data, 0)) != 0)
@@ -2135,20 +2222,20 @@ int cosem_getImageTransfer(
                 for (pos = 0; pos != object->imageActivateInfo.size; ++pos)
                 {
 #ifdef DLMS_IGNORE_MALLOC
-                    if ((ret = arr_getByIndex(&object->imageActivateInfo, pos, (void**)&ai, sizeof(gxImageActivateInfo))) != 0 ||
+                    if ((ret = arr_getByIndex(&object->imageActivateInfo, pos, (void **)&ai, sizeof(gxImageActivateInfo))) != 0 ||
 #else
-                    if ((ret = arr_getByIndex(&object->imageActivateInfo, pos, (void**)&ai)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+                    if ((ret = arr_getByIndex(&object->imageActivateInfo, pos, (void **)&ai)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                         (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                         (ret = bb_setUInt8(data, 3)) != 0 ||
-                        //Size
+                        /*Size */
                         (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT32)) != 0 ||
                         (ret = bb_setUInt32(data, ai->size)) != 0 ||
-                        //Add identification.
+                        /*Add identification. */
                         (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                         (ret = hlp_setObjectCount(ai->identification.size, data)) != 0 ||
                         (ret = bb_set(data, ai->identification.data, ai->identification.size)) != 0 ||
-                        //Add signature.
+                        /*Add signature. */
                         (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                         (ret = hlp_setObjectCount(ai->signature.size, data)) != 0 ||
                         (ret = bb_set(data, ai->signature.data, ai->signature.size)) != 0)
@@ -2165,28 +2252,39 @@ int cosem_getImageTransfer(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_IMAGE_TRANSFER
+#endif /*DLMS_IGNORE_IMAGE_TRANSFER */
 
 #if !(defined(DLMS_IGNORE_PROFILE_GENERIC) && defined(DLMS_IGNORE_COMPACT_DATA))
+/**
+ * Encode capture descriptors incrementally into a caller-owned output buffer.
+ * @param settings Initialized session; server PDU size limits are respected.
+ * @param list Capture descriptors owned by the caller.
+ * @param ba Initialized output buffer. Attached storage is never grown to fit
+ * the whole list; completed rows are retained when a block fills.
+ * @param e Transfer state; transactionStartIndex advances for complete rows.
+ * @return Zero for a completed/partial block, or an array/buffer error.
+ * @note Nonblocking; caller synchronizes list, event and buffer access.
+ */
 int getColumns(
-    dlmsSettings* settings,
-    gxArray* list,
-    gxByteBuffer* ba,
-    gxValueEventArg* e)
+    dlmsSettings *settings,
+    gxArray *list,
+    gxByteBuffer *ba,
+    gxValueEventArg *e)
 {
     uint16_t pduSize = 0;
     int ret = 0;
     uint32_t pos;
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-    gxTarget* it;
+    gxTarget *it;
 #else
-    gxKey* it;
-    if ((ret = bb_capacity(ba, (list->size * 19) + 2)) != 0)
+    gxKey *it;
+    /* Attached PDU buffers stream one descriptor at a time. */
+    if (!bb_isAttached(ba) && (ret = bb_capacity(ba, (list->size * 19) + 2)) != 0)
     {
         return ret;
     }
-#endif //DLMS_IGNORE_MALLOC
-    //Add count only for first time.
+#endif /*DLMS_IGNORE_MALLOC */
+    /*Add count only for first time. */
     if (!e->transaction)
     {
         e->transactionEndIndex = list->size;
@@ -2199,64 +2297,64 @@ int getColumns(
     {
         pduSize = (uint16_t)ba->size;
 #ifdef DLMS_IGNORE_MALLOC
-        if ((ret = arr_getByIndex(list, (uint16_t)pos, (void**)&it, sizeof(gxTarget))) != 0)
+        if ((ret = arr_getByIndex(list, (uint16_t)pos, (void **)&it, sizeof(gxTarget))) != 0)
         {
             break;
         }
-#endif //DLMS_IGNORE_MALLOC
-#ifdef DLMS_COSEM_EXACT_DATA_TYPES
-        if ((ret = arr_getByIndex(list, pos, (void**)&it)) != 0)
+#endif /*DLMS_IGNORE_MALLOC */
+#if defined(DLMS_COSEM_EXACT_DATA_TYPES) && !defined(DLMS_IGNORE_MALLOC)
+        if ((ret = arr_getByIndex(list, pos, (void **)&it)) != 0)
         {
             break;
         }
-#endif //DLMS_COSEM_EXACT_DATA_TYPES
+#endif /*DLMS_COSEM_EXACT_DATA_TYPES */
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
         if ((ret = bb_setUInt8(ba, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
             (ret = bb_setUInt8(ba, 4)) != 0 ||
-            //ClassID
+            /*ClassID */
             (ret = bb_setUInt8(ba, DLMS_DATA_TYPE_UINT16)) != 0 ||
             (ret = bb_setUInt16(ba, OBJECT_TYPE)) != 0 ||
-            //LN
+            /*LN */
             (ret = bb_setUInt8(ba, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
             (ret = bb_setUInt8(ba, 6)) != 0 ||
 #ifdef DLMS_IGNORE_OBJECT_POINTERS
             (ret = bb_set(ba, it->logicalName, 6)) != 0 ||
 #else
             (ret = bb_set(ba, it->target->logicalName, 6)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-            //Attribute Index
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+            /*Attribute Index */
             (ret = bb_setUInt8(ba, DLMS_DATA_TYPE_INT8)) != 0 ||
             (ret = bb_setInt8(ba, it->attributeIndex)) != 0 ||
-            //Data Index
+            /*Data Index */
             (ret = bb_setUInt8(ba, DLMS_DATA_TYPE_UINT16)) != 0 ||
             (ret = bb_setUInt16(ba, it->dataIndex)) != 0)
         {
             break;
         }
 #else
-        if ((ret = arr_getByIndex(list, (uint16_t)pos, (void**)&it)) != 0 ||
+        if ((ret = arr_getByIndex(list, (uint16_t)pos, (void **)&it)) != 0 ||
             (ret = bb_setUInt8(ba, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
             (ret = bb_setUInt8(ba, 4)) != 0 ||
-            //ClassID
+            /*ClassID */
             (ret = bb_setUInt8(ba, DLMS_DATA_TYPE_UINT16)) != 0 ||
-            (ret = bb_setUInt16(ba, ((gxObject*)it->key)->objectType)) != 0 ||
-            //LN
+            (ret = bb_setUInt16(ba, ((gxObject *)it->key)->objectType)) != 0 ||
+            /*LN */
             (ret = bb_setUInt8(ba, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
             (ret = bb_setUInt8(ba, 6)) != 0 ||
-            (ret = bb_set(ba, ((gxObject*)it->key)->logicalName, 6)) != 0 ||
-            //Attribute Index
+            (ret = bb_set(ba, ((gxObject *)it->key)->logicalName, 6)) != 0 ||
+            /*Attribute Index */
             (ret = bb_setUInt8(ba, DLMS_DATA_TYPE_INT8)) != 0 ||
-            (ret = bb_setInt8(ba, ((gxTarget*)it->value)->attributeIndex)) != 0 ||
-            //Data Index
+            (ret = bb_setInt8(ba, ((gxTarget *)it->value)->attributeIndex)) != 0 ||
+            /*Data Index */
             (ret = bb_setUInt8(ba, DLMS_DATA_TYPE_UINT16)) != 0 ||
-            (ret = bb_setUInt16(ba, ((gxTarget*)it->value)->dataIndex)) != 0)
+            (ret = bb_setUInt16(ba, ((gxTarget *)it->value)->dataIndex)) != 0)
         {
             break;
         }
-#endif //defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+#endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
         if (settings->server)
         {
-            //If PDU is full.
+            /*If PDU is full. */
             if (dlms_isPduFull(settings, ba, NULL))
             {
                 ret = DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -2273,22 +2371,24 @@ int getColumns(
     return ret;
 }
 
-#endif //!(defined(DLMS_IGNORE_PROFILE_GENERIC) && defined(DLMS_IGNORE_COMPACT_DATA))
+#endif /*!(defined(DLMS_IGNORE_PROFILE_GENERIC) && defined(DLMS_IGNORE_COMPACT_DATA)) */
 
 #ifndef DLMS_IGNORE_PROFILE_GENERIC
 
 #ifndef DLMS_IGNORE_MALLOC
 int cosem_getRow(
-    gxArray* table,
+    gxArray *table,
     int index,
-    gxArray* captureObjects,
-    gxArray* columns,
-    gxByteBuffer* data)
+    gxArray *captureObjects,
+    gxArray *columns,
+    gxByteBuffer *data)
 {
+    int colPos;
+
     int ret, pos;
-    dlmsVARIANT* col;
-    variantArray* row;
-    if ((ret = arr_getByIndex(table, (uint16_t)index, (void**)&row)) != 0)
+    dlmsVARIANT *col;
+    variantArray *row;
+    if ((ret = arr_getByIndex(table, (uint16_t)index, (void **)&row)) != 0)
     {
         return ret;
     }
@@ -2310,14 +2410,14 @@ int cosem_getRow(
             return ret;
         }
     }
-    int colPos = 0;
+    colPos = 0;
     for (pos = 0; pos != captureObjects->size; ++pos)
     {
         if (columns->size != 0)
         {
             if (pos == columns->size)
             {
-                //If all columns are read.
+                /*If all columns are read. */
                 break;
             }
             if (captureObjects->data[pos] != columns->data[colPos])
@@ -2349,16 +2449,16 @@ int cosem_getRow(
 }
 
 int profileGeneric_getData(
-    dlmsSettings* settings,
-    gxValueEventArg* e,
-    gxArray* table,
-    gxArray* captureObjects,
-    gxByteBuffer* data)
+    dlmsSettings *settings,
+    gxValueEventArg *e,
+    gxArray *table,
+    gxArray *captureObjects,
+    gxByteBuffer *data)
 {
     gxArray columns;
     uint16_t pduSize = 0;
     int ret = 0, pos;
-    //Add count only for first time.
+    /*Add count only for first time. */
     if (!e->transaction)
     {
         if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_ARRAY)) != 0)
@@ -2395,13 +2495,13 @@ int profileGeneric_getData(
         if (selectedColumns != 0)
         {
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-            gxTarget* k;
+            gxTarget *k;
 #else
-            gxKey* k;
-#endif //defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+            gxKey *k;
+#endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
             for (pos = 0; pos != selectedColumns; ++pos)
             {
-                if ((ret = arr_getByIndex(captureObjects, pos, (void**)&k)) != 0 ||
+                if ((ret = arr_getByIndex(captureObjects, pos, (void **)&k)) != 0 ||
                     (ret = arr_push(&columns, k)) != 0)
                 {
                     return ret;
@@ -2416,7 +2516,7 @@ int profileGeneric_getData(
         {
             break;
         }
-        //If PDU is full.
+        /*If PDU is full. */
         if (data->size > (uint16_t)(settings->maxPduSize - PDU_MAX_HEADER_SIZE))
         {
             ret = DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -2434,17 +2534,17 @@ int profileGeneric_getData(
 }
 
 int getProfileGenericData(
-    dlmsSettings* settings,
-    gxProfileGeneric* object,
-    gxValueEventArg* e,
-    gxByteBuffer* reply)
+    dlmsSettings *settings,
+    gxProfileGeneric *object,
+    gxValueEventArg *e,
+    gxByteBuffer *reply)
 {
     int ret;
     gxArray items;
-    variantArray* row;
-    dlmsVARIANT* it;
+    variantArray *row;
+    dlmsVARIANT *it;
     gxArray captureObjects;
-    //If all data is read.
+    /*If all data is read. */
     if (e->selector == 0 || e->parameters.vt == DLMS_DATA_TYPE_NONE || e->transactionEndIndex != 0)
     {
         return profileGeneric_getData(settings, e, &object->buffer, &object->captureObjects, reply);
@@ -2452,9 +2552,9 @@ int getProfileGenericData(
     arr_init(&captureObjects);
     if ((ret = cosem_getColumns(&object->captureObjects, e->selector, &e->parameters, &captureObjects)) == 0)
     {
-        //Do not clear items.
+        /*Do not clear items. */
         arr_init(&items);
-        if (e->selector == 1) //Read by range
+        if (e->selector == 1) /*Read by range */
         {
             uint16_t cnt = 0;
             gxtime start, end;
@@ -2462,6 +2562,9 @@ int getProfileGenericData(
             var_init(&value);
             if ((ret = va_getByIndex(e->parameters.Arr, 1, &it)) == 0)
             {
+                gxtime *t;
+                uint16_t pos;
+
                 if (it->vt == DLMS_DATA_TYPE_UINT32)
                 {
                     time_initUnix(&start, it->ulVal);
@@ -2496,11 +2599,10 @@ int getProfileGenericData(
                     end = *value.dateTime;
                     var_clear(&value);
                 }
-                gxtime* t;
-                uint16_t pos;
+
                 for (pos = 0; pos != object->buffer.size; ++pos)
                 {
-                    if ((ret = arr_getByIndex(&object->buffer, pos, (void**)&row)) != 0 ||
+                    if ((ret = arr_getByIndex(&object->buffer, pos, (void **)&row)) != 0 ||
                         (ret = va_getByIndex(row, 0, &it)) != 0)
                     {
                         break;
@@ -2509,7 +2611,7 @@ int getProfileGenericData(
                     if (time_compare(&start, t) != -1 && time_compare(t, &end) != -1)
                     {
                         ++cnt;
-                        //If Size of PDU is full.
+                        /*If Size of PDU is full. */
                         if (reply->size < settings->maxPduSize)
                         {
                             ++e->transactionEndIndex;
@@ -2521,12 +2623,12 @@ int getProfileGenericData(
                         else if (e->transactionEndIndex != 0)
                         {
                             ++e->transactionStartIndex;
-                            //We must loop items throught if count is unknown.
+                            /*We must loop items throught if count is unknown. */
                             break;
                         }
                     }
                 }
-                //Update count if items are read first time.
+                /*Update count if items are read first time. */
                 if (ret == 0 && bb_size(e->value.byteArr) == 0)
                 {
                     if ((ret = cosem_setArray(e->value.byteArr, cnt)) != 0 ||
@@ -2542,7 +2644,7 @@ int getProfileGenericData(
                 }
             }
         }
-        else if (e->selector == 2) //Read by entry.
+        else if (e->selector == 2) /*Read by entry. */
         {
             if ((ret = va_getByIndex(e->parameters.Arr, 0, &it)) == 0)
             {
@@ -2573,7 +2675,7 @@ int getProfileGenericData(
                     }
                     for (; e->transactionStartIndex < e->transactionEndIndex; ++e->transactionStartIndex)
                     {
-                        if ((ret = arr_getByIndex(&object->buffer, (uint16_t)e->transactionStartIndex, (void**)&row)) != 0 ||
+                        if ((ret = arr_getByIndex(&object->buffer, (uint16_t)e->transactionStartIndex, (void **)&row)) != 0 ||
                             (ret = cosem_getRow(&object->buffer, e->transactionStartIndex, &captureObjects, &object->captureObjects, reply)) != 0)
                         {
                             break;
@@ -2591,22 +2693,22 @@ int getProfileGenericData(
     arr_empty(&items);
     return ret;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
 int cosem_getProfileGeneric(
-    dlmsSettings* settings,
-    gxValueEventArg* e)
+    dlmsSettings *settings,
+    gxValueEventArg *e)
 {
-    unsigned char empty[6] = { 0 };
+    unsigned char empty[6] = {0};
     int ret = 0;
-    gxProfileGeneric* object = (gxProfileGeneric*)e->target;
+    gxProfileGeneric *object = (gxProfileGeneric *)e->target;
     if (e->index == 2)
     {
 #ifndef DLMS_IGNORE_MALLOC
         ret = getProfileGenericData(settings, object, e, e->value.byteArr);
 #else
         ret = DLMS_ERROR_CODE_NOT_IMPLEMENTED;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
     else if (e->index == 3)
     {
@@ -2620,9 +2722,9 @@ int cosem_getProfileGeneric(
     {
         ret = cosem_setEnum(e->value.byteArr, object->sortMethod);
     }
-    else  if (e->index == 6)
+    else if (e->index == 6)
     {
-        gxByteBuffer* data = e->value.byteArr;
+        gxByteBuffer *data = e->value.byteArr;
         if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
             (ret = bb_setUInt8(data, 4)) != 0)
         {
@@ -2630,17 +2732,17 @@ int cosem_getProfileGeneric(
         }
         if (object->sortObject == NULL)
         {
-            //ClassID
+            /*ClassID */
             if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
                 (ret = bb_setUInt16(data, 0)) != 0 ||
-                //LN
+                /*LN */
                 (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                 (ret = bb_setUInt8(data, 6)) != 0 ||
                 (ret = bb_set(data, empty, 6)) != 0 ||
-                //Selected Attribute Index
+                /*Selected Attribute Index */
                 (ret = bb_setUInt8(data, DLMS_DATA_TYPE_INT8)) != 0 ||
                 (ret = bb_setUInt8(data, 0)) != 0 ||
-                //Selected Data Index
+                /*Selected Data Index */
                 (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
                 (ret = bb_setUInt16(data, 0)) != 0)
             {
@@ -2649,17 +2751,17 @@ int cosem_getProfileGeneric(
         }
         else
         {
-            //ClassID
+            /*ClassID */
             if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
                 (ret = bb_setUInt16(data, object->sortObject->objectType)) != 0 ||
-                //LN
+                /*LN */
                 (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                 (ret = bb_setUInt8(data, 6)) != 0 ||
                 (ret = bb_set(data, object->sortObject->logicalName, 6)) != 0 ||
-                //Selected Attribute Index
+                /*Selected Attribute Index */
                 (ret = bb_setUInt8(data, DLMS_DATA_TYPE_INT8)) != 0 ||
                 (ret = bb_setUInt8(data, object->sortObjectAttributeIndex)) != 0 ||
-                //Selected Data Index
+                /*Selected Data Index */
                 (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
                 (ret = bb_setUInt16(data, object->sortObjectDataIndex)) != 0)
             {
@@ -2681,14 +2783,14 @@ int cosem_getProfileGeneric(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_PROFILE_GENERIC
+#endif /*DLMS_IGNORE_PROFILE_GENERIC */
 
 #ifndef DLMS_IGNORE_DISCONNECT_CONTROL
 int cosem_getDisconnectControl(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
-    gxDisconnectControl* object = (gxDisconnectControl*)e->target;
+    gxDisconnectControl *object = (gxDisconnectControl *)e->target;
     if (e->index == 2)
     {
         ret = cosem_setBoolean(e->value.byteArr, object->outputState);
@@ -2707,24 +2809,24 @@ int cosem_getDisconnectControl(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_DISCONNECT_CONTROL
+#endif /*DLMS_IGNORE_DISCONNECT_CONTROL */
 #ifndef DLMS_IGNORE_LIMITER
 int cosem_getLimiter(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0, pos;
-    gxLimiter* object = (gxLimiter*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxLimiter *object = (gxLimiter *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-    uint16_t* it;
+    uint16_t *it;
 #else
-    dlmsVARIANT* it;
-#endif //defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+    dlmsVARIANT *it;
+#endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
     if (e->index == 2)
     {
         if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
             (ret = bb_setUInt8(data, 3)) != 0 ||
-            //objectType
+            /*objectType */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0)
         {
             return ret;
@@ -2732,7 +2834,7 @@ int cosem_getLimiter(
         if (object->monitoredValue == NULL)
         {
             if ((ret = bb_setUInt16(data, 0)) != 0 ||
-                //LN.
+                /*LN. */
                 (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                 (ret = bb_setUInt8(data, 6)) != 0 ||
                 (ret = bb_set(data, EMPTY_LN, 6)) != 0 ||
@@ -2745,7 +2847,7 @@ int cosem_getLimiter(
         else
         {
             if ((ret = bb_setUInt16(data, object->monitoredValue->objectType)) != 0 ||
-                //LN.
+                /*LN. */
                 (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                 (ret = bb_setUInt8(data, 6)) != 0 ||
                 (ret = bb_set(data, object->monitoredValue->logicalName, 6)) != 0 ||
@@ -2780,16 +2882,16 @@ int cosem_getLimiter(
     {
         if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
             (ret = bb_setUInt8(data, 3)) != 0 ||
-            //Id
+            /*Id */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
             (ret = bb_setUInt16(data, object->emergencyProfile.id)) != 0 ||
-            //Datetime
+            /*Datetime */
             (ret = cosem_setDateTimeAsOctetString(data, &object->emergencyProfile.activationTime)) != 0 ||
-            //Duration
+            /*Duration */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT32)) != 0 ||
             (ret = bb_setUInt32(data, object->emergencyProfile.duration)) != 0)
         {
-            //Error code is returned at the end of the function.
+            /*Error code is returned at the end of the function. */
         }
     }
     else if (e->index == 9)
@@ -2799,7 +2901,7 @@ int cosem_getLimiter(
             for (pos = 0; pos != object->emergencyProfileGroupIDs.size; ++pos)
             {
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-                if ((ret = arr_getByIndex2(&object->emergencyProfileGroupIDs, pos, (void**)&it, sizeof(uint16_t))) != 0 ||
+                if ((ret = arr_getByIndex2(&object->emergencyProfileGroupIDs, pos, (void **)&it, sizeof(uint16_t))) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
                     (ret = bb_setUInt16(data, *it)) != 0)
                 {
@@ -2811,7 +2913,7 @@ int cosem_getLimiter(
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             }
         }
     }
@@ -2823,36 +2925,36 @@ int cosem_getLimiter(
     {
         if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
             (ret = bb_setUInt8(data, 2)) != 0 ||
-            //Action over threshold
+            /*Action over threshold */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
             (ret = bb_setUInt8(data, 2)) != 0 ||
-            //LN
+            /*LN */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
             (ret = bb_setUInt8(data, 6)) != 0 ||
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
-            (ret = bb_set(data, obj_getLogicalName((gxObject*)object->actionOverThreshold.script), 6)) != 0 ||
+            (ret = bb_set(data, obj_getLogicalName((gxObject *)object->actionOverThreshold.script), 6)) != 0 ||
 #else
             (ret = bb_set(data, object->actionOverThreshold.logicalName, 6)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-            //Script selector
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+            /*Script selector */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
             (ret = bb_setUInt16(data, object->actionOverThreshold.scriptSelector)) != 0 ||
-            //Action under threshold
+            /*Action under threshold */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
             (ret = bb_setUInt8(data, 2)) != 0 ||
-            //LN
+            /*LN */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
             (ret = bb_setUInt8(data, 6)) != 0 ||
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
-            (ret = bb_set(data, obj_getLogicalName((gxObject*)object->actionUnderThreshold.script), 6)) != 0 ||
+            (ret = bb_set(data, obj_getLogicalName((gxObject *)object->actionUnderThreshold.script), 6)) != 0 ||
 #else
             (ret = bb_set(data, object->actionUnderThreshold.logicalName, 6)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-            //Script selector
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+            /*Script selector */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
             (ret = bb_setUInt16(data, object->actionUnderThreshold.scriptSelector)) != 0)
         {
-            //Error code is returned at the end of the function.
+            /*Error code is returned at the end of the function. */
         }
     }
     else
@@ -2861,20 +2963,20 @@ int cosem_getLimiter(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_LIMITER
+#endif /*DLMS_IGNORE_LIMITER */
 #ifndef DLMS_IGNORE_MBUS_CLIENT
 int cosem_getmMbusClient(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
     uint16_t pos;
-    gxMBusClient* object = (gxMBusClient*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxMBusClient *object = (gxMBusClient *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
 #ifdef DLMS_IGNORE_MALLOC
-    gxCaptureDefinition* it;
+    gxCaptureDefinition *it;
 #else
-    gxKey* it;
-#endif //DLMS_IGNORE_MALLOC
+    gxKey *it;
+#endif /*DLMS_IGNORE_MALLOC */
     if (e->index == 2)
     {
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
@@ -2888,7 +2990,7 @@ int cosem_getmMbusClient(
         }
 #else
         ret = cosem_setOctetString2(e->value.byteArr, object->mBusPortReference, 6);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
     }
     else if (e->index == 3)
     {
@@ -2897,14 +2999,14 @@ int cosem_getmMbusClient(
             for (pos = 0; pos != object->captureDefinition.size; ++pos)
             {
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->captureDefinition, pos, (void**)&it, sizeof(gxCaptureDefinition))) != 0 ||
+                if ((ret = arr_getByIndex(&object->captureDefinition, pos, (void **)&it, sizeof(gxCaptureDefinition))) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 2)) != 0 ||
-                    //
+                    /* */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                     (ret = hlp_setObjectCount(it->data.size, data)) != 0 ||
                     (ret = bb_set(data, it->data.value, it->data.size)) != 0 ||
-                    //
+                    /* */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                     (ret = hlp_setObjectCount(it->value.size, data)) != 0 ||
                     (ret = bb_set(data, it->value.value, it->value.size)) != 0)
@@ -2912,21 +3014,21 @@ int cosem_getmMbusClient(
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->captureDefinition, pos, (void**)&it)) != 0 ||
+                if ((ret = arr_getByIndex(&object->captureDefinition, pos, (void **)&it)) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 2)) != 0 ||
-                    //
+                    /* */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
-                    (ret = hlp_setObjectCount(((gxByteBuffer*)it->key)->size, data)) != 0 ||
-                    (ret = bb_set2(data, (gxByteBuffer*)it->key, 0, bb_size((gxByteBuffer*)it->key))) != 0 ||
-                    //
+                    (ret = hlp_setObjectCount(((gxByteBuffer *)it->key)->size, data)) != 0 ||
+                    (ret = bb_set2(data, (gxByteBuffer *)it->key, 0, bb_size((gxByteBuffer *)it->key))) != 0 ||
+                    /* */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
-                    (ret = hlp_setObjectCount(((gxByteBuffer*)it->value)->size, data)) != 0 ||
-                    (ret = bb_set2(data, (gxByteBuffer*)it->value, 0, bb_size((gxByteBuffer*)it->value))) != 0)
+                    (ret = hlp_setObjectCount(((gxByteBuffer *)it->value)->size, data)) != 0 ||
+                    (ret = bb_set2(data, (gxByteBuffer *)it->value, 0, bb_size((gxByteBuffer *)it->value))) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             }
         }
     }
@@ -2980,15 +3082,15 @@ int cosem_getmMbusClient(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_MBUS_CLIENT
+#endif /*DLMS_IGNORE_MBUS_CLIENT */
 #ifndef DLMS_IGNORE_MODEM_CONFIGURATION
 
-int cosem_add(gxByteBuffer* data, const char* value, unsigned char len)
+int cosem_add(gxByteBuffer *data, const char *value, unsigned char len)
 {
     int ret;
     if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
         (ret = hlp_setObjectCount(len, data)) != 0 ||
-        (ret = bb_set(data, (unsigned char*)value, len)) != 0)
+        (ret = bb_set(data, (unsigned char *)value, len)) != 0)
     {
         return ret;
     }
@@ -2996,19 +3098,19 @@ int cosem_add(gxByteBuffer* data, const char* value, unsigned char len)
 }
 
 int cosem_getModemConfiguration(
-    dlmsSettings* settings,
-    gxValueEventArg* e)
+    dlmsSettings *settings,
+    gxValueEventArg *e)
 {
     int ret = 0;
     uint16_t pos;
-    gxModemInitialisation* mi;
+    gxModemInitialisation *mi;
 #ifdef DLMS_IGNORE_MALLOC
-    gxModemProfile* ba;
+    gxModemProfile *ba;
 #else
-    gxByteBuffer* ba;
-#endif //DLMS_IGNORE_MALLOC
-    gxModemConfiguration* target = ((gxModemConfiguration*)e->target);
-    gxByteBuffer* data = e->value.byteArr;
+    gxByteBuffer *ba;
+#endif /*DLMS_IGNORE_MALLOC */
+    gxModemConfiguration *target = ((gxModemConfiguration *)e->target);
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
         ret = cosem_setEnum(e->value.byteArr, target->communicationSpeed);
@@ -3020,48 +3122,48 @@ int cosem_getModemConfiguration(
             for (pos = 0; pos != target->initialisationStrings.size; ++pos)
             {
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&target->initialisationStrings, pos, (void**)&mi, sizeof(gxModemInitialisation))) != 0 ||
+                if ((ret = arr_getByIndex(&target->initialisationStrings, pos, (void **)&mi, sizeof(gxModemInitialisation))) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 3)) != 0 ||
-                    //Add request.
+                    /*Add request. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                     (ret = hlp_setObjectCount(mi->request.size, data)) != 0 ||
                     (ret = bb_set(data, mi->request.value, mi->request.size)) != 0 ||
-                    //Add response.
+                    /*Add response. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                     (ret = hlp_setObjectCount(mi->response.size, data)) != 0 ||
                     (ret = bb_set(data, mi->response.value, mi->response.size)) != 0 ||
-                    //Add delay.
+                    /*Add delay. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
                     (ret = bb_setUInt16(data, mi->delay)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&target->initialisationStrings, pos, (void**)&mi)) != 0 ||
+                if ((ret = arr_getByIndex(&target->initialisationStrings, pos, (void **)&mi)) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 3)) != 0 ||
-                    //Add request.
+                    /*Add request. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                     (ret = hlp_setObjectCount(mi->request.size, data)) != 0 ||
                     (ret = bb_set(data, mi->request.data, mi->request.size)) != 0 ||
-                    //Add response.
+                    /*Add response. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                     (ret = hlp_setObjectCount(mi->response.size, data)) != 0 ||
                     (ret = bb_set(data, mi->response.data, mi->response.size)) != 0 ||
-                    //Add delay.
+                    /*Add delay. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
                     (ret = bb_setUInt16(data, mi->delay)) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             }
         }
     }
     else if (e->index == 4)
     {
-        //Modem profile is defined on DLMS standard. Add default values.
+        /*Modem profile is defined on DLMS standard. Add default values. */
         if (settings->server && target->modemProfile.size == 0)
         {
             if ((ret = cosem_setArray(data, 17)) != 0 ||
@@ -3093,7 +3195,7 @@ int cosem_getModemConfiguration(
                 for (pos = 0; pos != target->modemProfile.size; ++pos)
                 {
 #ifdef DLMS_IGNORE_MALLOC
-                    if ((ret = arr_getByIndex(&target->modemProfile, pos, (void**)&ba, sizeof(gxModemProfile))) != 0 ||
+                    if ((ret = arr_getByIndex(&target->modemProfile, pos, (void **)&ba, sizeof(gxModemProfile))) != 0 ||
                         (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                         (ret = hlp_setObjectCount(ba->size, data)) != 0 ||
                         (ret = bb_set(data, ba->value, ba->size)) != 0)
@@ -3101,14 +3203,14 @@ int cosem_getModemConfiguration(
                         break;
                     }
 #else
-                    if ((ret = arr_getByIndex(&target->modemProfile, pos, (void**)&ba)) != 0 ||
+                    if ((ret = arr_getByIndex(&target->modemProfile, pos, (void **)&ba)) != 0 ||
                         (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                         (ret = hlp_setObjectCount(ba->size, data)) != 0 ||
                         (ret = bb_set(data, ba->data, ba->size)) != 0)
                     {
                         break;
                     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
                 }
             }
         }
@@ -3119,17 +3221,17 @@ int cosem_getModemConfiguration(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_MODEM_CONFIGURATION
+#endif /*DLMS_IGNORE_MODEM_CONFIGURATION */
 #ifndef DLMS_IGNORE_PPP_SETUP
 int cosem_getPppSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
     uint16_t pos;
-    gxpppSetupLcpOption* lcpItem;
-    gxpppSetupIPCPOption* ipcpItem;
-    gxPppSetup* object = (gxPppSetup*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxpppSetupLcpOption *lcpItem;
+    gxpppSetupIPCPOption *ipcpItem;
+    gxPppSetup *object = (gxPppSetup *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
 #ifdef DLMS_IGNORE_MALLOC
@@ -3144,7 +3246,7 @@ int cosem_getPppSetup(
         }
 #else
         ret = cosem_setOctetString2(e->value.byteArr, object->PHYReference, sizeof(object->PHYReference));
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
 #else
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
         if (object->phy == NULL)
@@ -3157,8 +3259,8 @@ int cosem_getPppSetup(
         }
 #else
         ret = cosem_setOctetString2(e->value.byteArr, object->PHYReference, 6);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+#endif /*DLMS_IGNORE_MALLOC */
     }
     else if (e->index == 3)
     {
@@ -3168,16 +3270,16 @@ int cosem_getPppSetup(
             {
 
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->lcpOptions, pos, (void**)&lcpItem, sizeof(gxpppSetupLcpOption))) != 0 ||
+                if ((ret = arr_getByIndex(&object->lcpOptions, pos, (void **)&lcpItem, sizeof(gxpppSetupLcpOption))) != 0 ||
 #else
-                if ((ret = arr_getByIndex(&object->lcpOptions, pos, (void**)&lcpItem)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+                if ((ret = arr_getByIndex(&object->lcpOptions, pos, (void **)&lcpItem)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 3)) != 0 ||
-                    //Add type.
+                    /*Add type. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT8)) != 0 ||
                     (ret = bb_setUInt8(data, lcpItem->type)) != 0 ||
-                    //Add length.
+                    /*Add length. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT8)) != 0 ||
                     (ret = bb_setUInt8(data, (unsigned char)lcpItem->length)) != 0 ||
                     (ret = var_getBytes(&lcpItem->data, data)) != 0)
@@ -3195,16 +3297,16 @@ int cosem_getPppSetup(
             {
 
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->ipcpOptions, pos, (void**)&ipcpItem, sizeof(gxpppSetupIPCPOption))) != 0 ||
+                if ((ret = arr_getByIndex(&object->ipcpOptions, pos, (void **)&ipcpItem, sizeof(gxpppSetupIPCPOption))) != 0 ||
 #else
-                if ((ret = arr_getByIndex(&object->ipcpOptions, pos, (void**)&ipcpItem)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+                if ((ret = arr_getByIndex(&object->ipcpOptions, pos, (void **)&ipcpItem)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 3)) != 0 ||
-                    //Add type.
+                    /*Add type. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT8)) != 0 ||
                     (ret = bb_setUInt8(data, ipcpItem->type)) != 0 ||
-                    //Add length.
+                    /*Add length. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT8)) != 0 ||
                     (ret = bb_setUInt8(data, (unsigned char)ipcpItem->length)) != 0 ||
                     (ret = var_getBytes(&ipcpItem->data, data)) != 0)
@@ -3224,11 +3326,11 @@ int cosem_getPppSetup(
         {
             if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                 (ret = bb_setUInt8(data, 2)) != 0 ||
-                //Add user name.
+                /*Add user name. */
                 (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                 (ret = hlp_setObjectCount(object->userName.size, data)) != 0 ||
                 (ret = bb_set2(data, &object->userName, 0, bb_size(&object->userName))) != 0 ||
-                //Add pw.
+                /*Add pw. */
                 (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                 (ret = hlp_setObjectCount(object->password.size, data)) != 0 ||
                 (ret = bb_set2(data, &object->password, 0, bb_size(&object->password))) != 0)
@@ -3243,28 +3345,24 @@ int cosem_getPppSetup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_PPP_SETUP
+#endif /*DLMS_IGNORE_PPP_SETUP */
 #ifndef DLMS_IGNORE_REGISTER_ACTIVATION
 int cosem_getRegisterActivation(
-    dlmsSettings* settings,
-    gxValueEventArg* e)
+    dlmsSettings *settings,
+    gxValueEventArg *e)
 {
     int ret;
     uint16_t pos;
-#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-    gxObject* od;
-#else
 #ifdef DLMS_IGNORE_OBJECT_POINTERS
-    gxObjectDefinition* od;
+    gxObjectDefinition *od;
 #else
-    gxObject* od;
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-#endif //DLMS_IGNORE_MALLOC
-    gxRegisterActivation* object = (gxRegisterActivation*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxObject *od;
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+    gxRegisterActivation *object = (gxRegisterActivation *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
-        //Add count only for first time.
+        /*Add count only for first time. */
         uint16_t pduSize = 0;
         if (!e->transaction)
         {
@@ -3293,11 +3391,13 @@ int cosem_getRegisterActivation(
                     break;
                 }
 #else
-#ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndexRef(&object->registerAssignment, pos, (void**)&od)) != 0 ||
+#ifdef DLMS_IGNORE_OBJECT_POINTERS
+                if ((ret = arr_getByIndex2(&object->registerAssignment, pos, (void **)&od, sizeof(gxObjectDefinition))) != 0 ||
+#elif defined(DLMS_IGNORE_MALLOC)
+                if ((ret = arr_getByIndexRef(&object->registerAssignment, pos, (void **)&od)) != 0 ||
 #else
-                if ((ret = arr_getByIndex(&object->registerAssignment, pos, (void**)&od)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+                if ((ret = arr_getByIndex(&object->registerAssignment, pos, (void **)&od)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 2)) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
@@ -3308,10 +3408,10 @@ int cosem_getRegisterActivation(
                 {
                     break;
                 }
-#endif //!(defined(DLMS_IGNORE_OBJECT_POINTERS) || defined(DLMS_IGNORE_MALLOC))
+#endif /*!(defined(DLMS_IGNORE_OBJECT_POINTERS) || defined(DLMS_IGNORE_MALLOC)) */
                 if (settings->server)
                 {
-                    //If PDU is full.
+                    /*If PDU is full. */
                     if (!e->skipMaxPduSize && dlms_isPduFull(settings, data, NULL))
                     {
                         ret = DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -3329,18 +3429,18 @@ int cosem_getRegisterActivation(
     }
     else if (e->index == 3)
     {
-#ifdef DLMS_IGNORE_MALLOC
-        gxRegisterActivationMask* a;
+#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        gxRegisterActivationMask *a;
 #else
-        gxKey* a;
-#endif //DLMS_IGNORE_MALLOC
+        gxKey *a;
+#endif /*DLMS_IGNORE_MALLOC */
         uint32_t pos2;
         if ((ret = cosem_setArray(data, object->maskList.size)) == 0)
         {
             for (pos = 0; pos != object->maskList.size; ++pos)
             {
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->maskList, pos, (void**)&a, sizeof(gxRegisterActivationMask))) != 0 ||
+                if ((ret = arr_getByIndex(&object->maskList, pos, (void **)&a, sizeof(gxRegisterActivationMask))) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 2)) != 0)
                 {
@@ -3362,18 +3462,17 @@ int cosem_getRegisterActivation(
                         return ret;
                     }
                 }
-#else
-                if ((ret = arr_getByIndex(&object->maskList, pos, (void**)&a)) != 0 ||
+#elif defined(DLMS_COSEM_EXACT_DATA_TYPES)
+                if ((ret = arr_getByIndex(&object->maskList, pos, (void **)&a)) != 0 ||
                     (ret = cosem_setStructure(data, 2)) != 0 ||
-                    (ret = cosem_setOctetString(data, ((gxByteBuffer*)a->key))) != 0 ||
-                    (ret = bb_setUInt8(data, DLMS_DATA_TYPE_ARRAY)) != 0 ||
-                    (ret = bb_setUInt8(data, (unsigned char)bb_size((gxByteBuffer*)a->value))) != 0)
+                    (ret = cosem_setOctetString(data, &a->name)) != 0 ||
+                    (ret = cosem_setArray(data, a->indexes.size)) != 0)
                 {
                     break;
                 }
-                for (pos2 = 0; pos2 != bb_size((gxByteBuffer*)a->value); ++pos2)
+                for (pos2 = 0; pos2 < a->indexes.size; ++pos2)
                 {
-                    if ((ret = cosem_setUInt8(data, ((gxByteBuffer*)a->value)->data[pos2])) != 0)
+                    if ((ret = cosem_setUInt8(data, a->indexes.data[pos2])) != 0)
                     {
                         break;
                     }
@@ -3382,7 +3481,27 @@ int cosem_getRegisterActivation(
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#else
+                    if ((ret = arr_getByIndex(&object->maskList, pos, (void **)&a)) != 0 ||
+                        (ret = cosem_setStructure(data, 2)) != 0 ||
+                        (ret = cosem_setOctetString(data, ((gxByteBuffer *)a->key))) != 0 ||
+                        (ret = bb_setUInt8(data, DLMS_DATA_TYPE_ARRAY)) != 0 ||
+                        (ret = bb_setUInt8(data, (unsigned char)bb_size((gxByteBuffer *)a->value))) != 0)
+                    {
+                        break;
+                    }
+                    for (pos2 = 0; pos2 != bb_size((gxByteBuffer *)a->value); ++pos2)
+                    {
+                        if ((ret = cosem_setUInt8(data, ((gxByteBuffer *)a->value)->data[pos2])) != 0)
+                        {
+                            break;
+                        }
+                    }
+                    if (ret != 0)
+                    {
+                        break;
+                    }
+#endif /*DLMS_IGNORE_MALLOC */
             }
         }
     }
@@ -3401,20 +3520,20 @@ int cosem_getRegisterActivation(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_REGISTER_ACTIVATION
+#endif /*DLMS_IGNORE_REGISTER_ACTIVATION */
 #ifndef DLMS_IGNORE_REGISTER_MONITOR
 int cosem_getRegisterMonitor(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = DLMS_ERROR_CODE_OK;
     uint16_t pos;
     dlmsVARIANT_PTR tmp;
-    gxActionSet* actionSet;
-    gxRegisterMonitor* object = (gxRegisterMonitor*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxActionSet *actionSet;
+    gxRegisterMonitor *object = (gxRegisterMonitor *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
-        //Add count
+        /*Add count */
         if ((ret = cosem_setArray(data, object->thresholds.size)) == 0)
         {
             for (pos = 0; pos != object->thresholds.size; ++pos)
@@ -3433,32 +3552,32 @@ int cosem_getRegisterMonitor(
         if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
             (ret = bb_setUInt8(data, 3)) != 0 ||
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
-            //Object type
+            /*Object type */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
             (ret = bb_setUInt16(data, object->monitoredValue.target != NULL ? object->monitoredValue.target->objectType : 0)) != 0 ||
-            //LN
+            /*LN */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
             (ret = hlp_setObjectCount(6, data)) != 0 ||
             (ret = bb_set(data, obj_getLogicalName(object->monitoredValue.target), 6)) != 0 ||
 #else
-            //Object type
+            /*Object type */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
             (ret = bb_setUInt16(data, object->monitoredValue.objectType)) != 0 ||
-            //LN
+            /*LN */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
             (ret = hlp_setObjectCount(6, data)) != 0 ||
             (ret = bb_set(data, object->monitoredValue.logicalName, 6)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-            //attribute index.
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+            /*attribute index. */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_INT8)) != 0 ||
             (ret = bb_setUInt8(data, object->monitoredValue.attributeIndex)) != 0)
         {
-            //Error code is returned at the end of the function.
+            /*Error code is returned at the end of the function. */
         }
     }
     else if (e->index == 4)
     {
-        //Add count
+        /*Add count */
         if ((ret = cosem_setArray(data, object->actions.size)) == 0)
         {
             for (pos = 0; pos != object->actions.size; ++pos)
@@ -3467,36 +3586,35 @@ int cosem_getRegisterMonitor(
                     (ret = bb_setUInt8(data, 2)) != 0 ||
 
 #ifdef DLMS_IGNORE_MALLOC
-                    (ret = arr_getByIndex(&object->actions, pos, (void**)&actionSet, sizeof(gxActionSet))) != 0 ||
+                    (ret = arr_getByIndex(&object->actions, pos, (void **)&actionSet, sizeof(gxActionSet))) != 0 ||
 #else
-                    (ret = arr_getByIndex(&object->actions, pos, (void**)&actionSet)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
-
+                    (ret = arr_getByIndex(&object->actions, pos, (void **)&actionSet)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
 
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 2)) != 0 ||
-                    //Add LN.
+                    /*Add LN. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                     (ret = bb_setUInt8(data, 6)) != 0 ||
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
-                    (ret = bb_set(data, obj_getLogicalName((gxObject*)actionSet->actionUp.script), 6)) != 0 ||
+                    (ret = bb_set(data, obj_getLogicalName((gxObject *)actionSet->actionUp.script), 6)) != 0 ||
 #else
                     (ret = bb_set(data, actionSet->actionUp.logicalName, 6)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-                    //Add script selector.
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+                    /*Add script selector. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
                     (ret = bb_setUInt16(data, actionSet->actionUp.scriptSelector)) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 2)) != 0 ||
-                    //Add LN.
+                    /*Add LN. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                     (ret = bb_setUInt8(data, 6)) != 0 ||
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
-                    (ret = bb_set(data, obj_getLogicalName((gxObject*)actionSet->actionDown.script), 6)) != 0 ||
+                    (ret = bb_set(data, obj_getLogicalName((gxObject *)actionSet->actionDown.script), 6)) != 0 ||
 #else
                     (ret = bb_set(data, actionSet->actionDown.logicalName, 6)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-                    //Add script selector.
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+                    /*Add script selector. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
                     (ret = bb_setUInt16(data, actionSet->actionDown.scriptSelector)) != 0)
                 {
@@ -3511,16 +3629,16 @@ int cosem_getRegisterMonitor(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_REGISTER_MONITOR
+#endif /*DLMS_IGNORE_REGISTER_MONITOR */
 #ifndef DLMS_IGNORE_SAP_ASSIGNMENT
 int cosem_getSapAssignment(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
     uint16_t pos;
-    gxSapItem* it;
-    gxSapAssignment* object = (gxSapAssignment*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxSapItem *it;
+    gxSapAssignment *object = (gxSapAssignment *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
         if ((ret = cosem_setArray(data, object->sapAssignmentList.size)) == 0)
@@ -3530,7 +3648,7 @@ int cosem_getSapAssignment(
 #ifdef DLMS_IGNORE_MALLOC
                 if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 2)) != 0 ||
-                    (ret = arr_getByIndex(&object->sapAssignmentList, pos, (void**)&it, sizeof(gxSapItem))) != 0 ||
+                    (ret = arr_getByIndex(&object->sapAssignmentList, pos, (void **)&it, sizeof(gxSapItem))) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
                     (ret = bb_setUInt16(data, it->id)) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
@@ -3542,7 +3660,7 @@ int cosem_getSapAssignment(
 #else
                 if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 2)) != 0 ||
-                    (ret = arr_getByIndex(&object->sapAssignmentList, pos, (void**)&it)) != 0 ||
+                    (ret = arr_getByIndex(&object->sapAssignmentList, pos, (void **)&it)) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
                     (ret = bb_setUInt16(data, it->id)) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
@@ -3551,7 +3669,7 @@ int cosem_getSapAssignment(
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             }
         }
     }
@@ -3561,57 +3679,58 @@ int cosem_getSapAssignment(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_SAP_ASSIGNMENT
+#endif /*DLMS_IGNORE_SAP_ASSIGNMENT */
 #ifndef DLMS_IGNORE_SCHEDULE
 int cosem_getSchedule(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = DLMS_ERROR_CODE_OK;
     uint16_t pos;
-    gxScheduleEntry* se;
-    gxSchedule* object = (gxSchedule*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxScheduleEntry *se;
+    gxSchedule *object = (gxSchedule *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
+        bitArray ba;
+
         if ((ret = cosem_setArray(data, object->entries.size)) != 0)
         {
             return ret;
         }
-        bitArray ba;
         ba_init(&ba);
         for (pos = 0; pos != object->entries.size; ++pos)
         {
             if ((ret = cosem_setStructure(data, 10)) != 0 ||
 #ifdef DLMS_IGNORE_MALLOC
-            (ret = arr_getByIndex(&object->entries, pos, (void**)&se, sizeof(gxScheduleEntry))) != 0 ||
+                (ret = arr_getByIndex(&object->entries, pos, (void **)&se, sizeof(gxScheduleEntry))) != 0 ||
 #else
-                (ret = arr_getByIndex(&object->entries, pos, (void**)&se)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
-                //Add index.
+                (ret = arr_getByIndex(&object->entries, pos, (void **)&se)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
+                /*Add index. */
                 (ret = cosem_setUInt16(data, se->index)) != 0 ||
-                //Add enable.
+                /*Add enable. */
                 (ret = cosem_setBoolean(data, se->enable)) != 0 ||
-                //Add logical Name.
+            /*Add logical Name. */
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
-                (ret = cosem_setOctetString2(data, obj_getLogicalName((gxObject*)se->scriptTable), 6)) != 0 ||
+                (ret = cosem_setOctetString2(data, obj_getLogicalName((gxObject *)se->scriptTable), 6)) != 0 ||
 #else
                 (ret = cosem_setOctetString2(data, se->logicalName, 6)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-                //Add script selector.
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+                /*Add script selector. */
                 (ret = cosem_setUInt16(data, se->scriptSelector)) != 0 ||
-                //Add switch time.
+                /*Add switch time. */
                 (ret = cosem_setTimeAsOctetString(data, &se->switchTime)) != 0 ||
-                //Add validity window.
+                /*Add validity window. */
                 (ret = cosem_setUInt16(data, se->validityWindow)) != 0 ||
-                //Add exec week days.
+                /*Add exec week days. */
                 (ret = cosem_setBitString(data, se->execWeekdays, 7)) != 0 ||
-                //Add exec spec days.
+                /*Add exec spec days. */
                 (ret = bb_setUInt8(data, DLMS_DATA_TYPE_BIT_STRING)) != 0 ||
                 (ret = hlp_setObjectCount(se->execSpecDays.size, data)) != 0 ||
                 (ret = bb_set(data, se->execSpecDays.data, ba_getByteCount(se->execSpecDays.size))) != 0 ||
-                //Add begin date.
+                /*Add begin date. */
                 (ret = cosem_setDateTimeAsOctetString(data, &se->beginDate)) != 0 ||
-                //Add end date.
+                /*Add end date. */
                 (ret = cosem_setDateTimeAsOctetString(data, &se->endDate)) != 0)
             {
                 break;
@@ -3624,17 +3743,17 @@ int cosem_getSchedule(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_SCHEDULE
+#endif /*DLMS_IGNORE_SCHEDULE */
 #ifndef DLMS_IGNORE_SCRIPT_TABLE
 int cosem_getScriptTable(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
     uint16_t pos, pos2;
-    gxScript* it;
-    gxScriptAction* a;
-    gxScriptTable* object = (gxScriptTable*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxScript *it;
+    gxScriptAction *a;
+    gxScriptTable *object = (gxScriptTable *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
         if ((ret = cosem_setArray(data, object->scripts.size)) == 0)
@@ -3642,12 +3761,12 @@ int cosem_getScriptTable(
             for (pos = 0; pos != object->scripts.size; ++pos)
             {
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->scripts, pos, (void**)&it, sizeof(gxScript))) != 0 ||
+                if ((ret = arr_getByIndex(&object->scripts, pos, (void **)&it, sizeof(gxScript))) != 0 ||
 #else
-                if ((ret = arr_getByIndex(&object->scripts, pos, (void**)&it)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+                if ((ret = arr_getByIndex(&object->scripts, pos, (void **)&it)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                     (ret = cosem_setStructure(data, 2)) != 0 ||
-                    //Script_identifier:
+                    /*Script_identifier: */
                     (ret = cosem_setUInt16(data, it->id)) != 0 ||
                     (ret = cosem_setArray(data, it->actions.size)) != 0)
                 {
@@ -3656,28 +3775,28 @@ int cosem_getScriptTable(
                 for (pos2 = 0; pos2 != it->actions.size; ++pos2)
                 {
 #ifdef DLMS_IGNORE_MALLOC
-                    if ((ret = arr_getByIndex(&it->actions, pos2, (void**)&a, sizeof(gxScriptAction))) != 0 ||
+                    if ((ret = arr_getByIndex(&it->actions, pos2, (void **)&a, sizeof(gxScriptAction))) != 0 ||
 #else
-                    if ((ret = arr_getByIndex(&it->actions, pos2, (void**)&a)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+                    if ((ret = arr_getByIndex(&it->actions, pos2, (void **)&a)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                         (ret = cosem_setStructure(data, 5)) != 0 ||
-                        //service_id
+                        /*service_id */
                         (ret = cosem_setEnum(data, a->type)) != 0 ||
-                        //class_id
+                    /*class_id */
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
                         (ret = cosem_setUInt16(data, a->target == NULL ? 0 : a->target->objectType)) != 0 ||
 #else
                         (ret = cosem_setUInt16(data, a->objectType)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-                        //logical_name
+#endif              /*DLMS_IGNORE_OBJECT_POINTERS */
+                    /*logical_name */
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
                         (ret = cosem_setOctetString2(data, obj_getLogicalName(a->target), 6)) != 0 ||
 #else
                         (ret = cosem_setOctetString2(data, a->logicalName, 6)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-                        //index
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+                        /*index */
                         (ret = cosem_setInt8(data, a->index)) != 0 ||
-                        //parameter
+                        /*parameter */
                         (ret = cosem_setVariant(data, &a->parameter)) != 0)
                     {
                         break;
@@ -3692,17 +3811,17 @@ int cosem_getScriptTable(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_SCRIPT_TABLE
+#endif /*DLMS_IGNORE_SCRIPT_TABLE */
 #ifndef DLMS_IGNORE_SPECIAL_DAYS_TABLE
 int cosem_getSpecialDaysTable(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
     uint16_t pos;
     dlmsVARIANT tmp;
-    gxSpecialDay* sd;
-    gxSpecialDaysTable* object = (gxSpecialDaysTable*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxSpecialDay *sd;
+    gxSpecialDaysTable *object = (gxSpecialDaysTable *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
         if ((ret = var_init(&tmp)) != 0 ||
@@ -3711,16 +3830,16 @@ int cosem_getSpecialDaysTable(
             for (pos = 0; pos != object->entries.size; ++pos)
             {
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->entries, pos, (void**)&sd, sizeof(gxSpecialDay))) != 0 ||
+                if ((ret = arr_getByIndex(&object->entries, pos, (void **)&sd, sizeof(gxSpecialDay))) != 0 ||
 #else
-                if ((ret = arr_getByIndex(&object->entries, pos, (void**)&sd)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+                if ((ret = arr_getByIndex(&object->entries, pos, (void **)&sd)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                     (ret = cosem_setStructure(data, 3)) != 0 ||
-                    //Index
+                    /*Index */
                     (ret = cosem_setUInt16(data, sd->index)) != 0 ||
-                    //Date
+                    /*Date */
                     (ret = cosem_setDateAsOctetString(data, &sd->date)) != 0 ||
-                    //DayId
+                    /*DayId */
                     (ret = cosem_setUInt8(data, sd->dayId)) != 0)
                 {
                     break;
@@ -3734,13 +3853,13 @@ int cosem_getSpecialDaysTable(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_SPECIAL_DAYS_TABLE
+#endif /*DLMS_IGNORE_SPECIAL_DAYS_TABLE */
 #ifndef DLMS_IGNORE_TCP_UDP_SETUP
 int cosem_getTcpUdpSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxTcpUdpSetup* object = (gxTcpUdpSetup*)e->target;
+    gxTcpUdpSetup *object = (gxTcpUdpSetup *)e->target;
     if (e->index == 2)
     {
         ret = cosem_setUInt16(e->value.byteArr, object->port);
@@ -3751,7 +3870,7 @@ int cosem_getTcpUdpSetup(
         ret = cosem_setOctetString2(e->value.byteArr, obj_getLogicalName(object->ipSetup), 6);
 #else
         ret = cosem_setOctetString2(e->value.byteArr, object->ipReference, 6);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
     }
     else if (e->index == 4)
     {
@@ -3771,16 +3890,16 @@ int cosem_getTcpUdpSetup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_TCP_UDP_SETUP
+#endif /*DLMS_IGNORE_TCP_UDP_SETUP */
 
 #ifndef DLMS_IGNORE_MBUS_DIAGNOSTIC
 int cosem_getMbusDiagnostic(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int pos, ret;
     dlmsVARIANT tmp;
-    gxBroadcastFrameCounter* item;
-    gxMbusDiagnostic* object = (gxMbusDiagnostic*)e->target;
+    gxBroadcastFrameCounter *item;
+    gxMbusDiagnostic *object = (gxMbusDiagnostic *)e->target;
     if (e->index == 2)
     {
         ret = cosem_setUInt8(e->value.byteArr, object->receivedSignalStrength);
@@ -3801,10 +3920,10 @@ int cosem_getMbusDiagnostic(
             for (pos = 0; pos != object->broadcastFrames.size; ++pos)
             {
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->broadcastFrames, pos, (void**)&item, sizeof(gxBroadcastFrameCounter))) != 0 ||
+                if ((ret = arr_getByIndex(&object->broadcastFrames, pos, (void **)&item, sizeof(gxBroadcastFrameCounter))) != 0 ||
 #else
-                if ((ret = arr_getByIndex(&object->broadcastFrames, pos, (void**)&item)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+                if ((ret = arr_getByIndex(&object->broadcastFrames, pos, (void **)&item)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                     (ret = cosem_setStructure(e->value.byteArr, 3)) != 0 ||
                     (ret = cosem_setUInt8(e->value.byteArr, item->clientId)) != 0 ||
                     (ret = cosem_setUInt32(e->value.byteArr, item->counter)) != 0 ||
@@ -3841,14 +3960,14 @@ int cosem_getMbusDiagnostic(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_MBUS_DIAGNOSTIC
+#endif /*DLMS_IGNORE_MBUS_DIAGNOSTIC */
 
 #ifndef DLMS_IGNORE_MBUS_PORT_SETUP
 int cosem_getMbusPortSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int pos, ret;
-    gxMBusPortSetup* object = (gxMBusPortSetup*)e->target;
+    gxMBusPortSetup *object = (gxMBusPortSetup *)e->target;
     if (e->index == 2)
     {
         ret = cosem_setOctetString2(e->value.byteArr, object->profileSelection, 6);
@@ -3888,10 +4007,10 @@ int cosem_getMbusPortSetup(
     else if (e->index == 11)
     {
 #ifndef DLMS_IGNORE_MALLOC
-        gxKey* kv;
+        gxKey *kv;
 #else
-        gxTimePair* kv;
-#endif //DLMS_IGNORE_MALLOC
+        gxTimePair *kv;
+#endif /*DLMS_IGNORE_MALLOC */
         if ((ret = cosem_setArray(e->value.byteArr, object->listeningWindow.size)) == 0)
         {
             for (pos = 0; pos != object->listeningWindow.size; ++pos)
@@ -3901,22 +4020,22 @@ int cosem_getMbusPortSetup(
                     break;
                 }
 #ifndef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->listeningWindow, pos, (void**)&kv)) != 0 ||
-                    (ret = cosem_setDateTimeAsOctetString(e->value.byteArr, (gxtime*)kv->key)) != 0 ||
-                    (ret = cosem_setDateTimeAsOctetString(e->value.byteArr, (gxtime*)kv->value)) != 0)
+                if ((ret = arr_getByIndex(&object->listeningWindow, pos, (void **)&kv)) != 0 ||
+                    (ret = cosem_setDateTimeAsOctetString(e->value.byteArr, (gxtime *)kv->key)) != 0 ||
+                    (ret = cosem_setDateTimeAsOctetString(e->value.byteArr, (gxtime *)kv->value)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->listeningWindow, pos, (void**)&kv, sizeof(gxTimePair))) != 0 ||
-                    //start_time
+                if ((ret = arr_getByIndex(&object->listeningWindow, pos, (void **)&kv, sizeof(gxTimePair))) != 0 ||
+                    /*start_time */
                     (ret = cosem_setDateTimeAsOctetString(e->value.byteArr, &kv->first)) != 0 ||
-                    //end_time
+                    /*end_time */
                     (ret = cosem_setDateTimeAsOctetString(e->value.byteArr, &kv->second)) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             }
         }
     }
@@ -3926,14 +4045,14 @@ int cosem_getMbusPortSetup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_MBUS_PORT_SETUP
+#endif /*DLMS_IGNORE_MBUS_PORT_SETUP */
 
 #ifndef DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS
 int cosem_getG3PlcMacLayerCounters(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxG3PlcMacLayerCounters* object = (gxG3PlcMacLayerCounters*)e->target;
+    gxG3PlcMacLayerCounters *object = (gxG3PlcMacLayerCounters *)e->target;
     if (e->index == 2)
     {
         ret = cosem_setUInt32(e->value.byteArr, object->txDataPacketCount);
@@ -3976,43 +4095,48 @@ int cosem_getG3PlcMacLayerCounters(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS
+#endif /*DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS */
 
 #ifndef DLMS_IGNORE_G3_PLC_MAC_SETUP
 int cosem_getG3PlcMacSetupNeighbourTables(
-    gxArray* tables,
+    gxArray *tables,
     uint16_t address,
     uint16_t count,
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
     uint16_t pos;
-    gxNeighbourTable* it;
+    gxNeighbourTable *it;
     if ((ret = cosem_setArray(e->value.byteArr, count)) != 0)
     {
         return ret;
     }
     for (pos = 0; pos < tables->size; ++pos)
     {
+#ifdef DLMS_IGNORE_MALLOC
+        gxNeighbourTableTransmitterGain *txCoeff;
+        gxNeighbourTableToneMap *toneMap;
+#endif
+
 #ifndef DLMS_IGNORE_MALLOC
-        if ((ret = arr_getByIndex(tables, pos, (void**)&it)) != 0)
+        if ((ret = arr_getByIndex(tables, pos, (void **)&it)) != 0)
         {
             break;
         }
 #else
-        if ((ret = arr_getByIndex(tables, pos, (void**)&it, sizeof(gxNeighbourTable))) != 0)
+        if ((ret = arr_getByIndex(tables, pos, (void **)&it, sizeof(gxNeighbourTable))) != 0)
         {
             break;
         }
-        gxNeighbourTableTransmitterGain* txCoeff = &it->txCoeff[pos];
-        gxNeighbourTableToneMap* toneMap = &it->toneMap[pos];
-#endif //DLMS_IGNORE_MALLOC        
+        txCoeff = &it->txCoeff[0];
+        toneMap = &it->toneMap[0];
+#endif /*DLMS_IGNORE_MALLOC         */
         if (address != 0 && it->shortAddress != address)
         {
-            //If values are read using the filter.
+            /*If values are read using the filter. */
             continue;
         }
-        // Count
+        /* Count */
         if ((ret = cosem_setStructure(e->value.byteArr, 11)) != 0 ||
             (ret = cosem_setUInt16(e->value.byteArr, it->shortAddress)) != 0 ||
             (ret = cosem_setBoolean(e->value.byteArr, it->payloadModulationScheme)) != 0 ||
@@ -4023,7 +4147,7 @@ int cosem_getG3PlcMacSetupNeighbourTables(
 #else
             (ret = hlp_setObjectCount(toneMap->size, e->value.byteArr)) != 0 ||
             (ret = bb_set(e->value.byteArr, toneMap->value, ba_getByteCount(toneMap->size))) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             (ret = cosem_setEnum(e->value.byteArr, it->modulation)) != 0 ||
             (ret = cosem_setInt8(e->value.byteArr, it->txGain)) != 0 ||
             (ret = cosem_setEnum(e->value.byteArr, it->txRes)) != 0 ||
@@ -4034,7 +4158,7 @@ int cosem_getG3PlcMacSetupNeighbourTables(
 #else
             (ret = hlp_setObjectCount(txCoeff->size, e->value.byteArr)) != 0 ||
             (ret = bb_set(e->value.byteArr, txCoeff->value, ba_getByteCount(txCoeff->size))) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             (ret = cosem_setUInt8(e->value.byteArr, it->lqi)) != 0 ||
             (ret = cosem_setInt8(e->value.byteArr, it->phaseDifferential)) != 0 ||
             (ret = cosem_setUInt8(e->value.byteArr, it->tmrValidTime)) != 0 ||
@@ -4047,14 +4171,14 @@ int cosem_getG3PlcMacSetupNeighbourTables(
 }
 
 int cosem_getG3PlcMacSetupPosTables(
-    gxArray* tables,
+    gxArray *tables,
     uint16_t address,
     uint16_t count,
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
     uint16_t pos;
-    gxMacPosTable* it;
+    gxMacPosTable *it;
     if ((ret = cosem_setArray(e->value.byteArr, count)) != 0)
     {
         return ret;
@@ -4062,24 +4186,24 @@ int cosem_getG3PlcMacSetupPosTables(
     for (pos = 0; pos < tables->size; ++pos)
     {
 #ifndef DLMS_IGNORE_MALLOC
-        if ((ret = arr_getByIndex(tables, pos, (void**)&it)) != 0)
+        if ((ret = arr_getByIndex(tables, pos, (void **)&it)) != 0)
         {
             break;
         }
 #else
-        if ((ret = arr_getByIndex(tables, pos, (void**)&it, sizeof(gxMacPosTable))) != 0)
+        if ((ret = arr_getByIndex(tables, pos, (void **)&it, sizeof(gxMacPosTable))) != 0)
         {
             break;
         }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
         if (address != 0 && it->shortAddress != address)
         {
-            //If values are read using the filter.
+            /*If values are read using the filter. */
             continue;
         }
-        // Count
+        /* Count */
         if ((ret = cosem_setStructure(e->value.byteArr, 3)) != 0 ||
-            // Id
+            /* Id */
             (ret = cosem_setUInt16(e->value.byteArr, it->shortAddress)) != 0 ||
             (ret = cosem_setUInt8(e->value.byteArr, it->lqi)) != 0 ||
             (ret = cosem_setUInt8(e->value.byteArr, it->validTime)) != 0)
@@ -4091,11 +4215,11 @@ int cosem_getG3PlcMacSetupPosTables(
 }
 
 int cosem_getG3PlcMacSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
     uint16_t pos;
-    gxG3PlcMacSetup* object = (gxG3PlcMacSetup*)e->target;
+    gxG3PlcMacSetup *object = (gxG3PlcMacSetup *)e->target;
     if (e->index == 2)
     {
         ret = cosem_setUInt16(e->value.byteArr, object->shortAddress);
@@ -4110,7 +4234,7 @@ int cosem_getG3PlcMacSetup(
     }
     else if (e->index == 5)
     {
-        gxG3MacKeyTable* it;
+        gxG3MacKeyTable *it;
         if ((ret = cosem_setArray(e->value.byteArr, object->keyTable.size)) != 0)
         {
             return ret;
@@ -4118,21 +4242,21 @@ int cosem_getG3PlcMacSetup(
         for (pos = 0; pos < object->keyTable.size; ++pos)
         {
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->keyTable, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(&object->keyTable, pos, (void **)&it)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(&object->keyTable, pos, (void**)&it, sizeof(gxG3MacKeyTable))) != 0)
+            if ((ret = arr_getByIndex(&object->keyTable, pos, (void **)&it, sizeof(gxG3MacKeyTable))) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
-            // Count
+#endif /*DLMS_IGNORE_MALLOC */
+            /* Count */
             if ((ret = cosem_setStructure(e->value.byteArr, 2)) != 0 ||
-                // Id
+                /* Id */
                 (ret = cosem_setUInt8(e->value.byteArr, (unsigned char)it->id)) != 0 ||
-                // Key
+                /* Key */
                 (ret = cosem_setOctetString2(e->value.byteArr, it->key, MAX_G3_MAC_KEY_TABLE_KEY_SIZE)) != 0)
             {
                 break;
@@ -4166,7 +4290,7 @@ int cosem_getG3PlcMacSetup(
     else if (e->index == 11)
     {
         ret = cosem_getG3PlcMacSetupNeighbourTables(&object->neighbourTable,
-            0, object->neighbourTable.size, e);
+                                                    0, object->neighbourTable.size, e);
     }
     else if (e->index == 12)
     {
@@ -4223,11 +4347,11 @@ int cosem_getG3PlcMacSetup(
     else if (e->index == 25)
     {
         ret = cosem_getG3PlcMacSetupPosTables(&object->macPosTable,
-            0, object->macPosTable.size, e);
+                                              0, object->macPosTable.size, e);
     }
     else if (object->base.version > 2 && e->index == 26)
     {
-        //macDuplicateDetectionTTL is added in version 3.
+        /*macDuplicateDetectionTTL is added in version 3. */
         ret = cosem_setUInt8(e->value.byteArr, object->macDuplicateDetectionTTL);
     }
     else
@@ -4236,23 +4360,23 @@ int cosem_getG3PlcMacSetup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_G3_PLC_MAC_SETUP
+#endif /*DLMS_IGNORE_G3_PLC_MAC_SETUP */
 
 #if !defined(DLMS_IGNORE_G3_PLC_6LO_WPAN) || defined(DLMS_ITALIAN_STANDARD)
 
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-int cosem_getUInt16Array(gxArray* arr, gxByteBuffer* byteArr)
+int cosem_getUInt16Array(gxArray *arr, gxByteBuffer *byteArr)
 {
     int ret;
     uint16_t pos;
-    uint16_t* it;
+    uint16_t *it;
     if ((ret = cosem_setArray(byteArr, arr->size)) != 0)
     {
         return ret;
     }
     for (pos = 0; pos < arr->size; ++pos)
     {
-        if ((ret = arr_getByIndex(arr, pos, (void**)&it, sizeof(uint16_t))) != 0)
+        if ((ret = arr_getByIndex2(arr, pos, (void **)&it, sizeof(uint16_t))) != 0)
         {
             break;
         }
@@ -4264,11 +4388,11 @@ int cosem_getUInt16Array(gxArray* arr, gxByteBuffer* byteArr)
     return ret;
 }
 #else
-int cosem_getUInt16Array(variantArray* arr, gxByteBuffer* byteArr)
+int cosem_getUInt16Array(variantArray *arr, gxByteBuffer *byteArr)
 {
     int ret;
     uint16_t pos;
-    dlmsVARIANT* it;
+    dlmsVARIANT *it;
     if ((ret = cosem_setArray(byteArr, arr->size)) != 0)
     {
         return ret;
@@ -4286,12 +4410,12 @@ int cosem_getUInt16Array(variantArray* arr, gxByteBuffer* byteArr)
     }
     return ret;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
 #endif
 #ifndef DLMS_IGNORE_G3_PLC_6LO_WPAN
 int cosem_getG3Plc6LoWPAN(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
 #if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
     uint32_t pos;
@@ -4299,7 +4423,7 @@ int cosem_getG3Plc6LoWPAN(
     uint16_t pos;
 #endif
     int ret = 0;
-    gxG3Plc6LoWPAN* object = (gxG3Plc6LoWPAN*)e->target;
+    gxG3Plc6LoWPAN *object = (gxG3Plc6LoWPAN *)e->target;
     if (e->index == 2)
     {
         ret = cosem_setUInt8(e->value.byteArr, object->maxHops);
@@ -4333,7 +4457,7 @@ int cosem_getG3Plc6LoWPAN(
     }
     else if (e->index == 6)
     {
-        gxRoutingConfiguration* it;
+        gxRoutingConfiguration *it;
         if ((ret = cosem_setArray(e->value.byteArr, object->routingConfiguration.size)) != 0)
         {
             return ret;
@@ -4341,16 +4465,16 @@ int cosem_getG3Plc6LoWPAN(
         for (pos = 0; pos < object->routingConfiguration.size; ++pos)
         {
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->routingConfiguration, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(&object->routingConfiguration, pos, (void **)&it)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(&object->routingConfiguration, pos, (void**)&it, sizeof(gxRoutingConfiguration))) != 0)
+            if ((ret = arr_getByIndex(&object->routingConfiguration, pos, (void **)&it, sizeof(gxRoutingConfiguration))) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             if ((ret = cosem_setStructure(e->value.byteArr, 14)) != 0 ||
                 (ret = cosem_setUInt8(e->value.byteArr, it->netTraversalTime)) != 0 ||
                 (ret = cosem_setUInt16(e->value.byteArr, it->routingTableEntryTtl)) != 0 ||
@@ -4377,7 +4501,7 @@ int cosem_getG3Plc6LoWPAN(
     }
     else if (e->index == 8)
     {
-        gxRoutingTable* it;
+        gxRoutingTable *it;
         if ((ret = cosem_setArray(e->value.byteArr, object->routingTable.size)) != 0)
         {
             return ret;
@@ -4385,16 +4509,16 @@ int cosem_getG3Plc6LoWPAN(
         for (pos = 0; pos < object->routingTable.size; ++pos)
         {
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->routingTable, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(&object->routingTable, pos, (void **)&it)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(&object->routingTable, pos, (void**)&it, sizeof(gxRoutingTable))) != 0)
+            if ((ret = arr_getByIndex(&object->routingTable, pos, (void **)&it, sizeof(gxRoutingTable))) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             if ((ret = cosem_setStructure(e->value.byteArr, 6)) != 0 ||
                 (ret = cosem_setUInt16(e->value.byteArr, it->destinationAddress)) != 0 ||
                 (ret = cosem_setUInt16(e->value.byteArr, it->nextHopAddress)) != 0 ||
@@ -4409,7 +4533,7 @@ int cosem_getG3Plc6LoWPAN(
     }
     else if (e->index == 9)
     {
-        gxContextInformationTable* it;
+        gxContextInformationTable *it;
         if ((ret = cosem_setArray(e->value.byteArr, object->contextInformationTable.size)) != 0)
         {
             return ret;
@@ -4417,16 +4541,16 @@ int cosem_getG3Plc6LoWPAN(
         for (pos = 0; pos < object->contextInformationTable.size; ++pos)
         {
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->contextInformationTable, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(&object->contextInformationTable, pos, (void **)&it)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(&object->contextInformationTable, pos, (void**)&it, sizeof(gxContextInformationTable))) != 0)
+            if ((ret = arr_getByIndex(&object->contextInformationTable, pos, (void **)&it, sizeof(gxContextInformationTable))) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             if ((ret = cosem_setStructure(e->value.byteArr, 5)) != 0 ||
                 (ret = cosem_setBitString(e->value.byteArr, it->cid, 4)) != 0 ||
                 (ret = cosem_setUInt8(e->value.byteArr, it->contextLength)) != 0 ||
@@ -4440,7 +4564,7 @@ int cosem_getG3Plc6LoWPAN(
     }
     else if (e->index == 10)
     {
-        gxBlacklistTable* it;
+        gxBlacklistTable *it;
         if ((ret = cosem_setArray(e->value.byteArr, object->blacklistTable.size)) != 0)
         {
             return ret;
@@ -4448,16 +4572,16 @@ int cosem_getG3Plc6LoWPAN(
         for (pos = 0; pos < object->blacklistTable.size; ++pos)
         {
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->blacklistTable, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(&object->blacklistTable, pos, (void **)&it)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(&object->blacklistTable, pos, (void**)&it, sizeof(gxBlacklistTable))) != 0)
+            if ((ret = arr_getByIndex(&object->blacklistTable, pos, (void **)&it, sizeof(gxBlacklistTable))) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             if ((ret = cosem_setStructure(e->value.byteArr, 2)) != 0 ||
                 (ret = cosem_setUInt16(e->value.byteArr, it->neighbourAddress)) != 0 ||
                 (ret = cosem_setUInt16(e->value.byteArr, it->validTime)) != 0)
@@ -4468,7 +4592,7 @@ int cosem_getG3Plc6LoWPAN(
     }
     else if (e->index == 11)
     {
-        gxBroadcastLogTable* it;
+        gxBroadcastLogTable *it;
         if ((ret = cosem_setArray(e->value.byteArr, object->broadcastLogTable.size)) != 0)
         {
             return ret;
@@ -4476,16 +4600,16 @@ int cosem_getG3Plc6LoWPAN(
         for (pos = 0; pos < object->broadcastLogTable.size; ++pos)
         {
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->broadcastLogTable, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(&object->broadcastLogTable, pos, (void **)&it)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(&object->broadcastLogTable, pos, (void**)&it, sizeof(gxBroadcastLogTable))) != 0)
+            if ((ret = arr_getByIndex(&object->broadcastLogTable, pos, (void **)&it, sizeof(gxBroadcastLogTable))) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             if ((ret = cosem_setStructure(e->value.byteArr, 3)) != 0 ||
                 (ret = cosem_setUInt16(e->value.byteArr, it->sourceAddress)) != 0 ||
                 (ret = cosem_setUInt8(e->value.byteArr, it->sequenceNumber)) != 0 ||
@@ -4549,33 +4673,33 @@ int cosem_getG3Plc6LoWPAN(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_G3_PLC_6LO_WPAN
+#endif /*DLMS_IGNORE_G3_PLC_6LO_WPAN */
 
 #ifndef DLMS_IGNORE_FUNCTION_CONTROL
 int cosem_getFunctionControl(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     uint16_t pos, pos2, count;
     int ret = 0;
-    gxFunctionControl* object = (gxFunctionControl*)e->target;
+    gxFunctionControl *object = (gxFunctionControl *)e->target;
     if (e->index == 2)
     {
-        functionStatus* status;
+        functionStatus *status;
         if ((ret = cosem_setArray(e->value.byteArr, (uint16_t)object->activationStatus.size)) == 0)
         {
             for (pos = 0; pos < object->activationStatus.size; ++pos)
             {
 #ifndef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->activationStatus, pos, (void**)&status)) != 0)
+                if ((ret = arr_getByIndex(&object->activationStatus, pos, (void **)&status)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->activationStatus, pos, (void**)&status, sizeof(functionStatus))) != 0)
+                if ((ret = arr_getByIndex(&object->activationStatus, pos, (void **)&status, sizeof(functionStatus))) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
                 if ((ret = cosem_setStructure(e->value.byteArr, 2)) != 0)
                 {
@@ -4591,7 +4715,7 @@ int cosem_getFunctionControl(
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
                 if ((ret = cosem_setBoolean(e->value.byteArr, status->status)) != 0)
                 {
                     break;
@@ -4601,53 +4725,58 @@ int cosem_getFunctionControl(
     }
     else if (e->index == 3)
     {
-        functionalBlock* block;
-        gxObject* target;
+        functionalBlock *block;
+        gxObject *target;
         if ((ret = cosem_setArray(e->value.byteArr, (uint16_t)object->functions.size)) == 0)
         {
             for (pos = 0; pos < object->functions.size; ++pos)
             {
 #ifndef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->functions, pos, (void**)&block)) != 0)
+                if ((ret = arr_getByIndex(&object->functions, pos, (void **)&block)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->functions, pos, (void**)&block, sizeof(functionalBlock))) != 0)
+                if ((ret = arr_getByIndex(&object->functions, pos, (void **)&block, sizeof(functionalBlock))) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
                 if ((ret = cosem_setStructure(e->value.byteArr, 2)) != 0)
                 {
                     break;
                 }
 #ifndef DLMS_IGNORE_MALLOC
-                if ((ret = cosem_setOctetString(e->value.byteArr, &block->name)) != 0 ||
-                    (ret = cosem_setArray(e->value.byteArr, (uint16_t)block->functionSpecifications.size)) != 0)
+                if ((ret = cosem_setOctetString(e->value.byteArr, &block->name)) != 0)
                 {
                     break;
                 }
+#else
+                if ((ret = cosem_setOctetString2(e->value.byteArr, block->name, block->nameSize)) != 0)
+                {
+                    break;
+                }
+#endif
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES) && !defined(DLMS_IGNORE_OBJECT_POINTERS)
                 count = (uint16_t)block->functionSpecifications.size;
 #else
-                if ((ret = cosem_setOctetString2(e->value.byteArr, block->name, block->nameSize)) != 0 ||
-                    (ret = cosem_setArray(e->value.byteArr, (uint16_t)block->functionSpecificationsSize)) != 0)
+                count = (uint16_t)block->functionSpecificationsSize;
+#endif
+                if ((ret = cosem_setArray(e->value.byteArr, count)) != 0)
                 {
                     break;
                 }
-                count = (uint16_t)block->functionSpecificationsSize;
-#endif //DLMS_IGNORE_MALLOC
                 for (pos2 = 0; pos2 < count; ++pos2)
                 {
-#ifndef DLMS_IGNORE_MALLOC
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES) && !defined(DLMS_IGNORE_OBJECT_POINTERS)
                     if ((ret = oa_getByIndex(&block->functionSpecifications, pos2, &target)) != 0)
                     {
                         break;
                     }
 #else
                     target = block->functionSpecifications[pos2];
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
                     if ((ret = cosem_setStructure(e->value.byteArr, 2)) != 0)
                     {
                         break;
@@ -4667,18 +4796,18 @@ int cosem_getFunctionControl(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_FUNCTION_CONTROL
+#endif /*DLMS_IGNORE_FUNCTION_CONTROL */
 
 #ifndef DLMS_IGNORE_ARRAY_MANAGER
 int cosem_getArrayManager(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     uint16_t pos;
     int ret = 0;
-    gxArrayManager* object = (gxArrayManager*)e->target;
+    gxArrayManager *object = (gxArrayManager *)e->target;
     if (e->index == 2)
     {
-        gxArrayManagerItem* it;
+        gxArrayManagerItem *it;
         if ((ret = cosem_setArray(e->value.byteArr, object->elements.size)) != 0)
         {
             return ret;
@@ -4686,16 +4815,16 @@ int cosem_getArrayManager(
         for (pos = 0; pos < object->elements.size; ++pos)
         {
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->elements, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(&object->elements, pos, (void **)&it)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(&object->elements, pos, (void**)&it, sizeof(gxArrayManagerItem))) != 0)
+            if ((ret = arr_getByIndex(&object->elements, pos, (void **)&it, sizeof(gxArrayManagerItem))) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             if ((ret = cosem_setStructure(e->value.byteArr, 2)) != 0 ||
                 (ret = cosem_setUInt8(e->value.byteArr, it->id)) != 0 ||
                 (ret = cosem_setStructure(e->value.byteArr, 3)) != 0 ||
@@ -4713,22 +4842,21 @@ int cosem_getArrayManager(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_ARRAY_MANAGER
-
+#endif /*DLMS_IGNORE_ARRAY_MANAGER */
 
 #ifndef DLMS_IGNORE_UTILITY_TABLES
 int cosem_getUtilityTables(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
-    gxUtilityTables* object = (gxUtilityTables*)e->target;
+    gxUtilityTables *object = (gxUtilityTables *)e->target;
     if (e->index == 2)
     {
         ret = cosem_setUInt16(e->value.byteArr, object->tableId);
     }
     else if (e->index == 3)
     {
-        //Skip length.
+        /*Skip length. */
     }
     else if (e->index == 4)
     {
@@ -4740,14 +4868,14 @@ int cosem_getUtilityTables(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_UTILITY_TABLES
+#endif /*DLMS_IGNORE_UTILITY_TABLES */
 
 #ifndef DLMS_IGNORE_MBUS_MASTER_PORT_SETUP
 int cosem_getMbusMasterPortSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxMBusMasterPortSetup* object = (gxMBusMasterPortSetup*)e->target;
+    gxMBusMasterPortSetup *object = (gxMBusMasterPortSetup *)e->target;
     if (e->index == 2)
     {
         ret = cosem_setEnum(e->value.byteArr, object->commSpeed);
@@ -4758,22 +4886,26 @@ int cosem_getMbusMasterPortSetup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_MBUS_MASTER_PORT_SETUP
+#endif /*DLMS_IGNORE_MBUS_MASTER_PORT_SETUP */
 
 #ifndef DLMS_IGNORE_PUSH_SETUP
 int cosem_getPushSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
     uint16_t pos;
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-    gxTarget* it;
-    gxTimePair* d;
+    gxTarget *it;
+    gxTimePair *d;
 #else
-    gxKey* it;
-#endif //DLMS_IGNORE_MALLOC
-    gxPushSetup* object = (gxPushSetup*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxKey *it;
+#endif /*DLMS_IGNORE_MALLOC */
+    gxPushSetup *object = (gxPushSetup *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
+    if (object->base.version > DLMS_PUSH_SETUP_VERSION)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     if (e->index < 1 || e->index > obj_attributeCount(e->target))
     {
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
@@ -4786,51 +4918,82 @@ int cosem_getPushSetup(
             {
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->pushObjectList, pos, (void**)&it, sizeof(gxTarget))) != 0 ||
+                if ((ret = arr_getByIndex(&object->pushObjectList, pos, (void **)&it, sizeof(gxTarget))) != 0 ||
 #else
-                if ((ret = arr_getByIndex(&object->pushObjectList, pos, (void**)&it)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
-                    (ret = cosem_setStructure(data, 4)) != 0 ||
-                    //Type.
+                if ((ret = arr_getByIndex(&object->pushObjectList, pos, (void **)&it)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
+                    (ret = cosem_setStructure(data, object->base.version == 0 ? 4 :
+#if DLMS_PUSH_SETUP_VERSION >= 2
+                        object->base.version == 1 ? 5 : 6
+#else
+                        5
+#endif
+                        )) != 0 ||
+                    /*Type. */
                     (ret = cosem_setUInt16(data, OBJECT_TYPE)) != 0 ||
-                    //LN
+                /*LN */
 #ifdef DLMS_IGNORE_OBJECT_POINTERS
                     (ret = cosem_setOctetString2(data, it->logicalName, 6)) != 0 ||
 #else
                     (ret = cosem_setOctetString2(data, it->target->logicalName, 6)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-                    //attributeIndex
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+                    /*attributeIndex */
                     (ret = cosem_setInt8(data, it->attributeIndex)) != 0 ||
-                    //dataIndex
+                    /*dataIndex */
                     (ret = cosem_setUInt16(data, it->dataIndex)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->pushObjectList, pos, (void**)&it)) != 0 ||
-                    (ret = cosem_setStructure(data, 4)) != 0 ||
-                    //Type.
-                    (ret = cosem_setUInt16(data, ((gxObject*)it->key)->objectType)) != 0 ||
-                    //LN
-                    (ret = cosem_setOctetString2(data, ((gxObject*)it->key)->logicalName, 6)) != 0 ||
-                    //attributeIndex
-                    (ret = cosem_setInt8(data, ((gxTarget*)it->value)->attributeIndex)) != 0 ||
-                    //dataIndex
-                    (ret = cosem_setUInt16(data, ((gxTarget*)it->value)->dataIndex)) != 0)
+                if ((ret = arr_getByIndex(&object->pushObjectList, pos, (void **)&it)) != 0 ||
+                    (ret = cosem_setStructure(data, object->base.version == 0 ? 4 :
+#if DLMS_PUSH_SETUP_VERSION >= 2
+                        object->base.version == 1 ? 5 : 6
+#else
+                        5
+#endif
+                        )) != 0 ||
+                    /*Type. */
+                    (ret = cosem_setUInt16(data, ((gxObject *)it->key)->objectType)) != 0 ||
+                    /*LN */
+                    (ret = cosem_setOctetString2(data, ((gxObject *)it->key)->logicalName, 6)) != 0 ||
+                    /*attributeIndex */
+                    (ret = cosem_setInt8(data, ((gxTarget *)it->value)->attributeIndex)) != 0 ||
+                    /*dataIndex */
+                    (ret = cosem_setUInt16(data, ((gxTarget *)it->value)->dataIndex)) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
+#if DLMS_PUSH_SETUP_VERSION >= 1
+                /* gxTarget represents an unrestricted capture descriptor. */
+                if (object->base.version >= 1)
+                {
+                    if ((ret = cosem_setStructure(data, 2)) != 0 ||
+                        (ret = cosem_setEnum(data, 0)) != 0 ||
+                        (ret = bb_setUInt8(data, DLMS_DATA_TYPE_NONE)) != 0)
+                    {
+                        break;
+                    }
+                }
+#endif
+#if DLMS_PUSH_SETUP_VERSION >= 2
+                if (object->base.version >= 2 &&
+                    (ret = cosem_setArray(data, 0)) != 0)
+                {
+                    break;
+                }
+#endif
             }
         }
     }
     else if (e->index == 3)
     {
         if ((ret = cosem_setStructure(data, 3)) != 0 ||
-            //Service
+            /*Service */
             (ret = cosem_setEnum(data, object->service)) != 0 ||
             (ret = cosem_setOctetString(data, &object->destination)) != 0 ||
-            //Message
+            /*Message */
             (ret = cosem_setEnum(data, object->message)) != 0)
         {
         }
@@ -4843,29 +5006,29 @@ int cosem_getPushSetup(
             {
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->communicationWindow, pos, (void**)&d, sizeof(gxTimePair))) != 0 ||
+                if ((ret = arr_getByIndex(&object->communicationWindow, pos, (void **)&d, sizeof(gxTimePair))) != 0 ||
 #else
-                if ((ret = arr_getByIndex(&object->communicationWindow, pos, (void**)&d)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+                if ((ret = arr_getByIndex(&object->communicationWindow, pos, (void **)&d)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                     (ret = cosem_setStructure(data, 2)) != 0 ||
-                    //Start date time.
+                    /*Start date time. */
                     (ret = cosem_setDateTimeAsOctetString(data, &d->first)) != 0 ||
-                    //End date time.
+                    /*End date time. */
                     (ret = cosem_setDateTimeAsOctetString(data, &d->second)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->communicationWindow, pos, (void**)&it)) != 0 ||
+                if ((ret = arr_getByIndex(&object->communicationWindow, pos, (void **)&it)) != 0 ||
                     (ret = cosem_setStructure(data, 2)) != 0 ||
-                    //Start date time.
-                    (ret = cosem_setDateTimeAsOctetString(data, (gxtime*)it->key)) != 0 ||
-                    //End date time.
-                    (ret = cosem_setDateTimeAsOctetString(data, (gxtime*)it->value)) != 0)
+                    /*Start date time. */
+                    (ret = cosem_setDateTimeAsOctetString(data, (gxtime *)it->key)) != 0 ||
+                    /*End date time. */
+                    (ret = cosem_setDateTimeAsOctetString(data, (gxtime *)it->value)) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             }
         }
     }
@@ -4883,6 +5046,7 @@ int cosem_getPushSetup(
         {
             ret = cosem_setUInt16(e->value.byteArr, object->repetitionDelay);
         }
+#if DLMS_PUSH_SETUP_VERSION >= 2
         else
         {
             if ((ret = cosem_setStructure(e->value.byteArr, 3)) == 0 &&
@@ -4892,14 +5056,16 @@ int cosem_getPushSetup(
             {
             }
         }
+#endif
     }
+#if DLMS_PUSH_SETUP_VERSION >= 1
     else if (e->index == 8)
     {
 #ifdef DLMS_IGNORE_MALLOC
         ret = cosem_setOctetString2(data, object->portReference, 6);
 #else
         ret = cosem_setOctetString2(data, obj_getLogicalName(object->portReference), 6);
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
     else if (e->index == 9)
     {
@@ -4907,18 +5073,19 @@ int cosem_getPushSetup(
     }
     else if (e->index == 10)
     {
+        gxPushProtectionParameters *it2;
+
         if ((ret = cosem_setArray(data, object->pushProtectionParameters.size)) != 0)
         {
             return ret;
         }
-        gxPushProtectionParameters* it2;
         for (pos = 0; pos != object->pushProtectionParameters.size; ++pos)
         {
 #ifdef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->pushProtectionParameters, pos, (void**)&it2, sizeof(gxPushProtectionParameters))) != 0 ||
+            if ((ret = arr_getByIndex(&object->pushProtectionParameters, pos, (void **)&it2, sizeof(gxPushProtectionParameters))) != 0 ||
 #else
-            if ((ret = arr_getByIndex(&object->pushProtectionParameters, pos, (void**)&it2)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+            if ((ret = arr_getByIndex(&object->pushProtectionParameters, pos, (void **)&it2)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                 (ret = cosem_setStructure(data, 2)) != 0 ||
                 (ret = cosem_setEnum(data, it2->protectionType)) != 0 ||
                 (ret = cosem_setStructure(data, 5)) != 0 ||
@@ -4959,6 +5126,7 @@ int cosem_getPushSetup(
             }
         }
     }
+#if DLMS_PUSH_SETUP_VERSION >= 2
     else if (e->index == 11)
     {
         ret = cosem_setEnum(e->value.byteArr, object->pushOperationMethod);
@@ -4975,25 +5143,28 @@ int cosem_getPushSetup(
     {
         ret = cosem_setDateTime(e->value.byteArr, &object->lastConfirmationDateTime);
     }
+#endif
+#endif
+
     else
     {
         ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
     return ret;
 }
-#endif //DLMS_IGNORE_PUSH_SETUP
+#endif /*DLMS_IGNORE_PUSH_SETUP */
 #ifndef DLMS_IGNORE_ZIG_BEE_NETWORK_CONTROL
 int cosem_getZigbeeNetworkControl(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
-    gxZigBeeNetworkControl* object = (gxZigBeeNetworkControl*)e->target;
+    gxZigBeeNetworkControl *object = (gxZigBeeNetworkControl *)e->target;
     int ret = 0;
     uint16_t pos;
-    gxActiveDevice* it;
-    gxByteBuffer* data = e->value.byteArr;
+    gxActiveDevice *it;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
-        ret = cosem_setUInt8(e->value.byteArr, object->enableDisableJoining);
+        ret = cosem_setBoolean(e->value.byteArr, object->enableDisableJoining);
     }
     else if (e->index == 3)
     {
@@ -5008,38 +5179,38 @@ int cosem_getZigbeeNetworkControl(
         for (pos = 0; pos != object->activeDevices.size; ++pos)
         {
 #ifdef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->activeDevices, pos, (void**)&it, sizeof(gxActiveDevice))) != 0 ||
+            if ((ret = arr_getByIndex(&object->activeDevices, pos, (void **)&it, sizeof(gxActiveDevice))) != 0 ||
 #else
-            if ((ret = arr_getByIndex(&object->activeDevices, pos, (void**)&it)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+            if ((ret = arr_getByIndex(&object->activeDevices, pos, (void **)&it)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                 (ret = cosem_setStructure(data, 14)) != 0 ||
-                //mac address.
+                /*mac address. */
                 (ret = cosem_setOctetString(data, &it->macAddress)) != 0 ||
-                //status
-                (ret = cosem_setBitString(data, it->status, 5)) != 0 ||
-                //max RSSI
+                /*status */
+                (ret = cosem_setBitString(data, it->status, 8)) != 0 ||
+                /*max RSSI */
                 (ret = cosem_setInt8(data, it->maxRSSI)) != 0 ||
-                //average RSSI
+                /*average RSSI */
                 (ret = cosem_setInt8(data, it->averageRSSI)) != 0 ||
-                //min RSSI
+                /*min RSSI */
                 (ret = cosem_setInt8(data, it->minRSSI)) != 0 ||
-                //max LQI
+                /*max LQI */
                 (ret = cosem_setUInt8(data, it->maxLQI)) != 0 ||
-                //average LQI
+                /*average LQI */
                 (ret = cosem_setUInt8(data, it->averageLQI)) != 0 ||
-                //min LQI
+                /*min LQI */
                 (ret = cosem_setUInt8(data, it->minLQI)) != 0 ||
-                //last communication date time
+                /*last communication date time */
                 (ret = cosem_setDateTimeAsOctetString(data, &it->lastCommunicationDateTime)) != 0 ||
-                //number of hops
+                /*number of hops */
                 (ret = cosem_setUInt8(data, it->numberOfHops)) != 0 ||
-                //transmission failures
+                /*transmission failures */
                 (ret = cosem_setUInt8(data, it->transmissionFailures)) != 0 ||
-                //transmission successes
+                /*transmission successes */
                 (ret = cosem_setUInt8(data, it->transmissionSuccesses)) != 0 ||
-                //application version
+                /*application version */
                 (ret = cosem_setUInt8(data, it->applicationVersion)) != 0 ||
-                //stack version
+                /*stack version */
                 (ret = cosem_setUInt8(data, it->stackVersion)) != 0)
             {
                 break;
@@ -5052,41 +5223,41 @@ int cosem_getZigbeeNetworkControl(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_ZIG_BEE_NETWORK_CONTROL
+#endif /*DLMS_IGNORE_ZIG_BEE_NETWORK_CONTROL */
 #ifndef DLMS_IGNORE_CHARGE
-int getUnitCharge(gxUnitCharge* target, gxValueEventArg* e)
+int getUnitCharge(gxUnitCharge *target, gxValueEventArg *e)
 {
     int ret = 0;
     uint16_t pos;
-    gxChargeTable* it;
-    gxByteBuffer* data = e->value.byteArr;
+    gxChargeTable *it;
+    gxByteBuffer *data = e->value.byteArr;
     if ((ret = cosem_setStructure(data, 3)) != 0 ||
-        //-------------
-        //charge per unit scaling
+        /*------------- */
+        /*charge per unit scaling */
         (ret = cosem_setStructure(data, 2)) != 0 ||
-        //commodity scale
+        /*commodity scale */
         (ret = cosem_setInt8(data, target->chargePerUnitScaling.commodityScale)) != 0 ||
-        //price scale
+        /*price scale */
         (ret = cosem_setInt8(data, target->chargePerUnitScaling.priceScale)) != 0 ||
-        //-------------
-        //commodity
+        /*------------- */
+        /*commodity */
         (ret = cosem_setStructure(data, 3)) != 0 ||
-        //type
+    /*type */
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
         (ret = cosem_setUInt16(data, target->commodity.target == 0 ? 0 : target->commodity.target->objectType)) != 0 ||
 #else
         (ret = cosem_setUInt16(data, target->commodity.type)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-        //logicalName
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+       /*logicalName */
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
         (ret = cosem_setOctetString2(data, obj_getLogicalName(target->commodity.target), 6)) != 0 ||
 #else
         (ret = cosem_setOctetString2(data, target->commodity.logicalName, 6)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-        //attributeIndex
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+        /*attributeIndex */
         (ret = cosem_setInt8(data, target->commodity.attributeIndex)) != 0 ||
-        //-------------
-        //chargeTables
+        /*------------- */
+        /*chargeTables */
         (ret = cosem_setArray(data, target->chargeTables.size)) != 0)
     {
         return ret;
@@ -5094,34 +5265,34 @@ int getUnitCharge(gxUnitCharge* target, gxValueEventArg* e)
     for (pos = 0; pos != target->chargeTables.size; ++pos)
     {
 #ifdef DLMS_IGNORE_MALLOC
-        if ((ret = arr_getByIndex(&target->chargeTables, pos, (void**)&it, sizeof(gxChargeTable))) != 0 ||
+        if ((ret = arr_getByIndex(&target->chargeTables, pos, (void **)&it, sizeof(gxChargeTable))) != 0 ||
             (ret = cosem_setStructure(data, 2)) != 0 ||
-            //index
+            /*index */
             (ret = cosem_setOctetString2(data, it->index.data, it->index.size)) != 0 ||
-            //chargePerUnit
+            /*chargePerUnit */
             (ret = cosem_setInt16(data, it->chargePerUnit)) != 0)
         {
             break;
         }
 #else
-        if ((ret = arr_getByIndex(&target->chargeTables, pos, (void**)&it)) != 0 ||
+        if ((ret = arr_getByIndex(&target->chargeTables, pos, (void **)&it)) != 0 ||
             (ret = cosem_setStructure(data, 2)) != 0 ||
-            //index
+            /*index */
             (ret = cosem_setOctetString(data, &it->index)) != 0 ||
-            //chargePerUnit
+            /*chargePerUnit */
             (ret = cosem_setInt16(data, it->chargePerUnit)) != 0)
         {
             break;
         }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
     return ret;
 }
 
 int cosem_getCharge(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
-    gxCharge* object = (gxCharge*)e->target;
+    gxCharge *object = (gxCharge *)e->target;
     int ret = 0;
     if (e->index == 2)
     {
@@ -5177,20 +5348,20 @@ int cosem_getCharge(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_CHARGE
+#endif /*DLMS_IGNORE_CHARGE */
 #ifndef DLMS_IGNORE_TOKEN_GATEWAY
 int cosem_getTokenGateway(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
     uint16_t pos;
-    gxByteBuffer* data = e->value.byteArr;
+    gxByteBuffer *data = e->value.byteArr;
 #ifdef DLMS_IGNORE_MALLOC
-    gxTokenGatewayDescription* it;
+    gxTokenGatewayDescription *it;
 #else
-    gxByteBuffer* it;
-#endif //DLMS_IGNORE_MALLOC
-    gxTokenGateway* object = (gxTokenGateway*)e->target;
+    gxByteBuffer *it;
+#endif /*DLMS_IGNORE_MALLOC */
+    gxTokenGateway *object = (gxTokenGateway *)e->target;
     switch (e->index)
     {
     case 2:
@@ -5205,7 +5376,7 @@ int cosem_getTokenGateway(
             for (pos = 0; pos != object->descriptions.size; ++pos)
             {
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->descriptions, pos, (void**)&it, sizeof(gxTokenGatewayDescription))) != 0)
+                if ((ret = arr_getByIndex(&object->descriptions, pos, (void **)&it, sizeof(gxTokenGatewayDescription))) != 0)
                 {
                     break;
                 }
@@ -5214,12 +5385,12 @@ int cosem_getTokenGateway(
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->descriptions, pos, (void**)&it)) != 0 ||
+                if ((ret = arr_getByIndex(&object->descriptions, pos, (void **)&it)) != 0 ||
                     (ret = cosem_setOctetString(data, it)) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             }
         }
         break;
@@ -5241,12 +5412,12 @@ int cosem_getTokenGateway(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_TOKEN_GATEWAY
+#endif /*DLMS_IGNORE_TOKEN_GATEWAY */
 #ifndef DLMS_IGNORE_CREDIT
 int cosem_getCredit(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
-    gxCredit* object = (gxCredit*)e->target;
+    gxCredit *object = (gxCredit *)e->target;
     int ret = 0;
     if (e->index == 2)
     {
@@ -5294,24 +5465,24 @@ int cosem_getCredit(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_CREDIT
+#endif /*DLMS_IGNORE_CREDIT */
 #ifndef DLMS_IGNORE_ACCOUNT
 int cosem_getAccount(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
     uint16_t pos;
-    unsigned char* it;
-    gxCreditChargeConfiguration* ccc;
-    gxTokenGatewayConfiguration* gwc;
-    gxAccount* object = (gxAccount*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    unsigned char *it;
+    gxCreditChargeConfiguration *ccc;
+    gxTokenGatewayConfiguration *gwc;
+    gxAccount *object = (gxAccount *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if (e->index == 2)
     {
         if ((ret = cosem_setStructure(data, 2)) != 0 ||
-            //payment mode
+            /*payment mode */
             (ret = cosem_setEnum(data, object->paymentMode & 0x3)) != 0 ||
-            //account status
+            /*account status */
             (ret = cosem_setEnum(data, object->accountStatus & 0x3)) != 0)
         {
         }
@@ -5347,10 +5518,10 @@ int cosem_getAccount(
             for (pos = 0; pos != object->creditReferences.size; ++pos)
             {
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->creditReferences, pos, (void**)&it, 6)) != 0 ||
+                if ((ret = arr_getByIndex(&object->creditReferences, pos, (void **)&it, 6)) != 0 ||
 #else
-                if ((ret = arr_getByIndex(&object->creditReferences, pos, (void**)&it)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+                if ((ret = arr_getByIndex(&object->creditReferences, pos, (void **)&it)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                     (ret = cosem_setOctetString2(data, it, 6)) != 0)
                 {
                     break;
@@ -5365,10 +5536,10 @@ int cosem_getAccount(
             for (pos = 0; pos != object->chargeReferences.size; ++pos)
             {
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->chargeReferences, pos, (void**)&it, 6)) != 0 ||
+                if ((ret = arr_getByIndex(&object->chargeReferences, pos, (void **)&it, 6)) != 0 ||
 #else
-                if ((ret = arr_getByIndex(&object->chargeReferences, pos, (void**)&it)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+                if ((ret = arr_getByIndex(&object->chargeReferences, pos, (void **)&it)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                     (ret = cosem_setOctetString2(data, it, 6)) != 0)
                 {
                     break;
@@ -5381,21 +5552,23 @@ int cosem_getAccount(
         if ((ret = cosem_setArray(data, object->creditChargeConfigurations.size)) == 0)
         {
             for (pos = 0; pos != object->creditChargeConfigurations.size; ++pos)
+            {
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->creditChargeConfigurations, pos, (void**)&ccc, sizeof(gxCreditChargeConfiguration))) != 0 ||
+                if ((ret = arr_getByIndex(&object->creditChargeConfigurations, pos, (void **)&ccc, sizeof(gxCreditChargeConfiguration))) != 0 ||
 #else
-                    if ((ret = arr_getByIndex(&object->creditChargeConfigurations, pos, (void**)&ccc)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
-                        (ret = cosem_setStructure(data, 3)) != 0 ||
-                        //credit reference
-                        (ret = cosem_setOctetString2(data, ccc->creditReference, 6)) != 0 ||
-                        //charge reference
-                        (ret = cosem_setOctetString2(data, ccc->chargeReference, 6)) != 0 ||
-                        //collection configuration
-                        (ret = cosem_setBitString(data, ccc->collectionConfiguration, 3)) != 0)
-                    {
-                        break;
-                    }
+                if ((ret = arr_getByIndex(&object->creditChargeConfigurations, pos, (void **)&ccc)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
+                    (ret = cosem_setStructure(data, 3)) != 0 ||
+                    /*credit reference */
+                    (ret = cosem_setOctetString2(data, ccc->creditReference, 6)) != 0 ||
+                    /*charge reference */
+                    (ret = cosem_setOctetString2(data, ccc->chargeReference, 6)) != 0 ||
+                    /*collection configuration */
+                    (ret = cosem_setBitString(data, ccc->collectionConfiguration, 3)) != 0)
+                {
+                    break;
+                }
+            }
         }
     }
     else if (e->index == 12)
@@ -5405,14 +5578,14 @@ int cosem_getAccount(
             for (pos = 0; pos != object->tokenGatewayConfigurations.size; ++pos)
             {
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->tokenGatewayConfigurations, pos, (void**)&gwc, sizeof(gxTokenGatewayConfiguration))) != 0 ||
+                if ((ret = arr_getByIndex(&object->tokenGatewayConfigurations, pos, (void **)&gwc, sizeof(gxTokenGatewayConfiguration))) != 0 ||
 #else
-                if ((ret = arr_getByIndex(&object->tokenGatewayConfigurations, pos, (void**)&gwc)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+                if ((ret = arr_getByIndex(&object->tokenGatewayConfigurations, pos, (void **)&gwc)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                     (ret = cosem_setStructure(data, 2)) != 0 ||
-                    //credit reference
+                    /*credit reference */
                     (ret = cosem_setOctetString2(data, gwc->creditReference, 6)) != 0 ||
-                    //token proportion
+                    /*token proportion */
                     (ret = cosem_setUInt8(data, gwc->tokenProportion)) != 0)
                 {
                     break;
@@ -5431,7 +5604,7 @@ int cosem_getAccount(
     else if (e->index == 15)
     {
         if ((ret = cosem_setStructure(data, 3)) != 0 ||
-            //Name
+            /*Name */
             (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRING_UTF8)) != 0)
         {
             return ret;
@@ -5444,14 +5617,14 @@ int cosem_getAccount(
         }
 #else
         if ((ret = hlp_setObjectCount(object->currency.name.size, data)) != 0 ||
-            (ret = bb_set(data, (unsigned char*)object->currency.name.value, object->currency.name.size)) != 0)
+            (ret = bb_set(data, (unsigned char *)object->currency.name.value, object->currency.name.size)) != 0)
         {
             return ret;
         }
-#endif //DLMS_IGNORE_MALLOC
-        //scale
+#endif /*DLMS_IGNORE_MALLOC */
+        /*scale */
         if ((ret = cosem_setInt8(data, object->currency.scale)) != 0 ||
-            //unit
+            /*unit */
             (ret = cosem_setEnum(data, object->currency.unit)) != 0)
         {
             return ret;
@@ -5479,22 +5652,23 @@ int cosem_getAccount(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_ACCOUNT
+#endif /*DLMS_IGNORE_ACCOUNT */
 
 #ifndef DLMS_IGNORE_COMPACT_DATA
 
-//Convert compact data buffer to array of values.
+/*Convert compact data buffer to array of values. */
 int compactData_getValues(
-    dlmsSettings* settings,
-    gxByteBuffer* templateDescription,
-    gxByteBuffer* buffer,
-    variantArray* values)
+    dlmsSettings *settings,
+    gxByteBuffer *templateDescription,
+    gxByteBuffer *buffer,
+    variantArray *values)
 {
     int ret;
     gxDataInfo info;
     dlmsVARIANT tmp;
     gxByteBuffer data;
-    //If templateDescription or buffer is not given.
+    /*If templateDescription or buffer is not given. */
+    (void)settings;
     if (values == NULL || bb_size(templateDescription) == 0 || bb_size(buffer) == 0)
     {
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
@@ -5517,10 +5691,10 @@ int compactData_getValues(
 }
 
 int cosem_getCompactData(
-    dlmsSettings* settings,
-    gxValueEventArg* e)
+    dlmsSettings *settings,
+    gxValueEventArg *e)
 {
-    gxCompactData* object = (gxCompactData*)e->target;
+    gxCompactData *object = (gxCompactData *)e->target;
     int ret = 0;
     switch (e->index)
     {
@@ -5530,11 +5704,11 @@ int cosem_getCompactData(
 #ifndef DLMS_IGNORE_SERVER
             if (object->captureObjects.size != 0)
             {
-                //Some meters implment only template description and not capture objects.
-                //Then the buffer must update in svr_preRead.
+                /*Some meters implment only template description and not capture objects. */
+                /*Then the buffer must update in svr_preRead. */
                 ret = cosem_captureCompactData(settings, object);
             }
-#endif //DLMS_IGNORE_SERVER
+#endif /*DLMS_IGNORE_SERVER */
         }
         if (ret == 0)
         {
@@ -5559,11 +5733,5822 @@ int cosem_getCompactData(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_COMPACT_DATA
+#endif /*DLMS_IGNORE_COMPACT_DATA */
+
+#ifndef DLMS_IGNORE_COAP_SETUP
+int cosem_getCoAPSetup(gxValueEventArg *e)
+{
+    gxCoAPSetup *object = (gxCoAPSetup *)e->target;
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setOctetString2(e->value.byteArr, object->udpReference, 6);
+    case 3:
+        return cosem_setUInt16(e->value.byteArr, object->ackTimeout);
+    case 4:
+        return cosem_setUInt16(e->value.byteArr, object->ackRandomFactor);
+    case 5:
+        return cosem_setUInt16(e->value.byteArr, object->maxRetransmit);
+    case 6:
+        return cosem_setUInt16(e->value.byteArr, object->nStart);
+    case 7:
+        return cosem_setUInt16(e->value.byteArr, object->delayAckTimeout);
+    case 8:
+        return cosem_setUInt16(e->value.byteArr, object->exponentialBackOff);
+    case 9:
+        return cosem_setUInt16(e->value.byteArr, object->probingRate);
+    case 10:
+        return cosem_setOctetString2(e->value.byteArr, object->coAPUriPath.data, object->coAPUriPath.size);
+    case 11:
+        return cosem_setEnum(e->value.byteArr, object->transportMode);
+    case 12:
+        return cosem_setVariant(e->value.byteArr, &object->wrapperVersion);
+    case 13:
+        return cosem_setUInt8(e->value.byteArr, object->tokenLength);
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+
+#endif
+#ifndef DLMS_IGNORE_COAP_DIAGNOSTIC
+int cosem_getCoAPDiagnostic(gxValueEventArg *e)
+{
+    gxCoAPDiagnostic *object = (gxCoAPDiagnostic *)e->target;
+    int ret = 0;
+    switch (e->index)
+    {
+    case 2:
+        if ((ret = cosem_setStructure(e->value.byteArr, 10)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->messagesCounter.tx)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->messagesCounter.rx)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->messagesCounter.txResend)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->messagesCounter.txReset)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->messagesCounter.rxReset)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->messagesCounter.txAck)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->messagesCounter.rxAck)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->messagesCounter.rxDrop)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->messagesCounter.txNonPiggybacked)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->messagesCounter.maxRtxExceeded)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 3:
+        if ((ret = cosem_setStructure(e->value.byteArr, 8)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->requestResponseCounter.rxRequests)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->requestResponseCounter.txRequests)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->requestResponseCounter.rxResponse)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->requestResponseCounter.txResponse)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->requestResponseCounter.txClientError)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->requestResponseCounter.rxClientError)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->requestResponseCounter.txServerError)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->requestResponseCounter.rxServerError)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 4:
+        if ((ret = cosem_setStructure(e->value.byteArr, 3)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->btCounter.blockWiseTransferStarted)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->btCounter.blockWiseTransferCompleted)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(e->value.byteArr, object->btCounter.blockWiseTransferTimeout)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 5:
+        if ((ret = cosem_setStructure(e->value.byteArr, 2)) == 0 && (ret = cosem_setUInt8(e->value.byteArr, object->captureTime.attributeId)) == 0)
+        {
+            ret = cosem_setDateTime(e->value.byteArr, &object->captureTime.timeStamp);
+        }
+        return ret;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+
+#endif
+#ifndef DLMS_IGNORE_SMTP_SETUP
+int cosem_getSmtpSetup(gxValueEventArg *e)
+{
+    gxSmtpSetup *object = (gxSmtpSetup *)e->target;
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setUInt16(e->value.byteArr, object->serverPort);
+    case 3:
+        return cosem_setOctetString2(e->value.byteArr, object->userName.data, object->userName.size);
+    case 4:
+        return cosem_setOctetString2(e->value.byteArr, object->loginPassword.data, object->loginPassword.size);
+    case 5:
+        return cosem_setOctetString2(e->value.byteArr, object->serverAddress.data, object->serverAddress.size);
+    case 6:
+        return cosem_setOctetString2(e->value.byteArr, object->senderAddress.data, object->senderAddress.size);
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_MEASUREMENT_DATA_MONITORING
+int cosem_getMeasurementSampleSize(DLMS_DATA_TYPE type)
+{
+    switch (type)
+    {
+    case DLMS_DATA_TYPE_INT8:
+    case DLMS_DATA_TYPE_UINT8:
+        return 1;
+    case DLMS_DATA_TYPE_INT16:
+    case DLMS_DATA_TYPE_UINT16:
+        return 2;
+    case DLMS_DATA_TYPE_INT32:
+    case DLMS_DATA_TYPE_UINT32:
+        return 4;
+    case DLMS_DATA_TYPE_INT64:
+    case DLMS_DATA_TYPE_UINT64:
+        return 8;
+#ifndef DLMS_IGNORE_FLOAT32
+    case DLMS_DATA_TYPE_FLOAT32:
+        return 4;
+#endif
+#ifndef DLMS_IGNORE_FLOAT64
+    case DLMS_DATA_TYPE_FLOAT64:
+        return 8;
+#endif
+    default:
+        return 0;
+    }
+}
+
+static int cosem_getMeasurementWaveform(gxByteBuffer *bb, gxMeasurementDataMonitoring *object)
+{
+    int ret, width = cosem_getMeasurementSampleSize(object->waveformDataType);
+    if (width == 0 || object->waveformData.size % width != 0)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if ((ret = bb_setUInt8(bb, DLMS_DATA_TYPE_COMPACT_ARRAY)) != 0 ||
+        (ret = bb_setUInt8(bb, (unsigned char)object->waveformDataType)) != 0 ||
+        (ret = hlp_setObjectCount(object->waveformData.size, bb)) != 0 ||
+        (ret = bb_set(bb, object->waveformData.data, object->waveformData.size)) != 0)
+    {
+    }
+    return ret;
+}
+
+#endif /*DLMS_IGNORE_MEASUREMENT_DATA_MONITORING */
+#ifndef DLMS_IGNORE_SENSOR_MANAGER
+static int cosem_getSensorManagerRawValueActions(gxByteBuffer *bb, gxArray *list)
+{
+    int ret;
+    uint16_t pos;
+    gxSensorActionSet *it;
+    if ((ret = cosem_setArray(bb, list->size)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; pos != list->size; ++pos)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        if ((ret = arr_getByIndex(list, pos, (void **)&it, sizeof(gxSensorActionSet))) != 0)
+        {
+            return ret;
+        }
+#else
+        if ((ret = arr_getByIndex(list, pos, (void **)&it)) != 0)
+        {
+            return ret;
+        }
+#endif
+        if ((ret = cosem_setStructure(bb, 2)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setStructure(bb, 2)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setOctetString2(bb, it->actionUp.logicalName, 6)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt16(bb, it->actionUp.scriptSelector)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setStructure(bb, 2)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setOctetString2(bb, it->actionDown.logicalName, 6)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt16(bb, it->actionDown.scriptSelector)) != 0)
+        {
+            return ret;
+        }
+    }
+    return 0;
+}
+
+#endif /*DLMS_IGNORE_SENSOR_MANAGER */
+#ifndef DLMS_IGNORE_SENSOR_MANAGER
+static int cosem_getSensorManagerProcessedValueActions(gxByteBuffer *bb, gxArray *list)
+{
+    int ret;
+    uint16_t pos;
+    gxSensorActionSet *it;
+    if ((ret = cosem_setArray(bb, list->size)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; pos != list->size; ++pos)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        if ((ret = arr_getByIndex(list, pos, (void **)&it, sizeof(gxSensorActionSet))) != 0)
+        {
+            return ret;
+        }
+#else
+        if ((ret = arr_getByIndex(list, pos, (void **)&it)) != 0)
+        {
+            return ret;
+        }
+#endif
+        if ((ret = cosem_setStructure(bb, 2)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setStructure(bb, 2)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setOctetString2(bb, it->actionUp.logicalName, 6)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt16(bb, it->actionUp.scriptSelector)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setStructure(bb, 2)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setOctetString2(bb, it->actionDown.logicalName, 6)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt16(bb, it->actionDown.scriptSelector)) != 0)
+        {
+            return ret;
+        }
+    }
+    return 0;
+}
+
+#endif /*DLMS_IGNORE_SENSOR_MANAGER */
+#ifndef DLMS_IGNORE_ATTESTATION
+static int cosem_getAttestationCertificates(gxByteBuffer *bb, gxArray *list)
+{
+    int ret;
+    uint16_t pos;
+    gxAttestationCertificate *it;
+    if ((ret = cosem_setArray(bb, list->size)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; pos != list->size; ++pos)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        if ((ret = arr_getByIndex(list, pos, (void **)&it, sizeof(gxAttestationCertificate))) != 0)
+        {
+            return ret;
+        }
+#else
+        if ((ret = arr_getByIndex(list, pos, (void **)&it)) != 0)
+        {
+            return ret;
+        }
+#endif
+        if ((ret = cosem_setStructure(bb, 4)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setEnum(bb, it->certificateEntity)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setOctetString(bb, &it->serialNumber)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setOctetString(bb, &it->issuer)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setOctetString(bb, &it->subject)) != 0)
+        {
+            return ret;
+        }
+    }
+    return 0;
+}
+
+#endif /*DLMS_IGNORE_ATTESTATION */
+#ifndef DLMS_IGNORE_MEASUREMENT_DATA_MONITORING
+int cosem_getMeasurementDataMonitoring(gxValueEventArg *e)
+{
+    gxMeasurementDataMonitoring *it = (gxMeasurementDataMonitoring *)e->target;
+    gxByteBuffer *bb = e->value.byteArr;
+    int ret;
+    switch (e->index)
+    {
+    case 2:
+        if ((ret = cosem_getMeasurementWaveform(bb, it)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 3:
+        if ((ret = cosem_setUInt64(bb, &it->triggerTime)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 4:
+        if ((ret = cosem_setStructure(bb, 2)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setEnum(bb, it->triggerSource.origin)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt16(bb, it->triggerSource.cause)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 5:
+        if ((ret = cosem_setEnum(bb, it->status)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 6:
+        if ((ret = cosem_setUInt32(bb, it->samplingRate)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 7:
+        if ((ret = cosem_setUInt32(bb, it->numberOfSamplesBeforeTrigger)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 8:
+        if ((ret = cosem_setUInt32(bb, it->numberOfSamplesAfterTrigger)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 9:
+        if ((ret = cosem_setStructure(bb, 2)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setInt8(bb, it->scaler)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setEnum(bb, it->unit)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+
+#endif /*DLMS_IGNORE_MEASUREMENT_DATA_MONITORING */
+#ifndef DLMS_IGNORE_SENSOR_MANAGER
+int cosem_getSensorManager(gxValueEventArg *e)
+{
+    gxSensorManager *it = (gxSensorManager *)e->target;
+    gxByteBuffer *bb = e->value.byteArr;
+    int ret;
+    switch (e->index)
+    {
+    case 2:
+        if ((ret = cosem_setOctetString(bb, &it->serialNumber)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 3:
+        if ((ret = cosem_setOctetString(bb, &it->metrologicalIdentification)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 4:
+        if ((ret = cosem_setEnum(bb, it->outputType)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 5:
+        if ((ret = cosem_setOctetString(bb, &it->adjustmentMethod)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 6:
+        if ((ret = cosem_setEnum(bb, it->sealingMethod)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 7:
+        if ((ret = cosem_setVariant(bb, &it->rawValue)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 8:
+        if ((ret = cosem_setStructure(bb, 2)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setInt8(bb, it->scaler)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setEnum(bb, it->unit)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 9:
+        if ((ret = cosem_setVariant(bb, &it->status)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 10:
+        if ((ret = cosem_setDateTime(bb, &it->captureTime)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 11:
+        if (it->rawValueThresholds.vt == DLMS_DATA_TYPE_NONE)
+        {
+            if ((ret = cosem_setArray(bb, 0)) != 0)
+            {
+                return ret;
+            }
+        }
+        else
+        {
+            if ((ret = cosem_setVariant(bb, &it->rawValueThresholds)) != 0)
+            {
+                return ret;
+            }
+        }
+        return 0;
+    case 12:
+        if ((ret = cosem_getSensorManagerRawValueActions(bb, &it->rawValueActions)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 13:
+        if ((ret = cosem_setStructure(bb, 3)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt16(bb, it->processedValue.objectType)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setOctetString2(bb, it->processedValue.logicalName, 6)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setInt8(bb, it->processedValue.attributeIndex)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 14:
+        if (it->processedValueThresholds.vt == DLMS_DATA_TYPE_NONE)
+        {
+            if ((ret = cosem_setArray(bb, 0)) != 0)
+            {
+                return ret;
+            }
+        }
+        else
+        {
+            if ((ret = cosem_setVariant(bb, &it->processedValueThresholds)) != 0)
+            {
+                return ret;
+            }
+        }
+        return 0;
+    case 15:
+        if ((ret = cosem_getSensorManagerProcessedValueActions(bb, &it->processedValueActions)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+
+#endif /*DLMS_IGNORE_SENSOR_MANAGER */
+#ifndef DLMS_IGNORE_IEC_62055_41_ATTRIBUTES
+int cosem_getIEC6205541Attributes(gxValueEventArg *e)
+{
+    gxIEC6205541Attributes *it = (gxIEC6205541Attributes *)e->target;
+    gxByteBuffer *bb = e->value.byteArr;
+    int ret;
+    uint16_t pos;
+    switch (e->index)
+    {
+    case 2:
+        if ((ret = cosem_setStructure(bb, 3)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt32(bb, it->meterPan.issuerId)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt64(bb, &it->meterPan.decoderReferenceNumber)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt8(bb, it->meterPan.panCheckDigit)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 3:
+        if ((ret = cosem_setString2(bb, &it->commodity)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 4:
+        if ((ret = cosem_setArray(bb, (uint16_t)it->tokenCarrierTypes.size)) != 0)
+        {
+            return ret;
+        }
+        for (pos = 0; pos != it->tokenCarrierTypes.size; ++pos)
+        {
+            if ((ret = cosem_setUInt8(bb, it->tokenCarrierTypes.data[pos])) != 0)
+            {
+                return ret;
+            }
+        }
+        return 0;
+    case 5:
+        if ((ret = cosem_setUInt8(bb, it->encryptionAlgorithm)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 6:
+        if ((ret = cosem_setUInt32(bb, it->supplyGroupCode)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 7:
+        if ((ret = cosem_setUInt8(bb, it->tariffIndex)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 8:
+        if ((ret = cosem_setUInt8(bb, it->keyRevisionNumber)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 9:
+        if ((ret = cosem_setUInt8(bb, it->keyType)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 10:
+        if ((ret = cosem_setUInt8(bb, it->keyExpiryNumber)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 11:
+        if ((ret = cosem_setUInt8(bb, it->kctSupported)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 12:
+        if ((ret = cosem_setString2(bb, &it->stsCertificate)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+
+#endif /*DLMS_IGNORE_IEC_62055_41_ATTRIBUTES */
+#ifndef DLMS_IGNORE_ATTESTATION
+int cosem_getAttestation(gxValueEventArg *e)
+{
+    gxAttestation *it = (gxAttestation *)e->target;
+    gxByteBuffer *bb = e->value.byteArr;
+    int ret;
+    switch (e->index)
+    {
+    case 2:
+        if ((ret = cosem_setOctetString(bb, &it->attestationToken)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 3:
+        if ((ret = cosem_getAttestationCertificates(bb, &it->certificates)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 4:
+        if ((ret = cosem_setOctetString(bb, &it->qualificationDeclaration)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+
+#endif /*DLMS_IGNORE_ATTESTATION */
+
+#ifndef DLMS_IGNORE_ISO_IEC_14908_IDENTIFICATION
+int cosem_getIsoIec14908Identification(gxValueEventArg *e)
+{
+    gxIsoIec14908Identification *object = (gxIsoIec14908Identification *)e->target;
+    if (e->index < 2 || e->index > (6))
+    {
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setUInt8(e->value.byteArr, object->nodeId);
+    case 3:
+        return cosem_setUInt8(e->value.byteArr, object->subnetId);
+    case 4:
+        return cosem_setOctetString(e->value.byteArr, &object->domainId);
+    case 5:
+        return cosem_setOctetString(e->value.byteArr, &object->programId);
+    case 6:
+        return cosem_setOctetString(e->value.byteArr, &object->uniqueNodeId);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_PROTOCOL_SETUP
+int cosem_getIsoIec14908ProtocolSetup(gxValueEventArg *e)
+{
+    gxIsoIec14908ProtocolSetup *object = (gxIsoIec14908ProtocolSetup *)e->target;
+    if (e->index < 2 || e->index > (2))
+    {
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setUInt16(e->value.byteArr, object->inactivityTimeout);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_STATUS
+int cosem_getIsoIec14908Status(gxValueEventArg *e)
+{
+    gxIsoIec14908Status *object = (gxIsoIec14908Status *)e->target;
+    if (e->index < 2 || e->index > (11))
+    {
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setUInt16(e->value.byteArr, object->transmissionErrors);
+    case 3:
+        return cosem_setUInt16(e->value.byteArr, object->transmitTxFailure);
+    case 4:
+        return cosem_setUInt16(e->value.byteArr, object->transmitTxRetries);
+    case 5:
+        return cosem_setUInt16(e->value.byteArr, object->receiveTxFull);
+    case 6:
+        return cosem_setUInt16(e->value.byteArr, object->lostMessages);
+    case 7:
+        return cosem_setUInt16(e->value.byteArr, object->missedMessages);
+    case 8:
+        return cosem_setUInt16(e->value.byteArr, object->layer2Received);
+    case 9:
+        return cosem_setUInt16(e->value.byteArr, object->layer3Received);
+    case 10:
+        return cosem_setUInt32(e->value.byteArr, object->messagesReceived);
+    case 11:
+        return cosem_setUInt32(e->value.byteArr, object->messagesValidated);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_DIAGNOSTIC
+int cosem_getIsoIec14908Diagnostic(gxValueEventArg *e)
+{
+    gxIsoIec14908Diagnostic *object = (gxIsoIec14908Diagnostic *)e->target;
+    if (e->index < 2 || e->index > (9))
+    {
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setEnum(e->value.byteArr, object->plcSignalQualityStatus);
+    case 3:
+        return cosem_setEnum(e->value.byteArr, object->comModuleState);
+    case 4:
+        return cosem_setUInt8(e->value.byteArr, object->receivedMessageStatus);
+    case 5:
+        return cosem_setUInt16(e->value.byteArr, object->noReceiveBuffer);
+    case 6:
+        return cosem_setUInt16(e->value.byteArr, object->transmitNoData);
+    case 7:
+        return cosem_setUInt16(e->value.byteArr, object->backlogOverflows);
+    case 8:
+        return cosem_setUInt16(e->value.byteArr, object->lateAck);
+    case 9:
+        return cosem_setUInt16(e->value.byteArr, object->frequencyInvalid);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_MAC_SETUP
+int cosem_getHsplcMacSetup(gxValueEventArg *e)
+{
+    gxHsplcMacSetup *object = (gxHsplcMacSetup *)e->target;
+    if (e->index < 2 || e->index > (9))
+    {
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setUInt64(e->value.byteArr, &object->groupId);
+    case 3:
+        return cosem_setUInt64(e->value.byteArr, &object->secondaryGroupId);
+    case 4:
+        return cosem_setUInt64(e->value.byteArr, &object->stationId);
+    case 5:
+        return cosem_setUInt64(e->value.byteArr, &object->parentStationId);
+    case 6:
+        return cosem_setBoolean(e->value.byteArr, object->repeaterStatus);
+    case 7:
+        return cosem_setEnum(e->value.byteArr, object->encryptionMode);
+    case 8:
+        return cosem_setOctetString(e->value.byteArr, &object->initialEncryptionKey);
+    case 9:
+        return cosem_setBoolean(e->value.byteArr, object->rtsCts);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_CPAS_SETUP
+int cosem_getHsplcCpasSetup(gxValueEventArg *e)
+{
+    gxHsplcCpasSetup *object = (gxHsplcCpasSetup *)e->target;
+    if (e->index < 2 || e->index > (4))
+    {
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setUInt64(e->value.byteArr, &object->cpasAddress);
+    case 3:
+        return cosem_setUInt16(e->value.byteArr, object->cpasEtherType);
+    case 4:
+        return cosem_setUInt64(e->value.byteArr, &object->masterStationCpasAddress);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_IP_SSAS_SETUP
+int cosem_getHsplcIpSsasSetup(gxValueEventArg *e)
+{
+    gxHsplcIpSsasSetup *object = (gxHsplcIpSsasSetup *)e->target;
+    if (e->index < 2 || e->index > (3))
+    {
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setEnum(e->value.byteArr, object->ipHeaderCompType);
+    case 3:
+        return cosem_setUInt16(e->value.byteArr, object->ipAliveTime);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_HDLC_SSAS_SETUP
+int cosem_getHsplcHdlcSsasSetup(gxValueEventArg *e)
+{
+    gxHsplcHdlcSsasSetup *object = (gxHsplcHdlcSsasSetup *)e->target;
+    if (e->index < 2 || e->index > (2))
+    {
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setUInt64(e->value.byteArr, &object->masterStationId);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_RF_MAC_LAYER_COUNTERS
+int cosem_getG3PlcHybridRfMacLayerCounters(gxValueEventArg *e)
+{
+    gxG3PlcHybridRfMacLayerCounters *object = (gxG3PlcHybridRfMacLayerCounters *)e->target;
+    if (e->index < 2 || e->index > (9))
+    {
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setUInt32(e->value.byteArr, object->macRetryCountRf);
+    case 3:
+        return cosem_setUInt32(e->value.byteArr, object->macMultipleRetryCountRf);
+    case 4:
+        return cosem_setUInt32(e->value.byteArr, object->macTxFailCountRf);
+    case 5:
+        return cosem_setUInt32(e->value.byteArr, object->macTxSuccessCountRf);
+    case 6:
+        return cosem_setUInt32(e->value.byteArr, object->macFcsErrorCountRf);
+    case 7:
+        return cosem_setUInt32(e->value.byteArr, object->macSecurityFailureCountRf);
+    case 8:
+        return cosem_setUInt32(e->value.byteArr, object->macDuplicateFrameCountRf);
+    case 9:
+        return cosem_setUInt32(e->value.byteArr, object->macRxSuccessCountRf);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_RF_MAC_SETUP
+int plc_encodeG3PlcHybridRfMacSetup8(gxG3PlcHybridRfMacSetup *object, gxByteBuffer *bb, unsigned char filter, uint16_t address)
+{
+    int ret = 0;
+    uint16_t pos, count = 0;
+    gxHybridRfPosEntry *row;
+    for (pos = 0; pos != object->macPosTableRf.size; ++pos)
+    {
+        if ((ret = arr_getByIndex2(&object->macPosTableRf, pos, (void **)&row, sizeof(gxHybridRfPosEntry))) != 0)
+        {
+            return ret;
+        }
+        if (!filter || row->shortAddress == address)
+        {
+            ++count;
+        }
+    }
+    if ((ret = bb_setUInt8(bb, DLMS_DATA_TYPE_ARRAY)) != 0 || (ret = hlp_setObjectCount(count, bb)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; !ret && pos != object->macPosTableRf.size; ++pos)
+    {
+        if ((ret = arr_getByIndex2(&object->macPosTableRf, pos, (void **)&row, sizeof(gxHybridRfPosEntry))) != 0)
+        {
+            break;
+        }
+        if (filter && row->shortAddress != address)
+        {
+            continue;
+        }
+        if ((ret = bb_setUInt8(bb, DLMS_DATA_TYPE_STRUCTURE)) != 0 || (ret = hlp_setObjectCount(object->base.version == 0 ? 7 : 12, bb)) != 0)
+        {
+            break;
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt16(bb, row->shortAddress);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt8(bb, row->forwardLqi);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt8(bb, row->reverseLqi);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt8(bb, row->dutyCycle);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt8(bb, row->forwardTxPowerOffset);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt8(bb, row->reverseTxPowerOffset);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt8(bb, row->posValidTime);
+        }
+        if (object->base.version != 0)
+        {
+            if (!ret)
+            {
+                ret = cosem_setUInt16(bb, row->slotNumber);
+            }
+        }
+        if (object->base.version != 0)
+        {
+            if (!ret)
+            {
+                ret = cosem_setUInt8(bb, row->offset);
+            }
+        }
+        if (object->base.version != 0)
+        {
+            if (!ret)
+            {
+                ret = cosem_setUInt8(bb, row->clockDrift);
+            }
+        }
+        if (object->base.version != 0)
+        {
+            if (!ret)
+            {
+                ret = cosem_setUInt8(bb, row->timingAccuracy);
+            }
+        }
+        if (object->base.version != 0)
+        {
+            if (!ret)
+            {
+                ret = cosem_setUInt8(bb, row->reverseLqiValidTime);
+            }
+        }
+    }
+    (void)address;
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_RF_MAC_SETUP
+static int plc_writeBitsG3PlcHybridRfMacSetup(gxByteBuffer *bb, bitArray *value)
+{
+    int ret;
+    if ((ret = bb_setUInt8(bb, DLMS_DATA_TYPE_BIT_STRING)) != 0 || (ret = hlp_setObjectCount(value->size, bb)) != 0)
+    {
+        return ret;
+    }
+    return bb_set(bb, value->data, (value->size + 7) / 8);
+}
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_RF_MAC_SETUP
+int cosem_getG3PlcHybridRfMacSetup(gxValueEventArg *e)
+{
+    gxG3PlcHybridRfMacSetup *object = (gxG3PlcHybridRfMacSetup *)e->target;
+    if (e->index < 2 || e->index > (object->base.version == 0 ? 15 : 38))
+    {
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setUInt8(e->value.byteArr, object->macMaxBeRf);
+    case 3:
+        return cosem_setUInt8(e->value.byteArr, object->macMaxCsmaBackoffsRf);
+    case 4:
+        return cosem_setUInt8(e->value.byteArr, object->macMaxFrameRetriesRf);
+    case 5:
+        return cosem_setUInt8(e->value.byteArr, object->macMinBeRf);
+    case 6:
+        return cosem_setUInt32(e->value.byteArr, object->macFrameCounterRf);
+    case 7:
+        return object->base.version == 0 ? cosem_setBitString(e->value.byteArr, object->macDuplicateDetectionTtlRf, 8) : cosem_setUInt8(e->value.byteArr, object->macDuplicateDetectionTtlRf);
+    case 8:
+        return plc_encodeG3PlcHybridRfMacSetup8(object, e->value.byteArr, 0, 0);
+    case 9:
+        return cosem_setUInt8(e->value.byteArr, object->macOperatingModeRf);
+    case 10:
+        return cosem_setUInt16(e->value.byteArr, object->macChannelNumberRf);
+    case 11:
+        return cosem_setUInt8(e->value.byteArr, object->macDutyCycleUsageRf);
+    case 12:
+        return cosem_setUInt16(e->value.byteArr, object->macDutyCyclePeriodRf);
+    case 13:
+        return cosem_setUInt16(e->value.byteArr, object->macDutyCycleLimitRf);
+    case 14:
+        return cosem_setUInt8(e->value.byteArr, object->macDutyCycleThresholdRf);
+    case 15:
+        return cosem_setBoolean(e->value.byteArr, object->macDisablePhyRf);
+    case 16:
+        return cosem_setEnum(e->value.byteArr, object->macFrequencyBandRf);
+    case 17:
+        return cosem_setUInt8(e->value.byteArr, object->macTransmitAttenRf);
+    case 18:
+        return cosem_setUInt8(e->value.byteArr, object->macAdaptivePowerStepRf);
+    case 19:
+        return cosem_setUInt8(e->value.byteArr, object->macAdaptivePowerHighBoundRf);
+    case 20:
+        return cosem_setUInt8(e->value.byteArr, object->macAdaptivePowerLowBoundRf);
+    case 21:
+        return cosem_setUInt16(e->value.byteArr, object->macPosRecentEntriesRf);
+    case 22:
+        return cosem_setBoolean(e->value.byteArr, object->macHoppingEnabledRf);
+    case 23:
+        return cosem_setUInt16(e->value.byteArr, object->macBroadcastIntervalDurationRf);
+    case 24:
+        return cosem_setUInt8(e->value.byteArr, object->macBroadcastSlotDurationRf);
+    case 25:
+        return cosem_setUInt8(e->value.byteArr, object->macUnicastSlotDurationRf);
+    case 26:
+        return plc_writeBitsG3PlcHybridRfMacSetup(e->value.byteArr, &object->macExtendedBitmapRf);
+    case 27:
+        return cosem_setUInt16(e->value.byteArr, object->macBeaconRandomizationWindowLengthRf);
+    case 28:
+        return cosem_setUInt8(e->value.byteArr, object->macAdditionalChannelScanTimeRf);
+    case 29:
+        return cosem_setUInt8(e->value.byteArr, object->macMaxCcaAttemptsRetriesRf);
+    case 30:
+        return cosem_setUInt16(e->value.byteArr, object->macMinInterTxIntervalRf);
+    case 31:
+        return cosem_setUInt16(e->value.byteArr, object->macInitialRetryTimeRf);
+    case 32:
+        return cosem_setUInt16(e->value.byteArr, object->macMaximumRetryTimeRf);
+    case 33:
+        return cosem_setUInt8(e->value.byteArr, object->macMaxClockDriftRf);
+    case 34:
+        return cosem_setUInt16(e->value.byteArr, object->macFhUnicastScheduleAddressRf);
+    case 35:
+        return cosem_setUInt16(e->value.byteArr, object->macFhUnicastSlotNumberRf);
+    case 36:
+        return cosem_setUInt8(e->value.byteArr, object->macFhUnicastOffsetRf);
+    case 37:
+        return cosem_setUInt8(e->value.byteArr, object->macMinGuardTimeRf);
+    case 38:
+        return cosem_setUInt8(e->value.byteArr, object->macMaxBcastResyncWaitUnitRf);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_6LOWPAN_ADAPTATION_LAYER_SETUP
+int plc_encodeG3PlcHybrid6LoWPANAdaptationLayerSetup2(gxG3PlcHybrid6LoWPANAdaptationLayerSetup *object, gxByteBuffer *bb, unsigned char filter, uint16_t address)
+{
+    int ret = 0;
+    uint16_t pos, count = 0;
+    gxHybridRoutingTable *row;
+    for (pos = 0; pos != object->adpRoutingTable.size; ++pos)
+    {
+        if ((ret = arr_getByIndex2(&object->adpRoutingTable, pos, (void **)&row, sizeof(gxHybridRoutingTable))) != 0)
+        {
+            return ret;
+        }
+        if (!filter)
+        {
+            ++count;
+        }
+    }
+    if ((ret = bb_setUInt8(bb, DLMS_DATA_TYPE_ARRAY)) != 0 || (ret = hlp_setObjectCount(count, bb)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; !ret && pos != object->adpRoutingTable.size; ++pos)
+    {
+        if ((ret = arr_getByIndex2(&object->adpRoutingTable, pos, (void **)&row, sizeof(gxHybridRoutingTable))) != 0)
+        {
+            break;
+        }
+        if ((ret = bb_setUInt8(bb, DLMS_DATA_TYPE_STRUCTURE)) != 0 || (ret = hlp_setObjectCount(object->base.version == 0 ? 7 : 8, bb)) != 0)
+        {
+            break;
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt16(bb, row->destinationAddress);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt16(bb, row->nextHopAddress);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt16(bb, row->routeCost);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt8(bb, row->hopCount);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt8(bb, row->weakLinkCount);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt16(bb, row->validTime);
+        }
+        if (!ret)
+        {
+            ret = cosem_setEnum(bb, row->mediaType);
+        }
+        if (object->base.version != 0)
+        {
+            if (!ret)
+            {
+                ret = cosem_setBoolean(bb, row->isRouter);
+            }
+        }
+    }
+    (void)address;
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_6LOWPAN_ADAPTATION_LAYER_SETUP
+int plc_encodeG3PlcHybrid6LoWPANAdaptationLayerSetup3(gxG3PlcHybrid6LoWPANAdaptationLayerSetup *object, gxByteBuffer *bb, unsigned char filter, uint16_t address)
+{
+    int ret = 0;
+    uint16_t pos, count = 0;
+    gxHybridBlacklistEntry *row;
+    for (pos = 0; pos != object->adpBlacklistTable.size; ++pos)
+    {
+        if ((ret = arr_getByIndex2(&object->adpBlacklistTable, pos, (void **)&row, sizeof(gxHybridBlacklistEntry))) != 0)
+        {
+            return ret;
+        }
+        if (!filter)
+        {
+            ++count;
+        }
+    }
+    if ((ret = bb_setUInt8(bb, DLMS_DATA_TYPE_ARRAY)) != 0 || (ret = hlp_setObjectCount(count, bb)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; !ret && pos != object->adpBlacklistTable.size; ++pos)
+    {
+        if ((ret = arr_getByIndex2(&object->adpBlacklistTable, pos, (void **)&row, sizeof(gxHybridBlacklistEntry))) != 0)
+        {
+            break;
+        }
+        if ((ret = bb_setUInt8(bb, DLMS_DATA_TYPE_STRUCTURE)) != 0 || (ret = hlp_setObjectCount(3, bb)) != 0)
+        {
+            break;
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt16(bb, row->blacklistedNeighbourAddress);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt16(bb, row->validTime);
+        }
+        if (!ret)
+        {
+            ret = cosem_setEnum(bb, row->mediaType);
+        }
+    }
+    (void)address;
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_6LOWPAN_ADAPTATION_LAYER_SETUP
+int plc_encodeG3PlcHybrid6LoWPANAdaptationLayerSetup6(gxG3PlcHybrid6LoWPANAdaptationLayerSetup *object, gxByteBuffer *bb, unsigned char filter, uint16_t address)
+{
+    int ret = 0;
+    uint16_t pos, count = 0;
+    gxHybridRoutingConfiguration *row;
+    for (pos = 0; pos != object->adpRoutingConfigurationRf.size; ++pos)
+    {
+        if ((ret = arr_getByIndex2(&object->adpRoutingConfigurationRf, pos, (void **)&row, sizeof(gxHybridRoutingConfiguration))) != 0)
+        {
+            return ret;
+        }
+        if (!filter)
+        {
+            ++count;
+        }
+    }
+    if ((ret = bb_setUInt8(bb, DLMS_DATA_TYPE_ARRAY)) != 0 || (ret = hlp_setObjectCount(count, bb)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; !ret && pos != object->adpRoutingConfigurationRf.size; ++pos)
+    {
+        if ((ret = arr_getByIndex2(&object->adpRoutingConfigurationRf, pos, (void **)&row, sizeof(gxHybridRoutingConfiguration))) != 0)
+        {
+            break;
+        }
+        if ((ret = bb_setUInt8(bb, DLMS_DATA_TYPE_STRUCTURE)) != 0 || (ret = hlp_setObjectCount(4, bb)) != 0)
+        {
+            break;
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt8(bb, row->kq);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt8(bb, row->kh);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt8(bb, row->krt);
+        }
+        if (!ret)
+        {
+            ret = cosem_setUInt8(bb, row->kdc);
+        }
+    }
+    (void)address;
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_6LOWPAN_ADAPTATION_LAYER_SETUP
+int cosem_getG3PlcHybrid6LoWPANAdaptationLayerSetup(gxValueEventArg *e)
+{
+    gxG3PlcHybrid6LoWPANAdaptationLayerSetup *object = (gxG3PlcHybrid6LoWPANAdaptationLayerSetup *)e->target;
+    if (e->index < 2 || e->index > (object->base.version == 0 ? 7 : 19))
+    {
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+    switch (e->index)
+    {
+    case 2:
+        return plc_encodeG3PlcHybrid6LoWPANAdaptationLayerSetup2(object, e->value.byteArr, 0, 0);
+    case 3:
+        return plc_encodeG3PlcHybrid6LoWPANAdaptationLayerSetup3(object, e->value.byteArr, 0, 0);
+    case 4:
+        return cosem_setUInt8(e->value.byteArr, object->adpLowLqiValueRf);
+    case 5:
+        return cosem_setUInt8(e->value.byteArr, object->adpHighLqiValueRf);
+    case 6:
+        return plc_encodeG3PlcHybrid6LoWPANAdaptationLayerSetup6(object, e->value.byteArr, 0, 0);
+    case 7:
+        return cosem_setBoolean(e->value.byteArr, object->adpUseBackupMedia);
+    case 8:
+        return cosem_setUInt8(e->value.byteArr, object->adpWeakLqiValueRf);
+    case 9:
+        return cosem_setUInt8(e->value.byteArr, object->adpTrickleLqiThresholdLowRf);
+    case 10:
+        return cosem_setUInt16(e->value.byteArr, object->adpDelayLowLqiRf);
+    case 11:
+        return cosem_setUInt16(e->value.byteArr, object->adpDelayHighLqiRf);
+    case 12:
+        return cosem_setUInt8(e->value.byteArr, object->adpRreqJitterLowLqiRf);
+    case 13:
+        return cosem_setUInt8(e->value.byteArr, object->adpRreqJitterHighLqiRf);
+    case 14:
+        return cosem_setUInt16(e->value.byteArr, object->adpClusterTrickleIRf);
+    case 15:
+        return cosem_setUInt8(e->value.byteArr, object->adpClusterTrickleKRf);
+    case 16:
+        return cosem_setUInt8(e->value.byteArr, object->adpClusterMinLqiRf);
+    case 17:
+        return cosem_setBoolean(e->value.byteArr, object->adpLastGasp);
+    case 18:
+        return cosem_setUInt8(e->value.byteArr, object->adpProbingInterval);
+    case 19:
+        return cosem_setUInt8(e->value.byteArr, object->adpTrickleLqiThresholdHighRf);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+
+#if !defined(DLMS_IGNORE_WI_SUN_SETUP) || !defined(DLMS_IGNORE_WI_SUN_DIAGNOSTIC) || !defined(DLMS_IGNORE_RPL_DIAGNOSTIC) || !defined(DLMS_IGNORE_MPL_DIAGNOSTIC) || !defined(DLMS_IGNORE_ZIG_BEE_TUNNEL_SETUP) || !defined(DLMS_IGNORE_SCHC_LPWAN_SETUP) || !defined(DLMS_IGNORE_SCHC_LPWAN_DIAGNOSTIC) || !defined(DLMS_IGNORE_LORA_WAN_SETUP) || !defined(DLMS_IGNORE_LORA_WAN_DIAGNOSTIC)
+
+static int gxnet_skipDescription(gxByteBuffer *b, unsigned int depth)
+{
+    unsigned char t;
+    uint16_t n, pos;
+    int ret;
+    if (depth > 32 || (ret = bb_getUInt8(b, &t)) != 0)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (t == 1)
+    {
+        if ((ret = bb_getUInt16(b, &n)) != 0)
+        {
+            return ret;
+        }
+        return gxnet_skipDescription(b, depth + 1);
+    }
+    if (t == 2)
+    {
+        if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+        {
+            return ret;
+        }
+        for (pos = 0; pos != n; ++pos)
+        {
+            if ((ret = gxnet_skipDescription(b, depth + 1)) != 0)
+            {
+                return ret;
+            }
+        }
+    }
+    else if (t != 0 && t != 3 && t != 4 && t != 5 && t != 6 && t != 9 && t != 10 && t != 12 && t != 13 && t != 15 && t != 16 && t != 17 && t != 18 && t != 20 && t != 21 && t != 22 && t != 23 && t != 24 && t != 25 && t != 26 && t != 27)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    return 0;
+}
+static int gxnet_skip(gxByteBuffer *b, unsigned int depth)
+{
+    unsigned char t;
+    uint16_t n, pos;
+    unsigned long len = 0;
+    int ret;
+    if (depth > 32 || (ret = bb_getUInt8(b, &t)) != 0)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    switch (t)
+    {
+    case 0:
+        break;
+    case 1:
+    case 2:
+        if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+        {
+            return ret;
+        }
+        for (pos = 0; pos != n; ++pos)
+        {
+            if ((ret = gxnet_skip(b, depth + 1)) != 0)
+            {
+                return ret;
+            }
+        }
+        return 0;
+    case 19:
+        if ((ret = gxnet_skipDescription(b, depth + 1)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+        {
+            return ret;
+        }
+        len = n;
+        break;
+    case 4:
+        if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+        {
+            return ret;
+        }
+        len = (n + 7ul) / 8;
+        break;
+    case 9:
+    case 10:
+    case 12:
+        if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+        {
+            return ret;
+        }
+        len = n;
+        break;
+    case 3:
+    case 13:
+    case 15:
+    case 17:
+    case 22:
+    case 28:
+    case 31:
+        len = 1;
+        break;
+    case 16:
+    case 18:
+    case 29:
+    case 32:
+        len = 2;
+        break;
+    case 5:
+    case 6:
+    case 23:
+    case 27:
+    case 30:
+    case 33:
+        len = 4;
+        break;
+    case 20:
+    case 21:
+    case 24:
+        len = 8;
+        break;
+    case 25:
+        len = 12;
+        break;
+    case 26:
+        len = 5;
+        break;
+    default:
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if (len > bb_available(b))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    b->position += len;
+    return 0;
+}
+static int gxnet_copy(gxByteBuffer *dest, gxByteBuffer *b, unsigned long start, unsigned long size, unsigned char apply)
+{
+    if (dest != NULL)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        if (size > bb_getCapacity(dest))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#else
+        if (bb_isAttached(dest) && size > bb_getCapacity(dest))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#endif
+        if (apply)
+        {
+            bb_empty(dest);
+            return bb_set(dest, b->data + start, size);
+        }
+    }
+    return 0;
+}
+static int gxnet_readBytes(gxByteBuffer *b, gxByteBuffer *dest, unsigned char type, unsigned char apply)
+{
+    int ret;
+    unsigned char t;
+    uint16_t n;
+    if ((ret = bb_getUInt8(b, &t)) != 0 || t != type)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+    {
+        return ret;
+    }
+    if (n > b->size - b->position)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    ret = gxnet_copy(dest, b, b->position, n, apply);
+    b->position += n;
+    return ret;
+}
+static int gxnet_readRaw(gxByteBuffer *b, gxByteBuffer *dest, unsigned char apply)
+{
+    unsigned long start = b->position;
+    int ret = gxnet_skip(b, 0);
+    if (ret == 0)
+    {
+        ret = gxnet_copy(dest, b, start, b->position - start, apply);
+    }
+    return ret;
+}
+static int gxnet_writeBits(gxByteBuffer *b, bitArray *value)
+{
+    int ret;
+    if ((ret = bb_setUInt8(b, DLMS_DATA_TYPE_BIT_STRING)) != 0 || (ret = hlp_setObjectCount(value->size, b)) != 0)
+    {
+        return ret;
+    }
+    return bb_set(b, value->data, ba_getByteCount(value->size));
+}
+static int gxnet_readBits(gxByteBuffer *b, bitArray *dest, unsigned char apply)
+{
+    unsigned char t;
+    uint16_t n;
+    int ret;
+    if ((ret = bb_getUInt8(b, &t)) != 0 || t != DLMS_DATA_TYPE_BIT_STRING)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+    {
+        return ret;
+    }
+    if (ba_getByteCount(n) > b->size - b->position)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (dest != NULL)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        if (n > ba_getCapacity(dest))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#else
+        if (ba_isAttached(dest) && n > ba_getCapacity(dest))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#endif
+        if (apply && (ret = ba_copy(dest, b->data + b->position, n)) != 0)
+        {
+            return ret;
+        }
+    }
+    b->position += ba_getByteCount(n);
+    return 0;
+}
+static int gxnet_readVersion(gxByteBuffer *b, gxNetworkVersion *dest, unsigned char apply)
+{
+    unsigned char t;
+    int ret;
+    if (b->position == b->size)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    t = b->data[b->position];
+    if (t != DLMS_DATA_TYPE_OCTET_STRING && t != DLMS_DATA_TYPE_STRING)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    ret = gxnet_readBytes(b, dest == NULL ? NULL : &dest->value, t, apply);
+    if (ret == 0 && apply)
+    {
+        dest->type = t;
+    }
+    return ret;
+}
+static int gxnet_writeVersion(gxByteBuffer *b, gxNetworkVersion *value)
+{
+    int ret;
+    unsigned char t = value->type == 0 ? DLMS_DATA_TYPE_OCTET_STRING : value->type;
+    if (t != DLMS_DATA_TYPE_OCTET_STRING && t != DLMS_DATA_TYPE_STRING)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if ((ret = bb_setUInt8(b, t)) != 0 || (ret = hlp_setObjectCount(value->value.size, b)) != 0)
+    {
+        return ret;
+    }
+    return bb_set(b, value->value.data, value->value.size);
+}
+
+#endif
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+static int gxnet_writeWiSunChannelPlan(gxByteBuffer *b, gxWiSunChannelPlan *object);
+static int gxnet_readWiSunChannelPlan(gxByteBuffer *b, gxWiSunChannelPlan *object, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+static int gxnet_writeWiSunChannelRange(gxByteBuffer *b, gxWiSunChannelRange *object);
+static int gxnet_readWiSunChannelRange(gxByteBuffer *b, gxWiSunChannelRange *object, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+static int gxnet_writeWiSunExcludedChannels(gxByteBuffer *b, gxWiSunExcludedChannels *object);
+static int gxnet_readWiSunExcludedChannels(gxByteBuffer *b, gxWiSunExcludedChannels *object, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+static int gxnet_writeWiSunChannelExclusions(gxByteBuffer *b, gxWiSunChannelExclusions *object);
+static int gxnet_readWiSunChannelExclusions(gxByteBuffer *b, gxWiSunChannelExclusions *object, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+static int gxnet_writeWiSunInterface(gxByteBuffer *b, gxWiSunInterface *object);
+static int gxnet_readWiSunInterface(gxByteBuffer *b, gxWiSunInterface *object, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+static int gxnet_writeWiSunNeighbour(gxByteBuffer *b, gxWiSunNeighbour *object);
+static int gxnet_readWiSunNeighbour(gxByteBuffer *b, gxWiSunNeighbour *object, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+static int gxnet_writeWiSunTransmission(gxByteBuffer *b, gxWiSunTransmission *object);
+static int gxnet_readWiSunTransmission(gxByteBuffer *b, gxWiSunTransmission *object, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+static int gxnet_writeSchcFieldDescriptor(gxByteBuffer *b, gxSchcFieldDescriptor *object);
+static int gxnet_readSchcFieldDescriptor(gxByteBuffer *b, gxSchcFieldDescriptor *object, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+static int gxnet_writeSchcCompressionRule(gxByteBuffer *b, gxSchcCompressionRule *object);
+static int gxnet_readSchcCompressionRule(gxByteBuffer *b, gxSchcCompressionRule *object, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+static int gxnet_writeSchcFragmentationRule(gxByteBuffer *b, gxSchcFragmentationRule *object);
+static int gxnet_readSchcFragmentationRule(gxByteBuffer *b, gxSchcFragmentationRule *object, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+static int gxnet_writeSchcFragmentationParameters(gxByteBuffer *b, gxSchcFragmentationParameters *object);
+static int gxnet_readSchcFragmentationParameters(gxByteBuffer *b, gxSchcFragmentationParameters *object, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_SETUP
+static int gxnet_writeLoRaWanDeviceOperation(gxByteBuffer *b, gxLoRaWanDeviceOperation *object);
+static int gxnet_readLoRaWanDeviceOperation(gxByteBuffer *b, gxLoRaWanDeviceOperation *object, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_SETUP
+static int gxnet_writeLoRaWanModemVersions(gxByteBuffer *b, gxLoRaWanModemVersions *object);
+static int gxnet_readLoRaWanModemVersions(gxByteBuffer *b, gxLoRaWanModemVersions *object, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_SETUP
+static int gxnet_writeLoRaWanMulticastParameters(gxByteBuffer *b, gxLoRaWanMulticastParameters *object);
+static int gxnet_readLoRaWanMulticastParameters(gxByteBuffer *b, gxLoRaWanMulticastParameters *object, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+
+static int gxnet_writeArrayWiSunChannelRange(gxByteBuffer *b, gxArray *arr);
+static int gxnet_readArrayWiSunChannelRange(gxByteBuffer *b, gxArray *arr, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+
+static int gxnet_writeArrayWiSunInterface(gxByteBuffer *b, gxArray *arr);
+static int gxnet_readArrayWiSunInterface(gxByteBuffer *b, gxArray *arr, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+
+static int gxnet_writeArrayWiSunNeighbour(gxByteBuffer *b, gxArray *arr);
+static int gxnet_readArrayWiSunNeighbour(gxByteBuffer *b, gxArray *arr, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+
+static int gxnet_writeArrayWiSunTransmission(gxByteBuffer *b, gxArray *arr);
+static int gxnet_readArrayWiSunTransmission(gxByteBuffer *b, gxArray *arr, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+
+static int gxnet_writeArraySchcFieldDescriptor(gxByteBuffer *b, gxArray *arr);
+static int gxnet_readArraySchcFieldDescriptor(gxByteBuffer *b, gxArray *arr, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+
+static int gxnet_writeArraySchcFragmentationRule(gxByteBuffer *b, gxArray *arr);
+static int gxnet_readArraySchcFragmentationRule(gxByteBuffer *b, gxArray *arr, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+
+static int gxnet_writeArraySchcCompressionRule(gxByteBuffer *b, gxArray *arr);
+static int gxnet_readArraySchcCompressionRule(gxByteBuffer *b, gxArray *arr, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_SETUP
+
+static int gxnet_writeArrayLoRaWanMulticastParameters(gxByteBuffer *b, gxArray *arr);
+static int gxnet_readArrayLoRaWanMulticastParameters(gxByteBuffer *b, gxArray *arr, unsigned char apply);
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+
+static int gxnet_writeWiSunChannelPlan(gxByteBuffer *b, gxWiSunChannelPlan *object)
+{
+    int ret;
+    if ((ret = cosem_setStructure(b, 2)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->regulatoryDomainIdentifier)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->operatingClassDesignator)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+static int gxnet_readWiSunChannelPlan(gxByteBuffer *b, gxWiSunChannelPlan *object, unsigned char apply)
+{
+    int ret;
+    if ((ret = cosem_checkStructure(b, 2)) != 0)
+    {
+        return ret;
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->regulatoryDomainIdentifier = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->operatingClassDesignator = v;
+        }
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+
+static int gxnet_writeWiSunChannelRange(gxByteBuffer *b, gxWiSunChannelRange *object)
+{
+    int ret;
+    if ((ret = cosem_setStructure(b, 2)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt16(b, object->startChannelNumber)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt16(b, object->endChannelNumber)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+static int gxnet_readWiSunChannelRange(gxByteBuffer *b, gxWiSunChannelRange *object, unsigned char apply)
+{
+    int ret;
+    if ((ret = cosem_checkStructure(b, 2)) != 0)
+    {
+        return ret;
+    }
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->startChannelNumber = v;
+        }
+    }
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->endChannelNumber = v;
+        }
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+
+static int gxnet_writeWiSunExcludedChannels(gxByteBuffer *b, gxWiSunExcludedChannels *object)
+{
+    int ret;
+    if (object->type == DLMS_DATA_TYPE_NONE)
+    {
+        return bb_setUInt8(b, DLMS_DATA_TYPE_NONE);
+    }
+    if (object->type == DLMS_DATA_TYPE_BIT_STRING)
+    {
+        return gxnet_writeBits(b, &object->mask);
+    }
+    if (object->type != DLMS_DATA_TYPE_STRUCTURE || object->ranges.size > 127)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if ((ret = cosem_setStructure(b, 2)) != 0 || (ret = cosem_setInt8(b, (signed char)object->ranges.size)) != 0)
+    {
+        return ret;
+    }
+    return gxnet_writeArrayWiSunChannelRange(b, &object->ranges);
+}
+static int gxnet_readWiSunExcludedChannels(gxByteBuffer *b, gxWiSunExcludedChannels *object, unsigned char apply)
+{
+    int ret = 0;
+    signed char count;
+    unsigned char t;
+    unsigned long pos;
+    if (b->position == b->size)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    t = b->data[b->position];
+    if (t == DLMS_DATA_TYPE_NONE)
+    {
+        ++b->position;
+    }
+    else if (t == DLMS_DATA_TYPE_BIT_STRING)
+    {
+        ret = gxnet_readBits(b, object == NULL ? NULL : &object->mask, apply);
+    }
+    else if (t == DLMS_DATA_TYPE_STRUCTURE)
+    {
+        if ((ret = cosem_checkStructure(b, 2)) != 0 || (ret = cosem_getInt8(b, &count)) != 0)
+        {
+            return ret;
+        }
+        pos = b->position;
+        ret = gxnet_readArrayWiSunChannelRange(b, object == NULL ? NULL : &object->ranges, apply);
+        if (ret == 0)
+        {
+            uint16_t n;
+            gxByteBuffer tmp = *b;
+            tmp.position = pos + 1;
+            if ((ret = hlp_getObjectCount2(&tmp, &n)) != 0 || count < 0 || n != (uint16_t)count)
+            {
+                return DLMS_ERROR_CODE_UNMATCH_TYPE;
+            }
+        }
+    }
+    else
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if (ret == 0 && apply)
+    {
+        object->type = t;
+    }
+    return ret;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+
+static int gxnet_writeWiSunChannelExclusions(gxByteBuffer *b, gxWiSunChannelExclusions *object)
+{
+    int ret;
+    if ((ret = cosem_setStructure(b, 2)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt16(b, object->numberOfChannels)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_writeBits(b, &object->excludedChannels)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+static int gxnet_readWiSunChannelExclusions(gxByteBuffer *b, gxWiSunChannelExclusions *object, unsigned char apply)
+{
+    int ret;
+    if ((ret = cosem_checkStructure(b, 2)) != 0)
+    {
+        return ret;
+    }
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->numberOfChannels = v;
+        }
+    }
+    if ((ret = gxnet_readBits(b, (object == NULL ? NULL : &object->excludedChannels), apply)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+
+int gxnet_getWiSunSetup(gxWiSunSetup *object, unsigned char index, gxByteBuffer *b)
+{
+    switch (index)
+    {
+    case 2:
+        return cosem_setOctetString(b, &object->networkName);
+    case 3:
+        return cosem_setEnum(b, object->routingMethod);
+    case 4:
+        return cosem_setUInt16(b, object->panId);
+    case 5:
+        return cosem_setUInt8(b, object->discoveryMinimumInterval);
+    case 6:
+        return cosem_setUInt8(b, object->discoveryMaximumInterval);
+    case 7:
+        return cosem_setUInt8(b, object->dataMessageMinimumInterval);
+    case 8:
+        return cosem_setUInt8(b, object->dataMessageMaximumInterval);
+    case 9:
+        return cosem_setUInt8(b, object->defaultDioIntervalMinimum);
+    case 10:
+        return cosem_setUInt8(b, object->defaultDioIntervalDoublings);
+    case 11:
+        return gxnet_writeWiSunChannelPlan(b, &object->channelPlan);
+    case 12:
+        return cosem_setEnum(b, object->channelFunction);
+    case 13:
+        return gxnet_writeWiSunExcludedChannels(b, &object->excludedChannels);
+    case 14:
+        return cosem_setEnum(b, object->joinState);
+    case 15:
+        return gxnet_writeWiSunChannelExclusions(b, &object->regulatoryChannelExclusions);
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+static int gxnet_readWiSunSetup(gxByteBuffer *b, gxWiSunSetup *object, unsigned char index, unsigned char apply)
+{
+    int ret;
+    switch (index)
+    {
+    case 2:
+        if ((ret = gxnet_readBytes(b, (object == NULL ? NULL : &object->networkName), DLMS_DATA_TYPE_OCTET_STRING, apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 3:
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->routingMethod = v;
+        }
+    }
+        return 0;
+    case 4:
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->panId = v;
+        }
+    }
+        return 0;
+    case 5:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->discoveryMinimumInterval = v;
+        }
+    }
+        return 0;
+    case 6:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->discoveryMaximumInterval = v;
+        }
+    }
+        return 0;
+    case 7:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->dataMessageMinimumInterval = v;
+        }
+    }
+        return 0;
+    case 8:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->dataMessageMaximumInterval = v;
+        }
+    }
+        return 0;
+    case 9:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->defaultDioIntervalMinimum = v;
+        }
+    }
+        return 0;
+    case 10:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->defaultDioIntervalDoublings = v;
+        }
+    }
+        return 0;
+    case 11:
+        if ((ret = gxnet_readWiSunChannelPlan(b, (object == NULL ? NULL : &object->channelPlan), apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 12:
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->channelFunction = v;
+        }
+    }
+        return 0;
+    case 13:
+        if ((ret = gxnet_readWiSunExcludedChannels(b, (object == NULL ? NULL : &object->excludedChannels), apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 14:
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->joinState = v;
+        }
+    }
+        return 0;
+    case 15:
+        if ((ret = gxnet_readWiSunChannelExclusions(b, (object == NULL ? NULL : &object->regulatoryChannelExclusions), apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+int gxnet_setWiSunSetup(gxWiSunSetup *object, unsigned char index, gxByteBuffer *b)
+{
+    int ret;
+    gxByteBuffer check = *b;
+    if ((ret = gxnet_readWiSunSetup(&check, object, index, 0)) != 0)
+    {
+        return ret;
+    }
+    return gxnet_readWiSunSetup(b, object, index, 1);
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+
+static int gxnet_writeWiSunInterface(gxByteBuffer *b, gxWiSunInterface *object)
+{
+    int ret;
+    if ((ret = cosem_setStructure(b, 12)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setOctetString(b, &object->description)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setOctetString(b, &object->physicalAddress)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->inOctets)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->inUnicastPackets)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->inNonUnicastPackets)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->inErrors)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->inUnknownProtocols)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->outOctets)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->outUnicastPackets)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->outNonUnicastPackets)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->outErrors)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->outQueueLength)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+static int gxnet_readWiSunInterface(gxByteBuffer *b, gxWiSunInterface *object, unsigned char apply)
+{
+    int ret;
+    if ((ret = cosem_checkStructure(b, 12)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_readBytes(b, (object == NULL ? NULL : &object->description), DLMS_DATA_TYPE_OCTET_STRING, apply)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_readBytes(b, (object == NULL ? NULL : &object->physicalAddress), DLMS_DATA_TYPE_OCTET_STRING, apply)) != 0)
+    {
+        return ret;
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->inOctets = v;
+        }
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->inUnicastPackets = v;
+        }
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->inNonUnicastPackets = v;
+        }
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->inErrors = v;
+        }
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->inUnknownProtocols = v;
+        }
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->outOctets = v;
+        }
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->outUnicastPackets = v;
+        }
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->outNonUnicastPackets = v;
+        }
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->outErrors = v;
+        }
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->outQueueLength = v;
+        }
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+
+static int gxnet_writeWiSunNeighbour(gxByteBuffer *b, gxWiSunNeighbour *object)
+{
+    int ret;
+    if ((ret = cosem_setStructure(b, 5)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setOctetString(b, &object->neighbourId)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setEnum(b, object->neighbourType)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->deviceRank)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt16(b, object->rssi)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->etxToParent)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+static int gxnet_readWiSunNeighbour(gxByteBuffer *b, gxWiSunNeighbour *object, unsigned char apply)
+{
+    int ret;
+    if ((ret = cosem_checkStructure(b, 5)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_readBytes(b, (object == NULL ? NULL : &object->neighbourId), DLMS_DATA_TYPE_OCTET_STRING, apply)) != 0)
+    {
+        return ret;
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->neighbourType = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->deviceRank = v;
+        }
+    }
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->rssi = v;
+        }
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->etxToParent = v;
+        }
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+
+static int gxnet_writeWiSunTransmission(gxByteBuffer *b, gxWiSunTransmission *object)
+{
+    int ret;
+    if ((ret = cosem_setStructure(b, 4)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setOctetString(b, &object->neighbourId)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->numberOfReceptions)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->numberOfSuccessfulTransmissions)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->numberOfFailedTransmissions)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+static int gxnet_readWiSunTransmission(gxByteBuffer *b, gxWiSunTransmission *object, unsigned char apply)
+{
+    int ret;
+    if ((ret = cosem_checkStructure(b, 4)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_readBytes(b, (object == NULL ? NULL : &object->neighbourId), DLMS_DATA_TYPE_OCTET_STRING, apply)) != 0)
+    {
+        return ret;
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->numberOfReceptions = v;
+        }
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->numberOfSuccessfulTransmissions = v;
+        }
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->numberOfFailedTransmissions = v;
+        }
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+
+int gxnet_getWiSunDiagnostic(gxWiSunDiagnostic *object, unsigned char index, gxByteBuffer *b)
+{
+    switch (index)
+    {
+    case 2:
+        return cosem_setOctetString(b, &object->systemDescription);
+    case 3:
+        return cosem_setInt8(b, object->interfaceNumber);
+    case 4:
+        return gxnet_writeArrayWiSunInterface(b, &object->interfaceTable);
+    case 5:
+        return gxnet_writeArrayWiSunNeighbour(b, &object->neighbourTableInformation);
+    case 6:
+        return gxnet_writeArrayWiSunTransmission(b, &object->transmissionInformation);
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+static int gxnet_readWiSunDiagnostic(gxByteBuffer *b, gxWiSunDiagnostic *object, unsigned char index, unsigned char apply)
+{
+    int ret;
+    switch (index)
+    {
+    case 2:
+        if ((ret = gxnet_readBytes(b, (object == NULL ? NULL : &object->systemDescription), DLMS_DATA_TYPE_OCTET_STRING, apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 3:
+    {
+        signed char v;
+        if ((ret = cosem_getInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->interfaceNumber = v;
+        }
+    }
+        return 0;
+    case 4:
+        if ((ret = gxnet_readArrayWiSunInterface(b, (object == NULL ? NULL : &object->interfaceTable), apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 5:
+        if ((ret = gxnet_readArrayWiSunNeighbour(b, (object == NULL ? NULL : &object->neighbourTableInformation), apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 6:
+        if ((ret = gxnet_readArrayWiSunTransmission(b, (object == NULL ? NULL : &object->transmissionInformation), apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+int gxnet_setWiSunDiagnostic(gxWiSunDiagnostic *object, unsigned char index, gxByteBuffer *b)
+{
+    int ret;
+    gxByteBuffer check = *b;
+    if ((ret = gxnet_readWiSunDiagnostic(&check, object, index, 0)) != 0)
+    {
+        return ret;
+    }
+    return gxnet_readWiSunDiagnostic(b, object, index, 1);
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_RPL_DIAGNOSTIC
+
+int gxnet_getRplDiagnostic(gxRplDiagnostic *object, unsigned char index, gxByteBuffer *b)
+{
+    switch (index)
+    {
+    case 2:
+        return cosem_setUInt8(b, object->rplInstanceId);
+    case 3:
+        return cosem_setUInt8(b, object->dodagVersionNumber);
+    case 4:
+        return cosem_setInt16(b, object->dodagRank);
+    case 5:
+        return cosem_setBoolean(b, object->grounded);
+    case 6:
+        return cosem_setEnum(b, object->modeOfOperation);
+    case 7:
+        return cosem_setUInt8(b, object->dodagPreference);
+    case 8:
+        return cosem_setUInt8(b, object->dodagDestinationAdvertisementTriggerSequenceNumber);
+    case 9:
+        return cosem_setOctetString(b, &object->dodagId);
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+static int gxnet_readRplDiagnostic(gxByteBuffer *b, gxRplDiagnostic *object, unsigned char index, unsigned char apply)
+{
+    int ret;
+    switch (index)
+    {
+    case 2:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->rplInstanceId = v;
+        }
+    }
+        return 0;
+    case 3:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->dodagVersionNumber = v;
+        }
+    }
+        return 0;
+    case 4:
+    {
+        int16_t v;
+        if ((ret = cosem_getInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->dodagRank = v;
+        }
+    }
+        return 0;
+    case 5:
+    {
+        unsigned char v;
+        if ((ret = cosem_getBoolean(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->grounded = v;
+        }
+    }
+        return 0;
+    case 6:
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->modeOfOperation = v;
+        }
+    }
+        return 0;
+    case 7:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->dodagPreference = v;
+        }
+    }
+        return 0;
+    case 8:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->dodagDestinationAdvertisementTriggerSequenceNumber = v;
+        }
+    }
+        return 0;
+    case 9:
+        if ((ret = gxnet_readBytes(b, (object == NULL ? NULL : &object->dodagId), DLMS_DATA_TYPE_OCTET_STRING, apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+int gxnet_setRplDiagnostic(gxRplDiagnostic *object, unsigned char index, gxByteBuffer *b)
+{
+    int ret;
+    gxByteBuffer check = *b;
+    if ((ret = gxnet_readRplDiagnostic(&check, object, index, 0)) != 0)
+    {
+        return ret;
+    }
+    return gxnet_readRplDiagnostic(b, object, index, 1);
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_MPL_DIAGNOSTIC
+
+int gxnet_getMplDiagnostic(gxMplDiagnostic *object, unsigned char index, gxByteBuffer *b)
+{
+    switch (index)
+    {
+    case 2:
+        return cosem_setBoolean(b, object->proactiveForwarding);
+    case 3:
+        return cosem_setUInt8(b, object->z);
+    case 4:
+        return cosem_setUInt8(b, object->timeUnit);
+    case 5:
+        return cosem_setUInt16(b, object->seedEntryLifetime);
+    case 6:
+        return cosem_setUInt8(b, object->dataMessageK);
+    case 7:
+        return cosem_setUInt16(b, object->dataMessageMinimumInterval);
+    case 8:
+        return cosem_setUInt8(b, object->dataMessageMaximumInterval);
+    case 9:
+        return cosem_setUInt16(b, object->dataMessageTimerExpirations);
+    case 10:
+        return cosem_setUInt8(b, object->controlMessageK);
+    case 11:
+        return cosem_setUInt16(b, object->controlMessageMinimumInterval);
+    case 12:
+        return cosem_setUInt8(b, object->controlMessageMaximumInterval);
+    case 13:
+        return cosem_setUInt16(b, object->controlMessageTimerExpirations);
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+static int gxnet_readMplDiagnostic(gxByteBuffer *b, gxMplDiagnostic *object, unsigned char index, unsigned char apply)
+{
+    int ret;
+    switch (index)
+    {
+    case 2:
+    {
+        unsigned char v;
+        if ((ret = cosem_getBoolean(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->proactiveForwarding = v;
+        }
+    }
+        return 0;
+    case 3:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->z = v;
+        }
+    }
+        return 0;
+    case 4:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->timeUnit = v;
+        }
+    }
+        return 0;
+    case 5:
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->seedEntryLifetime = v;
+        }
+    }
+        return 0;
+    case 6:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->dataMessageK = v;
+        }
+    }
+        return 0;
+    case 7:
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->dataMessageMinimumInterval = v;
+        }
+    }
+        return 0;
+    case 8:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->dataMessageMaximumInterval = v;
+        }
+    }
+        return 0;
+    case 9:
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->dataMessageTimerExpirations = v;
+        }
+    }
+        return 0;
+    case 10:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->controlMessageK = v;
+        }
+    }
+        return 0;
+    case 11:
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->controlMessageMinimumInterval = v;
+        }
+    }
+        return 0;
+    case 12:
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->controlMessageMaximumInterval = v;
+        }
+    }
+        return 0;
+    case 13:
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->controlMessageTimerExpirations = v;
+        }
+    }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+int gxnet_setMplDiagnostic(gxMplDiagnostic *object, unsigned char index, gxByteBuffer *b)
+{
+    int ret;
+    gxByteBuffer check = *b;
+    if ((ret = gxnet_readMplDiagnostic(&check, object, index, 0)) != 0)
+    {
+        return ret;
+    }
+    return gxnet_readMplDiagnostic(b, object, index, 1);
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_ZIG_BEE_TUNNEL_SETUP
+
+int gxnet_getZigBeeTunnelSetup(gxZigBeeTunnelSetup *object, unsigned char index, gxByteBuffer *b)
+{
+    switch (index)
+    {
+    case 2:
+        return cosem_setUInt16(b, object->maximumIncomingTransferSize);
+    case 3:
+        return cosem_setUInt16(b, object->maximumOutgoingTransferSize);
+    case 4:
+        return cosem_setOctetString(b, &object->protocolAddress);
+    case 5:
+        return cosem_setUInt16(b, object->closeTunnelTimeout);
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+static int gxnet_readZigBeeTunnelSetup(gxByteBuffer *b, gxZigBeeTunnelSetup *object, unsigned char index, unsigned char apply)
+{
+    int ret;
+    switch (index)
+    {
+    case 2:
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->maximumIncomingTransferSize = v;
+        }
+    }
+        return 0;
+    case 3:
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->maximumOutgoingTransferSize = v;
+        }
+    }
+        return 0;
+    case 4:
+        if ((ret = gxnet_readBytes(b, (object == NULL ? NULL : &object->protocolAddress), DLMS_DATA_TYPE_OCTET_STRING, apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 5:
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->closeTunnelTimeout = v;
+        }
+    }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+int gxnet_setZigBeeTunnelSetup(gxZigBeeTunnelSetup *object, unsigned char index, gxByteBuffer *b)
+{
+    int ret;
+    gxByteBuffer check = *b;
+    if ((ret = gxnet_readZigBeeTunnelSetup(&check, object, index, 0)) != 0)
+    {
+        return ret;
+    }
+    return gxnet_readZigBeeTunnelSetup(b, object, index, 1);
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+
+static int gxnet_writeSchcFieldDescriptor(gxByteBuffer *b, gxSchcFieldDescriptor *object)
+{
+    int ret;
+    if ((ret = cosem_setStructure(b, 7)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setEnum(b, object->fieldId)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->fieldLength)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->fieldPosition)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setEnum(b, object->directionIndicator)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = (object->targetValue.size == 0 ? bb_setUInt8(b, DLMS_DATA_TYPE_NONE) : bb_set(b, object->targetValue.data, object->targetValue.size))) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setEnum(b, object->matchingOperator)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setEnum(b, object->compressionDecompressionAction)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+static int gxnet_readSchcFieldDescriptor(gxByteBuffer *b, gxSchcFieldDescriptor *object, unsigned char apply)
+{
+    int ret;
+    if ((ret = cosem_checkStructure(b, 7)) != 0)
+    {
+        return ret;
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->fieldId = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->fieldLength = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->fieldPosition = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->directionIndicator = v;
+        }
+    }
+    if ((ret = gxnet_readRaw(b, (object == NULL ? NULL : &object->targetValue), apply)) != 0)
+    {
+        return ret;
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->matchingOperator = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->compressionDecompressionAction = v;
+        }
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+
+static int gxnet_writeSchcCompressionRule(gxByteBuffer *b, gxSchcCompressionRule *object)
+{
+    int ret;
+    if ((ret = cosem_setStructure(b, 2)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->ruleId)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_writeArraySchcFieldDescriptor(b, &object->fieldDescriptors)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+static int gxnet_readSchcCompressionRule(gxByteBuffer *b, gxSchcCompressionRule *object, unsigned char apply)
+{
+    int ret;
+    if ((ret = cosem_checkStructure(b, 2)) != 0)
+    {
+        return ret;
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->ruleId = v;
+        }
+    }
+    if ((ret = gxnet_readArraySchcFieldDescriptor(b, (object == NULL ? NULL : &object->fieldDescriptors), apply)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+
+static int gxnet_writeSchcFragmentationRule(gxByteBuffer *b, gxSchcFragmentationRule *object)
+{
+    int ret;
+    if ((ret = cosem_setStructure(b, 10)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->ruleId)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->ruleIdLength)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->datagramTagLength)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->windowLength)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->fragmentCompressedNumberLength)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setEnum(b, object->rcsAlgorithm)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setEnum(b, object->reliabilityMode)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt16(b, object->retransmissionTimer)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt16(b, object->inactivityTimer)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->maximumAckRequests)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+static int gxnet_readSchcFragmentationRule(gxByteBuffer *b, gxSchcFragmentationRule *object, unsigned char apply)
+{
+    int ret;
+    if ((ret = cosem_checkStructure(b, 10)) != 0)
+    {
+        return ret;
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->ruleId = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->ruleIdLength = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->datagramTagLength = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->windowLength = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->fragmentCompressedNumberLength = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->rcsAlgorithm = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->reliabilityMode = v;
+        }
+    }
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->retransmissionTimer = v;
+        }
+    }
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->inactivityTimer = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->maximumAckRequests = v;
+        }
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+
+static int gxnet_writeSchcFragmentationParameters(gxByteBuffer *b, gxSchcFragmentationParameters *object)
+{
+    int ret;
+    if ((ret = cosem_setStructure(b, 8)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setEnum(b, object->ruleIdScheme)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt16(b, object->maximumPacketSize)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->paddingLayer2WordSize)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->paddingBitsValue)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt16(b, object->delayAfterTransmission)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setBoolean(b, object->interleavedPacketTransmission)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->windowSize)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_writeArraySchcFragmentationRule(b, &object->ruleParameters)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+static int gxnet_readSchcFragmentationParameters(gxByteBuffer *b, gxSchcFragmentationParameters *object, unsigned char apply)
+{
+    int ret;
+    if ((ret = cosem_checkStructure(b, 8)) != 0)
+    {
+        return ret;
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->ruleIdScheme = v;
+        }
+    }
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->maximumPacketSize = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->paddingLayer2WordSize = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->paddingBitsValue = v;
+        }
+    }
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->delayAfterTransmission = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getBoolean(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->interleavedPacketTransmission = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->windowSize = v;
+        }
+    }
+    if ((ret = gxnet_readArraySchcFragmentationRule(b, (object == NULL ? NULL : &object->ruleParameters), apply)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+
+int gxnet_getSchcLpwanSetup(gxSchcLpwanSetup *object, unsigned char index, gxByteBuffer *b)
+{
+    switch (index)
+    {
+    case 2:
+        return cosem_setOctetString2(b, object->lpwanReference, 6);
+    case 3:
+        return gxnet_writeArraySchcCompressionRule(b, &object->compressionDecompressionRules);
+    case 4:
+        return gxnet_writeSchcFragmentationParameters(b, &object->fragmentationReassemblyParameters);
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+static int gxnet_readSchcLpwanSetup(gxByteBuffer *b, gxSchcLpwanSetup *object, unsigned char index, unsigned char apply)
+{
+    int ret;
+    switch (index)
+    {
+    case 2:
+    {
+        unsigned char v[6];
+        uint16_t n;
+        if ((ret = cosem_getOctetString2(b, v, 6, &n)) != 0)
+        {
+            return ret;
+        }
+        if (n != 6)
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+        if (apply)
+        {
+            memcpy(object->lpwanReference, v, 6);
+        }
+    }
+        return 0;
+    case 3:
+        if ((ret = gxnet_readArraySchcCompressionRule(b, (object == NULL ? NULL : &object->compressionDecompressionRules), apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 4:
+        if ((ret = gxnet_readSchcFragmentationParameters(b, (object == NULL ? NULL : &object->fragmentationReassemblyParameters), apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+int gxnet_setSchcLpwanSetup(gxSchcLpwanSetup *object, unsigned char index, gxByteBuffer *b)
+{
+    int ret;
+    gxByteBuffer check = *b;
+    if ((ret = gxnet_readSchcLpwanSetup(&check, object, index, 0)) != 0)
+    {
+        return ret;
+    }
+    return gxnet_readSchcLpwanSetup(b, object, index, 1);
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_DIAGNOSTIC
+
+int gxnet_getSchcLpwanDiagnostic(gxSchcLpwanDiagnostic *object, unsigned char index, gxByteBuffer *b)
+{
+    switch (index)
+    {
+    case 2:
+        return cosem_setUInt32(b, object->packetsTxCounter);
+    case 3:
+        return cosem_setUInt32(b, object->packetsRxCounter);
+    case 4:
+        return cosem_setUInt32(b, object->fragmentsTxCounter);
+    case 5:
+        return cosem_setUInt32(b, object->fragmentsRxCounter);
+    case 6:
+        return cosem_setUInt32(b, object->ackTxCounter);
+    case 7:
+        return cosem_setUInt32(b, object->ackRxCounter);
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+static int gxnet_readSchcLpwanDiagnostic(gxByteBuffer *b, gxSchcLpwanDiagnostic *object, unsigned char index, unsigned char apply)
+{
+    int ret;
+    switch (index)
+    {
+    case 2:
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->packetsTxCounter = v;
+        }
+    }
+        return 0;
+    case 3:
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->packetsRxCounter = v;
+        }
+    }
+        return 0;
+    case 4:
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->fragmentsTxCounter = v;
+        }
+    }
+        return 0;
+    case 5:
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->fragmentsRxCounter = v;
+        }
+    }
+        return 0;
+    case 6:
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->ackTxCounter = v;
+        }
+    }
+        return 0;
+    case 7:
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->ackRxCounter = v;
+        }
+    }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+int gxnet_setSchcLpwanDiagnostic(gxSchcLpwanDiagnostic *object, unsigned char index, gxByteBuffer *b)
+{
+    int ret;
+    gxByteBuffer check = *b;
+    if ((ret = gxnet_readSchcLpwanDiagnostic(&check, object, index, 0)) != 0)
+    {
+        return ret;
+    }
+    return gxnet_readSchcLpwanDiagnostic(b, object, index, 1);
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_SETUP
+
+static int gxnet_writeLoRaWanDeviceOperation(gxByteBuffer *b, gxLoRaWanDeviceOperation *object)
+{
+    int ret;
+    if ((ret = cosem_setStructure(b, 3)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt16(b, object->totalJoinRequestCounter)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt16(b, object->timeSinceLastJoinRequest)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt16(b, object->timeSinceLastJoinAccept)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+static int gxnet_readLoRaWanDeviceOperation(gxByteBuffer *b, gxLoRaWanDeviceOperation *object, unsigned char apply)
+{
+    int ret;
+    if ((ret = cosem_checkStructure(b, 3)) != 0)
+    {
+        return ret;
+    }
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->totalJoinRequestCounter = v;
+        }
+    }
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->timeSinceLastJoinRequest = v;
+        }
+    }
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->timeSinceLastJoinAccept = v;
+        }
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_SETUP
+
+static int gxnet_writeLoRaWanModemVersions(gxByteBuffer *b, gxLoRaWanModemVersions *object)
+{
+    int ret;
+    if ((ret = cosem_setStructure(b, 4)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_writeVersion(b, &object->hardwareVersion)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_writeVersion(b, &object->softwareVersion)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_writeVersion(b, &object->regionalParametersVersion)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_writeVersion(b, &object->protocolVersion)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+static int gxnet_readLoRaWanModemVersions(gxByteBuffer *b, gxLoRaWanModemVersions *object, unsigned char apply)
+{
+    int ret;
+    if ((ret = cosem_checkStructure(b, 4)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_readVersion(b, (object == NULL ? NULL : &object->hardwareVersion), apply)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_readVersion(b, (object == NULL ? NULL : &object->softwareVersion), apply)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_readVersion(b, (object == NULL ? NULL : &object->regionalParametersVersion), apply)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = gxnet_readVersion(b, (object == NULL ? NULL : &object->protocolVersion), apply)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_SETUP
+
+static int gxnet_writeLoRaWanMulticastParameters(gxByteBuffer *b, gxLoRaWanMulticastParameters *object)
+{
+    int ret;
+    if ((ret = cosem_setStructure(b, 9)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->address)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setOctetString(b, &object->key)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->minimumFrameCounter)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->maximumFrameCounter)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setDateTime(b, &object->startTime)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt16(b, object->duration)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setEnum(b, object->deviceClass)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt8(b, object->downlinkDataRate)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = cosem_setUInt32(b, object->downlinkFrequency)) != 0)
+    {
+        return ret;
+    }
+    return 0;
+}
+static int gxnet_readLoRaWanMulticastParameters(gxByteBuffer *b, gxLoRaWanMulticastParameters *object, unsigned char apply)
+{
+    int ret;
+    if ((ret = cosem_checkStructure(b, 9)) != 0)
+    {
+        return ret;
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->address = v;
+        }
+    }
+    if ((ret = gxnet_readBytes(b, (object == NULL ? NULL : &object->key), DLMS_DATA_TYPE_OCTET_STRING, apply)) != 0)
+    {
+        return ret;
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->minimumFrameCounter = v;
+        }
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->maximumFrameCounter = v;
+        }
+    }
+    {
+        gxtime v;
+        if ((ret = cosem_getDateTime(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->startTime = v;
+        }
+    }
+    {
+        uint16_t v;
+        if ((ret = cosem_getUInt16(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->duration = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->deviceClass = v;
+        }
+    }
+    {
+        unsigned char v;
+        if ((ret = cosem_getUInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->downlinkDataRate = v;
+        }
+    }
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->downlinkFrequency = v;
+        }
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_SETUP
+
+int gxnet_getLoRaWanSetup(gxLoRaWanSetup *object, unsigned char index, gxByteBuffer *b)
+{
+    switch (index)
+    {
+    case 2:
+        return cosem_setEnum(b, object->deviceClass);
+    case 3:
+        return cosem_setEnum(b, object->state);
+    case 4:
+        return cosem_setInt8(b, object->maximumTransmitEirpSetting);
+    case 5:
+        return cosem_setBoolean(b, object->adaptiveDataRateMode);
+    case 6:
+        return cosem_setEnum(b, object->regionalParameters);
+    case 7:
+        return gxnet_writeLoRaWanDeviceOperation(b, &object->deviceOperation);
+    case 8:
+        return gxnet_writeLoRaWanModemVersions(b, &object->modemVersions);
+    case 9:
+        return cosem_setUInt32(b, object->deviceAddress);
+    case 10:
+        return cosem_setEnum(b, object->joinStrategy);
+    case 11:
+        return gxnet_writeArrayLoRaWanMulticastParameters(b, &object->multicastParameters);
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+static int gxnet_readLoRaWanSetup(gxByteBuffer *b, gxLoRaWanSetup *object, unsigned char index, unsigned char apply)
+{
+    int ret;
+    switch (index)
+    {
+    case 2:
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->deviceClass = v;
+        }
+    }
+        return 0;
+    case 3:
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->state = v;
+        }
+    }
+        return 0;
+    case 4:
+    {
+        signed char v;
+        if ((ret = cosem_getInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->maximumTransmitEirpSetting = v;
+        }
+    }
+        return 0;
+    case 5:
+    {
+        unsigned char v;
+        if ((ret = cosem_getBoolean(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->adaptiveDataRateMode = v;
+        }
+    }
+        return 0;
+    case 6:
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->regionalParameters = v;
+        }
+    }
+        return 0;
+    case 7:
+        if ((ret = gxnet_readLoRaWanDeviceOperation(b, (object == NULL ? NULL : &object->deviceOperation), apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 8:
+        if ((ret = gxnet_readLoRaWanModemVersions(b, (object == NULL ? NULL : &object->modemVersions), apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 9:
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->deviceAddress = v;
+        }
+    }
+        return 0;
+    case 10:
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->joinStrategy = v;
+        }
+    }
+        return 0;
+    case 11:
+        if ((ret = gxnet_readArrayLoRaWanMulticastParameters(b, (object == NULL ? NULL : &object->multicastParameters), apply)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+int gxnet_setLoRaWanSetup(gxLoRaWanSetup *object, unsigned char index, gxByteBuffer *b)
+{
+    int ret;
+    gxByteBuffer check = *b;
+    if ((ret = gxnet_readLoRaWanSetup(&check, object, index, 0)) != 0)
+    {
+        return ret;
+    }
+    return gxnet_readLoRaWanSetup(b, object, index, 1);
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_DIAGNOSTIC
+
+int gxnet_getLoRaWanDiagnostic(gxLoRaWanDiagnostic *object, unsigned char index, gxByteBuffer *b)
+{
+    switch (index)
+    {
+    case 2:
+        return cosem_setEnum(b, object->internalErrorCode);
+    case 3:
+        return cosem_setUInt32(b, object->outFramesUnconfirmedCounter);
+    case 4:
+        return cosem_setUInt32(b, object->outFramesConfirmedCounter);
+    case 5:
+        return cosem_setUInt32(b, object->inFramesUnconfirmedCounter);
+    case 6:
+        return cosem_setUInt32(b, object->inFramesConfirmedCounter);
+    case 7:
+        return cosem_setUInt32(b, object->inMacCommandCounter);
+    case 8:
+        return cosem_setUInt32(b, object->inMacAnswerErrorCounter);
+    case 9:
+        return cosem_setUInt32(b, object->inMacIgnoredCounter);
+    case 10:
+        return cosem_setInt8(b, object->packetErrorRate);
+    case 11:
+        return cosem_setInt8(b, object->meanRssiRx1);
+    case 12:
+        return cosem_setInt8(b, object->meanSnrRx1);
+    case 13:
+        return cosem_setInt8(b, object->meanRssiRx2);
+    case 14:
+        return cosem_setInt8(b, object->meanSnrRx2);
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+static int gxnet_readLoRaWanDiagnostic(gxByteBuffer *b, gxLoRaWanDiagnostic *object, unsigned char index, unsigned char apply)
+{
+    int ret;
+    switch (index)
+    {
+    case 2:
+    {
+        unsigned char v;
+        if ((ret = cosem_getEnum(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->internalErrorCode = v;
+        }
+    }
+        return 0;
+    case 3:
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->outFramesUnconfirmedCounter = v;
+        }
+    }
+        return 0;
+    case 4:
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->outFramesConfirmedCounter = v;
+        }
+    }
+        return 0;
+    case 5:
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->inFramesUnconfirmedCounter = v;
+        }
+    }
+        return 0;
+    case 6:
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->inFramesConfirmedCounter = v;
+        }
+    }
+        return 0;
+    case 7:
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->inMacCommandCounter = v;
+        }
+    }
+        return 0;
+    case 8:
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->inMacAnswerErrorCounter = v;
+        }
+    }
+        return 0;
+    case 9:
+    {
+        uint32_t v;
+        if ((ret = cosem_getUInt32(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->inMacIgnoredCounter = v;
+        }
+    }
+        return 0;
+    case 10:
+    {
+        signed char v;
+        if ((ret = cosem_getInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->packetErrorRate = v;
+        }
+    }
+        return 0;
+    case 11:
+    {
+        signed char v;
+        if ((ret = cosem_getInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->meanRssiRx1 = v;
+        }
+    }
+        return 0;
+    case 12:
+    {
+        signed char v;
+        if ((ret = cosem_getInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->meanSnrRx1 = v;
+        }
+    }
+        return 0;
+    case 13:
+    {
+        signed char v;
+        if ((ret = cosem_getInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->meanRssiRx2 = v;
+        }
+    }
+        return 0;
+    case 14:
+    {
+        signed char v;
+        if ((ret = cosem_getInt8(b, &v)) != 0)
+        {
+            return ret;
+        }
+        if (apply)
+        {
+            object->meanSnrRx2 = v;
+        }
+    }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+int gxnet_setLoRaWanDiagnostic(gxLoRaWanDiagnostic *object, unsigned char index, gxByteBuffer *b)
+{
+    int ret;
+    gxByteBuffer check = *b;
+    if ((ret = gxnet_readLoRaWanDiagnostic(&check, object, index, 0)) != 0)
+    {
+        return ret;
+    }
+    return gxnet_readLoRaWanDiagnostic(b, object, index, 1);
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+
+static int gxnet_writeArrayWiSunChannelRange(gxByteBuffer *b, gxArray *arr)
+{
+    uint16_t pos;
+    gxWiSunChannelRange *it;
+    int ret;
+    if ((ret = cosem_setArray(b, arr->size)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; pos != arr->size; ++pos)
+    {
+        if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxWiSunChannelRange), 1)) != 0 ||
+            (ret = gxnet_writeWiSunChannelRange(b, it)) != 0)
+        {
+            return ret;
+        }
+    }
+    return 0;
+}
+static int gxnet_readArrayWiSunChannelRange(gxByteBuffer *b, gxArray *arr, unsigned char apply)
+{
+    uint16_t n, pos;
+    unsigned char t;
+    gxWiSunChannelRange *it;
+    int ret;
+    if ((ret = bb_getUInt8(b, &t)) != 0 || t != DLMS_DATA_TYPE_ARRAY)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+    {
+        return ret;
+    }
+    if (arr != NULL)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        if (n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#else
+        if (arr_isAttached(arr) && n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#endif
+    }
+    if (apply)
+    {
+#ifndef DLMS_IGNORE_MALLOC
+        if (!arr_isAttached(arr))
+        {
+            gxnet_clearArrayWiSunChannelRange(arr);
+            if ((ret = arr_capacity(arr, n)) != 0)
+            {
+                return ret;
+            }
+        }
+#endif
+    }
+    for (pos = 0; pos != n; ++pos)
+    {
+        it = NULL;
+        if (arr != NULL)
+        {
+#ifndef DLMS_IGNORE_MALLOC
+            if (!arr_isAttached(arr))
+            {
+                if (apply)
+                {
+                    it = (gxWiSunChannelRange *)gxcalloc(1, sizeof(gxWiSunChannelRange));
+                    if (it == NULL)
+                    {
+                        return DLMS_ERROR_CODE_OUTOFMEMORY;
+                    }
+                    gxnet_initWiSunChannelRange(it);
+                    if ((ret = arr_push(arr, it)) != 0)
+                    {
+                        gxnet_clearWiSunChannelRange(it);
+                        gxfree(it);
+                        return ret;
+                    }
+                }
+            }
+            else
+#endif
+                if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxWiSunChannelRange), 0)) != 0)
+            {
+                return ret;
+            }
+        }
+        if ((ret = gxnet_readWiSunChannelRange(b, it, apply)) != 0)
+        {
+            return ret;
+        }
+    }
+    if (apply)
+    {
+        /* Remove owned nested contents from unused attached slots. */
+        for (pos = n; pos < arr->size; ++pos)
+        {
+            if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxWiSunChannelRange), 1)) != 0)
+            {
+                return ret;
+            }
+            gxnet_clearWiSunChannelRange(it);
+        }
+        arr->size = n;
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+
+static int gxnet_writeArrayWiSunInterface(gxByteBuffer *b, gxArray *arr)
+{
+    uint16_t pos;
+    gxWiSunInterface *it;
+    int ret;
+    if ((ret = cosem_setArray(b, arr->size)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; pos != arr->size; ++pos)
+    {
+        if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxWiSunInterface), 1)) != 0 ||
+            (ret = gxnet_writeWiSunInterface(b, it)) != 0)
+        {
+            return ret;
+        }
+    }
+    return 0;
+}
+static int gxnet_readArrayWiSunInterface(gxByteBuffer *b, gxArray *arr, unsigned char apply)
+{
+    uint16_t n, pos;
+    unsigned char t;
+    gxWiSunInterface *it;
+    int ret;
+    if ((ret = bb_getUInt8(b, &t)) != 0 || t != DLMS_DATA_TYPE_ARRAY)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+    {
+        return ret;
+    }
+    if (arr != NULL)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        if (n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#else
+        if (arr_isAttached(arr) && n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#endif
+    }
+    if (apply)
+    {
+#ifndef DLMS_IGNORE_MALLOC
+        if (!arr_isAttached(arr))
+        {
+            gxnet_clearArrayWiSunInterface(arr);
+            if ((ret = arr_capacity(arr, n)) != 0)
+            {
+                return ret;
+            }
+        }
+#endif
+    }
+    for (pos = 0; pos != n; ++pos)
+    {
+        it = NULL;
+        if (arr != NULL)
+        {
+#ifndef DLMS_IGNORE_MALLOC
+            if (!arr_isAttached(arr))
+            {
+                if (apply)
+                {
+                    it = (gxWiSunInterface *)gxcalloc(1, sizeof(gxWiSunInterface));
+                    if (it == NULL)
+                    {
+                        return DLMS_ERROR_CODE_OUTOFMEMORY;
+                    }
+                    gxnet_initWiSunInterface(it);
+                    if ((ret = arr_push(arr, it)) != 0)
+                    {
+                        gxnet_clearWiSunInterface(it);
+                        gxfree(it);
+                        return ret;
+                    }
+                }
+            }
+            else
+#endif
+                if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxWiSunInterface), 0)) != 0)
+            {
+                return ret;
+            }
+        }
+        if ((ret = gxnet_readWiSunInterface(b, it, apply)) != 0)
+        {
+            return ret;
+        }
+    }
+    if (apply)
+    {
+        /* Remove owned nested contents from unused attached slots. */
+        for (pos = n; pos < arr->size; ++pos)
+        {
+            if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxWiSunInterface), 1)) != 0)
+            {
+                return ret;
+            }
+            gxnet_clearWiSunInterface(it);
+        }
+        arr->size = n;
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+
+static int gxnet_writeArrayWiSunNeighbour(gxByteBuffer *b, gxArray *arr)
+{
+    uint16_t pos;
+    gxWiSunNeighbour *it;
+    int ret;
+    if ((ret = cosem_setArray(b, arr->size)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; pos != arr->size; ++pos)
+    {
+        if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxWiSunNeighbour), 1)) != 0 ||
+            (ret = gxnet_writeWiSunNeighbour(b, it)) != 0)
+        {
+            return ret;
+        }
+    }
+    return 0;
+}
+static int gxnet_readArrayWiSunNeighbour(gxByteBuffer *b, gxArray *arr, unsigned char apply)
+{
+    uint16_t n, pos;
+    unsigned char t;
+    gxWiSunNeighbour *it;
+    int ret;
+    if ((ret = bb_getUInt8(b, &t)) != 0 || t != DLMS_DATA_TYPE_ARRAY)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+    {
+        return ret;
+    }
+    if (arr != NULL)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        if (n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#else
+        if (arr_isAttached(arr) && n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#endif
+    }
+    if (apply)
+    {
+#ifndef DLMS_IGNORE_MALLOC
+        if (!arr_isAttached(arr))
+        {
+            gxnet_clearArrayWiSunNeighbour(arr);
+            if ((ret = arr_capacity(arr, n)) != 0)
+            {
+                return ret;
+            }
+        }
+#endif
+    }
+    for (pos = 0; pos != n; ++pos)
+    {
+        it = NULL;
+        if (arr != NULL)
+        {
+#ifndef DLMS_IGNORE_MALLOC
+            if (!arr_isAttached(arr))
+            {
+                if (apply)
+                {
+                    it = (gxWiSunNeighbour *)gxcalloc(1, sizeof(gxWiSunNeighbour));
+                    if (it == NULL)
+                    {
+                        return DLMS_ERROR_CODE_OUTOFMEMORY;
+                    }
+                    gxnet_initWiSunNeighbour(it);
+                    if ((ret = arr_push(arr, it)) != 0)
+                    {
+                        gxnet_clearWiSunNeighbour(it);
+                        gxfree(it);
+                        return ret;
+                    }
+                }
+            }
+            else
+#endif
+                if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxWiSunNeighbour), 0)) != 0)
+            {
+                return ret;
+            }
+        }
+        if ((ret = gxnet_readWiSunNeighbour(b, it, apply)) != 0)
+        {
+            return ret;
+        }
+    }
+    if (apply)
+    {
+        /* Remove owned nested contents from unused attached slots. */
+        for (pos = n; pos < arr->size; ++pos)
+        {
+            if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxWiSunNeighbour), 1)) != 0)
+            {
+                return ret;
+            }
+            gxnet_clearWiSunNeighbour(it);
+        }
+        arr->size = n;
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+
+static int gxnet_writeArrayWiSunTransmission(gxByteBuffer *b, gxArray *arr)
+{
+    uint16_t pos;
+    gxWiSunTransmission *it;
+    int ret;
+    if ((ret = cosem_setArray(b, arr->size)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; pos != arr->size; ++pos)
+    {
+        if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxWiSunTransmission), 1)) != 0 ||
+            (ret = gxnet_writeWiSunTransmission(b, it)) != 0)
+        {
+            return ret;
+        }
+    }
+    return 0;
+}
+static int gxnet_readArrayWiSunTransmission(gxByteBuffer *b, gxArray *arr, unsigned char apply)
+{
+    uint16_t n, pos;
+    unsigned char t;
+    gxWiSunTransmission *it;
+    int ret;
+    if ((ret = bb_getUInt8(b, &t)) != 0 || t != DLMS_DATA_TYPE_ARRAY)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+    {
+        return ret;
+    }
+    if (arr != NULL)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        if (n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#else
+        if (arr_isAttached(arr) && n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#endif
+    }
+    if (apply)
+    {
+#ifndef DLMS_IGNORE_MALLOC
+        if (!arr_isAttached(arr))
+        {
+            gxnet_clearArrayWiSunTransmission(arr);
+            if ((ret = arr_capacity(arr, n)) != 0)
+            {
+                return ret;
+            }
+        }
+#endif
+    }
+    for (pos = 0; pos != n; ++pos)
+    {
+        it = NULL;
+        if (arr != NULL)
+        {
+#ifndef DLMS_IGNORE_MALLOC
+            if (!arr_isAttached(arr))
+            {
+                if (apply)
+                {
+                    it = (gxWiSunTransmission *)gxcalloc(1, sizeof(gxWiSunTransmission));
+                    if (it == NULL)
+                    {
+                        return DLMS_ERROR_CODE_OUTOFMEMORY;
+                    }
+                    gxnet_initWiSunTransmission(it);
+                    if ((ret = arr_push(arr, it)) != 0)
+                    {
+                        gxnet_clearWiSunTransmission(it);
+                        gxfree(it);
+                        return ret;
+                    }
+                }
+            }
+            else
+#endif
+                if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxWiSunTransmission), 0)) != 0)
+            {
+                return ret;
+            }
+        }
+        if ((ret = gxnet_readWiSunTransmission(b, it, apply)) != 0)
+        {
+            return ret;
+        }
+    }
+    if (apply)
+    {
+        /* Remove owned nested contents from unused attached slots. */
+        for (pos = n; pos < arr->size; ++pos)
+        {
+            if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxWiSunTransmission), 1)) != 0)
+            {
+                return ret;
+            }
+            gxnet_clearWiSunTransmission(it);
+        }
+        arr->size = n;
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+
+static int gxnet_writeArraySchcFieldDescriptor(gxByteBuffer *b, gxArray *arr)
+{
+    uint16_t pos;
+    gxSchcFieldDescriptor *it;
+    int ret;
+    if ((ret = cosem_setArray(b, arr->size)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; pos != arr->size; ++pos)
+    {
+        if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxSchcFieldDescriptor), 1)) != 0 ||
+            (ret = gxnet_writeSchcFieldDescriptor(b, it)) != 0)
+        {
+            return ret;
+        }
+    }
+    return 0;
+}
+static int gxnet_readArraySchcFieldDescriptor(gxByteBuffer *b, gxArray *arr, unsigned char apply)
+{
+    uint16_t n, pos;
+    unsigned char t;
+    gxSchcFieldDescriptor *it;
+    int ret;
+    if ((ret = bb_getUInt8(b, &t)) != 0 || t != DLMS_DATA_TYPE_ARRAY)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+    {
+        return ret;
+    }
+    if (arr != NULL)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        if (n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#else
+        if (arr_isAttached(arr) && n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#endif
+    }
+    if (apply)
+    {
+#ifndef DLMS_IGNORE_MALLOC
+        if (!arr_isAttached(arr))
+        {
+            gxnet_clearArraySchcFieldDescriptor(arr);
+            if ((ret = arr_capacity(arr, n)) != 0)
+            {
+                return ret;
+            }
+        }
+#endif
+    }
+    for (pos = 0; pos != n; ++pos)
+    {
+        it = NULL;
+        if (arr != NULL)
+        {
+#ifndef DLMS_IGNORE_MALLOC
+            if (!arr_isAttached(arr))
+            {
+                if (apply)
+                {
+                    it = (gxSchcFieldDescriptor *)gxcalloc(1, sizeof(gxSchcFieldDescriptor));
+                    if (it == NULL)
+                    {
+                        return DLMS_ERROR_CODE_OUTOFMEMORY;
+                    }
+                    gxnet_initSchcFieldDescriptor(it);
+                    if ((ret = arr_push(arr, it)) != 0)
+                    {
+                        gxnet_clearSchcFieldDescriptor(it);
+                        gxfree(it);
+                        return ret;
+                    }
+                }
+            }
+            else
+#endif
+                if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxSchcFieldDescriptor), 0)) != 0)
+            {
+                return ret;
+            }
+        }
+        if ((ret = gxnet_readSchcFieldDescriptor(b, it, apply)) != 0)
+        {
+            return ret;
+        }
+    }
+    if (apply)
+    {
+        /* Remove owned nested contents from unused attached slots. */
+        for (pos = n; pos < arr->size; ++pos)
+        {
+            if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxSchcFieldDescriptor), 1)) != 0)
+            {
+                return ret;
+            }
+            gxnet_clearSchcFieldDescriptor(it);
+        }
+        arr->size = n;
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+
+static int gxnet_writeArraySchcFragmentationRule(gxByteBuffer *b, gxArray *arr)
+{
+    uint16_t pos;
+    gxSchcFragmentationRule *it;
+    int ret;
+    if ((ret = cosem_setArray(b, arr->size)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; pos != arr->size; ++pos)
+    {
+        if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxSchcFragmentationRule), 1)) != 0 ||
+            (ret = gxnet_writeSchcFragmentationRule(b, it)) != 0)
+        {
+            return ret;
+        }
+    }
+    return 0;
+}
+static int gxnet_readArraySchcFragmentationRule(gxByteBuffer *b, gxArray *arr, unsigned char apply)
+{
+    uint16_t n, pos;
+    unsigned char t;
+    gxSchcFragmentationRule *it;
+    int ret;
+    if ((ret = bb_getUInt8(b, &t)) != 0 || t != DLMS_DATA_TYPE_ARRAY)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+    {
+        return ret;
+    }
+    if (arr != NULL)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        if (n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#else
+        if (arr_isAttached(arr) && n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#endif
+    }
+    if (apply)
+    {
+#ifndef DLMS_IGNORE_MALLOC
+        if (!arr_isAttached(arr))
+        {
+            gxnet_clearArraySchcFragmentationRule(arr);
+            if ((ret = arr_capacity(arr, n)) != 0)
+            {
+                return ret;
+            }
+        }
+#endif
+    }
+    for (pos = 0; pos != n; ++pos)
+    {
+        it = NULL;
+        if (arr != NULL)
+        {
+#ifndef DLMS_IGNORE_MALLOC
+            if (!arr_isAttached(arr))
+            {
+                if (apply)
+                {
+                    it = (gxSchcFragmentationRule *)gxcalloc(1, sizeof(gxSchcFragmentationRule));
+                    if (it == NULL)
+                    {
+                        return DLMS_ERROR_CODE_OUTOFMEMORY;
+                    }
+                    gxnet_initSchcFragmentationRule(it);
+                    if ((ret = arr_push(arr, it)) != 0)
+                    {
+                        gxnet_clearSchcFragmentationRule(it);
+                        gxfree(it);
+                        return ret;
+                    }
+                }
+            }
+            else
+#endif
+                if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxSchcFragmentationRule), 0)) != 0)
+            {
+                return ret;
+            }
+        }
+        if ((ret = gxnet_readSchcFragmentationRule(b, it, apply)) != 0)
+        {
+            return ret;
+        }
+    }
+    if (apply)
+    {
+        /* Remove owned nested contents from unused attached slots. */
+        for (pos = n; pos < arr->size; ++pos)
+        {
+            if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxSchcFragmentationRule), 1)) != 0)
+            {
+                return ret;
+            }
+            gxnet_clearSchcFragmentationRule(it);
+        }
+        arr->size = n;
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+
+static int gxnet_writeArraySchcCompressionRule(gxByteBuffer *b, gxArray *arr)
+{
+    uint16_t pos;
+    gxSchcCompressionRule *it;
+    int ret;
+    if ((ret = cosem_setArray(b, arr->size)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; pos != arr->size; ++pos)
+    {
+        if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxSchcCompressionRule), 1)) != 0 ||
+            (ret = gxnet_writeSchcCompressionRule(b, it)) != 0)
+        {
+            return ret;
+        }
+    }
+    return 0;
+}
+static int gxnet_readArraySchcCompressionRule(gxByteBuffer *b, gxArray *arr, unsigned char apply)
+{
+    uint16_t n, pos;
+    unsigned char t;
+    gxSchcCompressionRule *it;
+    int ret;
+    if ((ret = bb_getUInt8(b, &t)) != 0 || t != DLMS_DATA_TYPE_ARRAY)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+    {
+        return ret;
+    }
+    if (arr != NULL)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        if (n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#else
+        if (arr_isAttached(arr) && n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#endif
+    }
+    if (apply)
+    {
+#ifndef DLMS_IGNORE_MALLOC
+        if (!arr_isAttached(arr))
+        {
+            gxnet_clearArraySchcCompressionRule(arr);
+            if ((ret = arr_capacity(arr, n)) != 0)
+            {
+                return ret;
+            }
+        }
+#endif
+    }
+    for (pos = 0; pos != n; ++pos)
+    {
+        it = NULL;
+        if (arr != NULL)
+        {
+#ifndef DLMS_IGNORE_MALLOC
+            if (!arr_isAttached(arr))
+            {
+                if (apply)
+                {
+                    it = (gxSchcCompressionRule *)gxcalloc(1, sizeof(gxSchcCompressionRule));
+                    if (it == NULL)
+                    {
+                        return DLMS_ERROR_CODE_OUTOFMEMORY;
+                    }
+                    gxnet_initSchcCompressionRule(it);
+                    if ((ret = arr_push(arr, it)) != 0)
+                    {
+                        gxnet_clearSchcCompressionRule(it);
+                        gxfree(it);
+                        return ret;
+                    }
+                }
+            }
+            else
+#endif
+                if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxSchcCompressionRule), 0)) != 0)
+            {
+                return ret;
+            }
+        }
+        if ((ret = gxnet_readSchcCompressionRule(b, it, apply)) != 0)
+        {
+            return ret;
+        }
+    }
+    if (apply)
+    {
+        /* Remove owned nested contents from unused attached slots. */
+        for (pos = n; pos < arr->size; ++pos)
+        {
+            if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxSchcCompressionRule), 1)) != 0)
+            {
+                return ret;
+            }
+            gxnet_clearSchcCompressionRule(it);
+        }
+        arr->size = n;
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_SETUP
+
+static int gxnet_writeArrayLoRaWanMulticastParameters(gxByteBuffer *b, gxArray *arr)
+{
+    uint16_t pos;
+    gxLoRaWanMulticastParameters *it;
+    int ret;
+    if ((ret = cosem_setArray(b, arr->size)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; pos != arr->size; ++pos)
+    {
+        if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxLoRaWanMulticastParameters), 1)) != 0 ||
+            (ret = gxnet_writeLoRaWanMulticastParameters(b, it)) != 0)
+        {
+            return ret;
+        }
+    }
+    return 0;
+}
+static int gxnet_readArrayLoRaWanMulticastParameters(gxByteBuffer *b, gxArray *arr, unsigned char apply)
+{
+    uint16_t n, pos;
+    unsigned char t;
+    gxLoRaWanMulticastParameters *it;
+    int ret;
+    if ((ret = bb_getUInt8(b, &t)) != 0 || t != DLMS_DATA_TYPE_ARRAY)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if ((ret = hlp_getObjectCount2(b, &n)) != 0)
+    {
+        return ret;
+    }
+    if (arr != NULL)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        if (n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#else
+        if (arr_isAttached(arr) && n > arr_getCapacity(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#endif
+    }
+    if (apply)
+    {
+#ifndef DLMS_IGNORE_MALLOC
+        if (!arr_isAttached(arr))
+        {
+            gxnet_clearArrayLoRaWanMulticastParameters(arr);
+            if ((ret = arr_capacity(arr, n)) != 0)
+            {
+                return ret;
+            }
+        }
+#endif
+    }
+    for (pos = 0; pos != n; ++pos)
+    {
+        it = NULL;
+        if (arr != NULL)
+        {
+#ifndef DLMS_IGNORE_MALLOC
+            if (!arr_isAttached(arr))
+            {
+                if (apply)
+                {
+                    it = (gxLoRaWanMulticastParameters *)gxcalloc(1, sizeof(gxLoRaWanMulticastParameters));
+                    if (it == NULL)
+                    {
+                        return DLMS_ERROR_CODE_OUTOFMEMORY;
+                    }
+                    gxnet_initLoRaWanMulticastParameters(it);
+                    if ((ret = arr_push(arr, it)) != 0)
+                    {
+                        gxnet_clearLoRaWanMulticastParameters(it);
+                        gxfree(it);
+                        return ret;
+                    }
+                }
+            }
+            else
+#endif
+                if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxLoRaWanMulticastParameters), 0)) != 0)
+            {
+                return ret;
+            }
+        }
+        if ((ret = gxnet_readLoRaWanMulticastParameters(b, it, apply)) != 0)
+        {
+            return ret;
+        }
+    }
+    if (apply)
+    {
+        /* Remove owned nested contents from unused attached slots. */
+        for (pos = n; pos < arr->size; ++pos)
+        {
+            if ((ret = arr_getByIndex4(arr, pos, (void **)&it, sizeof(gxLoRaWanMulticastParameters), 1)) != 0)
+            {
+                return ret;
+            }
+            gxnet_clearLoRaWanMulticastParameters(it);
+        }
+        arr->size = n;
+    }
+    return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_ZIG_BEE_SAS_STARTUP
+int cosem_getZigBeeSasStartup(gxValueEventArg *e)
+{
+    gxZigBeeSasStartup *object = (gxZigBeeSasStartup *)e->target;
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setUInt16(e->value.byteArr, object->shortAddress);
+    case 3:
+        return cosem_setOctetString(e->value.byteArr, &object->extendedPanId);
+    case 4:
+        return cosem_setUInt16(e->value.byteArr, object->panId);
+    case 5:
+        return cosem_setUInt32(e->value.byteArr, object->channelMask);
+    case 6:
+        return cosem_setUInt8(e->value.byteArr, object->protocolVersion);
+    case 7:
+        return cosem_setEnum(e->value.byteArr, object->stackProfile);
+    case 8:
+        return cosem_setUInt8(e->value.byteArr, object->startUpControl);
+    case 9:
+        return cosem_setOctetString(e->value.byteArr, &object->trustCenterAddress);
+    case 10:
+        return cosem_setOctetString(e->value.byteArr, &object->linkKey);
+    case 11:
+        return cosem_setOctetString(e->value.byteArr, &object->networkKey);
+    case 12:
+        return cosem_setBoolean(e->value.byteArr, object->useInsecureJoin);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+#ifndef DLMS_IGNORE_ZIG_BEE_SAS_JOIN
+int cosem_getZigBeeSasJoin(gxValueEventArg *e)
+{
+    gxZigBeeSasJoin *object = (gxZigBeeSasJoin *)e->target;
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setUInt8(e->value.byteArr, object->scanAttempts);
+    case 3:
+        return cosem_setUInt16(e->value.byteArr, object->timeBetweenScans);
+    case 4:
+        return cosem_setUInt16(e->value.byteArr, object->rejoinInterval);
+    case 5:
+        return cosem_setUInt16(e->value.byteArr, object->rejoinRetryInterval);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+#ifndef DLMS_IGNORE_ZIG_BEE_SAS_APS_FRAGMENTATION
+int cosem_getZigBeeSasApsFragmentation(gxValueEventArg *e)
+{
+    gxZigBeeSasApsFragmentation *object = (gxZigBeeSasApsFragmentation *)e->target;
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setUInt16(e->value.byteArr, object->apsInterframeDelay);
+    case 3:
+        return cosem_setUInt16(e->value.byteArr, object->apsMaxWindowSize);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+#ifndef DLMS_IGNORE_WIRELESS_MODE_Q_CHANNEL
+int cosem_getWirelessModeQChannel(gxValueEventArg *e)
+{
+    gxWirelessModeQChannel *object = (gxWirelessModeQChannel *)e->target;
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setEnum(e->value.byteArr, object->addressState);
+    case 3:
+        return cosem_setOctetString(e->value.byteArr, &object->deviceAddress);
+    case 4:
+        return cosem_setOctetString(e->value.byteArr, &object->addressMask);
+    default:
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+}
+#endif
+
+#if !defined(DLMS_IGNORE_DATA_PROTECTION)
+static int legacy_arrayItem(gxArray *list, uint16_t index, void **item, uint16_t size)
+{
+#ifdef DLMS_IGNORE_MALLOC
+    return arr_getByIndex4(list, index, item, size, 0);
+#else
+    (void)size;
+    return arr_getByIndex(list, index, item);
+#endif
+}
+#endif
+#ifndef DLMS_IGNORE_STATUS_MAPPING
+int cosem_getStatusMapping(gxValueEventArg *e)
+{
+    gxStatusMapping *object = (gxStatusMapping *)e->target;
+    gxByteBuffer *bb = e->value.byteArr;
+    int ret;
+    switch (e->index)
+    {
+    case 2:
+        if ((ret = cosem_setVariant(bb, &object->statusWord)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 3:
+        if ((ret = cosem_setStructure(bb, 2)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setUInt8(bb, object->mappingTable.referenceTableId)) != 0)
+        {
+            return ret;
+        }
+        if ((ret = cosem_setVariant(bb, &object->mappingTable.referenceTableMapping)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+
+#endif /*DLMS_IGNORE_STATUS_MAPPING */
+#ifndef DLMS_IGNORE_DATA_PROTECTION
+int cosem_getDataProtection(gxValueEventArg *e)
+{
+    gxDataProtection *object = (gxDataProtection *)e->target;
+    gxByteBuffer *bb = e->value.byteArr;
+    int ret;
+    switch (e->index)
+    {
+    case 2:
+        if ((ret = cosem_setOctetString(bb, &object->protection_buffer)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    case 3:
+    {
+        gxDataProtectionObject *item0;
+        uint16_t pos0;
+        if ((ret = cosem_setArray(bb, object->protectionObjectList.size)) != 0)
+        {
+            return ret;
+        }
+        for (pos0 = 0; pos0 != object->protectionObjectList.size; ++pos0)
+        {
+            if ((ret = legacy_arrayItem(&object->protectionObjectList, pos0, (void **)&item0, sizeof(gxDataProtectionObject))) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setStructure(bb, 5)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setUInt16(bb, item0->type)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setOctetString2(bb, item0->logicalName, 6)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setInt8(bb, item0->attributeIndex)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setUInt16(bb, item0->dataIndex)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setStructure(bb, 2)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setEnum(bb, item0->restriction.type)) != 0)
+            {
+                return ret;
+            }
+            switch (item0->restriction.type)
+            {
+            case 0:
+                if ((ret = bb_setUInt8(bb, DLMS_DATA_TYPE_NONE)) != 0)
+                {
+                    return ret;
+                }
+                break;
+            case 1:
+                if ((ret = cosem_setStructure(bb, 2)) != 0)
+                {
+                    return ret;
+                }
+                if ((ret = cosem_setOctetString(bb, &item0->restriction.fromDate)) != 0)
+                {
+                    return ret;
+                }
+                if ((ret = cosem_setOctetString(bb, &item0->restriction.toDate)) != 0)
+                {
+                    return ret;
+                }
+                break;
+            case 2:
+                if ((ret = cosem_setStructure(bb, 2)) != 0)
+                {
+                    return ret;
+                }
+                if ((ret = cosem_setUInt32(bb, item0->restriction.fromEntry)) != 0)
+                {
+                    return ret;
+                }
+                if ((ret = cosem_setUInt32(bb, item0->restriction.toEntry)) != 0)
+                {
+                    return ret;
+                }
+                break;
+            default:
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+        }
+    }
+        return 0;
+    case 4:
+    {
+        gxProtectionParameter *item0;
+        uint16_t pos0;
+        if ((ret = cosem_setArray(bb, object->protectionParametersGet.size)) != 0)
+        {
+            return ret;
+        }
+        for (pos0 = 0; pos0 != object->protectionParametersGet.size; ++pos0)
+        {
+            if ((ret = legacy_arrayItem(&object->protectionParametersGet, pos0, (void **)&item0, sizeof(gxProtectionParameter))) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setStructure(bb, 2)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setEnum(bb, item0->type)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setStructure(bb, 5)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setOctetString(bb, &item0->options.id)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setOctetString(bb, &item0->options.originator)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setOctetString(bb, &item0->options.recipient)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setOctetString(bb, &item0->options.information)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setStructure(bb, 2)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setEnum(bb, item0->options.info.type)) != 0)
+            {
+                return ret;
+            }
+            switch (item0->options.info.type)
+            {
+            case 0:
+                if ((ret = cosem_setEnum(bb, item0->options.info.identifiedOptions)) != 0)
+                {
+                    return ret;
+                }
+                break;
+            case 1:
+                if ((ret = cosem_setStructure(bb, 2)) != 0)
+                {
+                    return ret;
+                }
+                if ((ret = cosem_setEnum(bb, item0->options.info.wrappedKeyoptions.id)) != 0)
+                {
+                    return ret;
+                }
+                if ((ret = cosem_setOctetString(bb, &item0->options.info.wrappedKeyoptions.data)) != 0)
+                {
+                    return ret;
+                }
+                break;
+            case 2:
+                if ((ret = cosem_setStructure(bb, 2)) != 0)
+                {
+                    return ret;
+                }
+                if ((ret = cosem_setOctetString(bb, &item0->options.info.agreedOptions.parameters)) != 0)
+                {
+                    return ret;
+                }
+                if ((ret = cosem_setOctetString(bb, &item0->options.info.agreedOptions.cipheredData)) != 0)
+                {
+                    return ret;
+                }
+                break;
+            default:
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+        }
+    }
+        return 0;
+    case 5:
+    {
+        gxProtectionParameter *item0;
+        uint16_t pos0;
+        if ((ret = cosem_setArray(bb, object->protectionParametersSet.size)) != 0)
+        {
+            return ret;
+        }
+        for (pos0 = 0; pos0 != object->protectionParametersSet.size; ++pos0)
+        {
+            if ((ret = legacy_arrayItem(&object->protectionParametersSet, pos0, (void **)&item0, sizeof(gxProtectionParameter))) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setStructure(bb, 2)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setEnum(bb, item0->type)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setStructure(bb, 5)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setOctetString(bb, &item0->options.id)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setOctetString(bb, &item0->options.originator)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setOctetString(bb, &item0->options.recipient)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setOctetString(bb, &item0->options.information)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setStructure(bb, 2)) != 0)
+            {
+                return ret;
+            }
+            if ((ret = cosem_setEnum(bb, item0->options.info.type)) != 0)
+            {
+                return ret;
+            }
+            switch (item0->options.info.type)
+            {
+            case 0:
+                if ((ret = cosem_setEnum(bb, item0->options.info.identifiedOptions)) != 0)
+                {
+                    return ret;
+                }
+                break;
+            case 1:
+                if ((ret = cosem_setStructure(bb, 2)) != 0)
+                {
+                    return ret;
+                }
+                if ((ret = cosem_setEnum(bb, item0->options.info.wrappedKeyoptions.id)) != 0)
+                {
+                    return ret;
+                }
+                if ((ret = cosem_setOctetString(bb, &item0->options.info.wrappedKeyoptions.data)) != 0)
+                {
+                    return ret;
+                }
+                break;
+            case 2:
+                if ((ret = cosem_setStructure(bb, 2)) != 0)
+                {
+                    return ret;
+                }
+                if ((ret = cosem_setOctetString(bb, &item0->options.info.agreedOptions.parameters)) != 0)
+                {
+                    return ret;
+                }
+                if ((ret = cosem_setOctetString(bb, &item0->options.info.agreedOptions.cipheredData)) != 0)
+                {
+                    return ret;
+                }
+                break;
+            default:
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+        }
+    }
+        return 0;
+    case 6:
+        if ((ret = cosem_setEnum(bb, object->requiredProtection)) != 0)
+        {
+            return ret;
+        }
+        return 0;
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+
+#endif /*DLMS_IGNORE_DATA_PROTECTION */
+
+#ifndef DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION
+int cosem_getCommunicationPortProtection(gxValueEventArg *e)
+{
+    gxCommunicationPortProtection *object = (gxCommunicationPortProtection *)e->target;
+    switch (e->index)
+    {
+    case 2:
+        return cosem_setEnum(e->value.byteArr, object->protectionMode);
+    case 3:
+        return cosem_setUInt16(e->value.byteArr, object->allowedFailedAttempts);
+    case 4:
+        return cosem_setUInt32(e->value.byteArr, object->initialLockoutTime);
+    case 5:
+        return cosem_setUInt8(e->value.byteArr, object->steepnessFactor);
+    case 6:
+        return cosem_setUInt32(e->value.byteArr, object->maxLockoutTime);
+    case 7:
+        return cosem_setOctetString(e->value.byteArr, &object->port);
+    case 8:
+        return cosem_setEnum(e->value.byteArr, object->protectionStatus);
+    case 9:
+        return cosem_setUInt32(e->value.byteArr, object->failedAttempts);
+    case 10:
+        return cosem_setUInt32(e->value.byteArr, object->cumulativeFailedAttempts);
+    default:
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+}
+
+#endif /*DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION */
 
 int cosem_getValue(
-    dlmsSettings* settings,
-    gxValueEventArg* e)
+    dlmsSettings *settings,
+    gxValueEventArg *e)
 {
     int ret;
     if ((ret = cosem_getByteBuffer(e)) != 0)
@@ -5581,414 +11566,565 @@ int cosem_getValue(
     }
     switch (e->target->objectType)
     {
+#ifndef DLMS_IGNORE_IEC_61334_4_32_LLC_SETUP
+    case DLMS_OBJECT_TYPE_IEC_61334_4_32_LLC_SETUP:
+        if (e->index != 2 || e->target->version != 0)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        ret = cosem_setUInt16(e->value.byteArr,
+            ((gxIec61334432LlcSetup *)e->target)->maxFrameLength);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION
+    case DLMS_OBJECT_TYPE_COMMUNICATION_PORT_PROTECTION:
+        ret = cosem_getCommunicationPortProtection(e);
+        break;
+#endif /*DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION */
+
+#ifndef DLMS_IGNORE_WIRELESS_MODE_Q_CHANNEL
+    case DLMS_OBJECT_TYPE_WIRELESS_MODE_Q_CHANNEL:
+        ret = cosem_getWirelessModeQChannel(e);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+    case DLMS_OBJECT_TYPE_WI_SUN_SETUP:
+        ret = gxnet_getWiSunSetup((gxWiSunSetup *)e->target, e->index, e->value.byteArr);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_WI_SUN_DIAGNOSTIC:
+        ret = gxnet_getWiSunDiagnostic((gxWiSunDiagnostic *)e->target, e->index, e->value.byteArr);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_RPL_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_RPL_DIAGNOSTIC:
+        ret = gxnet_getRplDiagnostic((gxRplDiagnostic *)e->target, e->index, e->value.byteArr);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_MPL_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_MPL_DIAGNOSTIC:
+        ret = gxnet_getMplDiagnostic((gxMplDiagnostic *)e->target, e->index, e->value.byteArr);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_ZIG_BEE_TUNNEL_SETUP
+    case DLMS_OBJECT_TYPE_ZIG_BEE_TUNNEL_SETUP:
+        ret = gxnet_getZigBeeTunnelSetup((gxZigBeeTunnelSetup *)e->target, e->index, e->value.byteArr);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+    case DLMS_OBJECT_TYPE_SCHC_LPWAN_SETUP:
+        ret = gxnet_getSchcLpwanSetup((gxSchcLpwanSetup *)e->target, e->index, e->value.byteArr);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_SCHC_LPWAN_DIAGNOSTIC:
+        ret = gxnet_getSchcLpwanDiagnostic((gxSchcLpwanDiagnostic *)e->target, e->index, e->value.byteArr);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_SETUP
+    case DLMS_OBJECT_TYPE_LORA_WAN_SETUP:
+        ret = gxnet_getLoRaWanSetup((gxLoRaWanSetup *)e->target, e->index, e->value.byteArr);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_LORA_WAN_DIAGNOSTIC:
+        ret = gxnet_getLoRaWanDiagnostic((gxLoRaWanDiagnostic *)e->target, e->index, e->value.byteArr);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_ISO_IEC_14908_IDENTIFICATION
+    case DLMS_OBJECT_TYPE_ISO_IEC_14908_IDENTIFICATION:
+        ret = cosem_getIsoIec14908Identification(e);
+        break;
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_PROTOCOL_SETUP
+    case DLMS_OBJECT_TYPE_ISO_IEC_14908_PROTOCOL_SETUP:
+        ret = cosem_getIsoIec14908ProtocolSetup(e);
+        break;
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_STATUS
+    case DLMS_OBJECT_TYPE_ISO_IEC_14908_STATUS:
+        ret = cosem_getIsoIec14908Status(e);
+        break;
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_ISO_IEC_14908_DIAGNOSTIC:
+        ret = cosem_getIsoIec14908Diagnostic(e);
+        break;
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_MAC_SETUP
+    case DLMS_OBJECT_TYPE_HS_PLC_MAC_SETUP:
+        ret = cosem_getHsplcMacSetup(e);
+        break;
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_CPAS_SETUP
+    case DLMS_OBJECT_TYPE_HS_PLC_CPAS_SETUP:
+        ret = cosem_getHsplcCpasSetup(e);
+        break;
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_IP_SSAS_SETUP
+    case DLMS_OBJECT_TYPE_HS_PLC_IP_SSAS_SETUP:
+        ret = cosem_getHsplcIpSsasSetup(e);
+        break;
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_HDLC_SSAS_SETUP
+    case DLMS_OBJECT_TYPE_HS_PLC_HDLC_SSAS_SETUP:
+        ret = cosem_getHsplcHdlcSsasSetup(e);
+        break;
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_RF_MAC_LAYER_COUNTERS
+    case DLMS_OBJECT_TYPE_G3_PLC_HYBRID_RF_MAC_LAYER_COUNTERS:
+        ret = cosem_getG3PlcHybridRfMacLayerCounters(e);
+        break;
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_RF_MAC_SETUP
+    case DLMS_OBJECT_TYPE_G3_PLC_HYBRID_RF_MAC_SETUP:
+        ret = cosem_getG3PlcHybridRfMacSetup(e);
+        break;
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_6LOWPAN_ADAPTATION_LAYER_SETUP
+    case DLMS_OBJECT_TYPE_G3_PLC_HYBRID_6LOWPAN_ADAPTATION_LAYER_SETUP:
+        ret = cosem_getG3PlcHybrid6LoWPANAdaptationLayerSetup(e);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_MEASUREMENT_DATA_MONITORING
+    case DLMS_OBJECT_TYPE_MEASUREMENT_DATA_MONITORING:
+        ret = cosem_getMeasurementDataMonitoring(e);
+        break;
+#endif /*DLMS_IGNORE_MEASUREMENT_DATA_MONITORING */
+#ifndef DLMS_IGNORE_SENSOR_MANAGER
+    case DLMS_OBJECT_TYPE_SENSOR_MANAGER:
+        ret = cosem_getSensorManager(e);
+        break;
+#endif /*DLMS_IGNORE_SENSOR_MANAGER */
+#ifndef DLMS_IGNORE_IEC_62055_41_ATTRIBUTES
+    case DLMS_OBJECT_TYPE_IEC_62055_41_ATTRIBUTES:
+        ret = cosem_getIEC6205541Attributes(e);
+        break;
+#endif /*DLMS_IGNORE_IEC_62055_41_ATTRIBUTES */
+#ifndef DLMS_IGNORE_ATTESTATION
+    case DLMS_OBJECT_TYPE_ATTESTATION:
+        ret = cosem_getAttestation(e);
+        break;
+#endif /*DLMS_IGNORE_ATTESTATION */
+
+#ifndef DLMS_IGNORE_COAP_SETUP
+    case DLMS_OBJECT_TYPE_COAP_SETUP:
+        ret = cosem_getCoAPSetup(e);
+        break;
+#endif
+#ifndef DLMS_IGNORE_COAP_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_COAP_DIAGNOSTIC:
+        ret = cosem_getCoAPDiagnostic(e);
+        break;
+#endif
+#ifndef DLMS_IGNORE_SMTP_SETUP
+    case DLMS_OBJECT_TYPE_SMTP_SETUP:
+        ret = cosem_getSmtpSetup(e);
+        break;
+#endif
+
 #ifndef DLMS_IGNORE_DATA
     case DLMS_OBJECT_TYPE_DATA:
         ret = cosem_getData(e);
         break;
-#endif //DLMS_IGNORE_DATA
+#endif /*DLMS_IGNORE_DATA */
 #ifndef DLMS_IGNORE_REGISTER
     case DLMS_OBJECT_TYPE_REGISTER:
         ret = cosem_getRegister(e);
         break;
-#endif //DLMS_IGNORE_REGISTER
+#endif /*DLMS_IGNORE_REGISTER */
 #ifndef DLMS_IGNORE_CLOCK
     case DLMS_OBJECT_TYPE_CLOCK:
         ret = cosem_getClock(e);
         break;
-#endif //DLMS_IGNORE_CLOCK
+#endif /*DLMS_IGNORE_CLOCK */
 #ifndef DLMS_IGNORE_ACTION_SCHEDULE
     case DLMS_OBJECT_TYPE_ACTION_SCHEDULE:
         ret = cosem_getActionSchedule(e);
         break;
-#endif //DLMS_IGNORE_ACTION_SCHEDULE
+#endif /*DLMS_IGNORE_ACTION_SCHEDULE */
 #ifndef DLMS_IGNORE_ACTIVITY_CALENDAR
     case DLMS_OBJECT_TYPE_ACTIVITY_CALENDAR:
         ret = cosem_getActivityCalendar(settings, e);
         break;
-#endif //DLMS_IGNORE_ACTIVITY_CALENDAR
+#endif /*DLMS_IGNORE_ACTIVITY_CALENDAR */
 #ifndef DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
     case DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME:
         ret = cosem_getAssociationLogicalName(settings, e);
         break;
-#endif //DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
+#endif /*DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME */
 #ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
 #ifndef DLMS_IGNORE_SERVER
     case DLMS_OBJECT_TYPE_ASSOCIATION_SHORT_NAME:
         ret = cosem_getAssociationShortName(settings, e);
         break;
-#endif //DLMS_IGNORE_SERVER
-#endif //DLMS_IGNORE_ASSOCIATION_SHORT_NAME
+#endif /*DLMS_IGNORE_SERVER */
+#endif /*DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
 #ifndef DLMS_IGNORE_AUTO_ANSWER
     case DLMS_OBJECT_TYPE_AUTO_ANSWER:
         ret = cosem_getAutoAnswer(e);
         break;
-#endif //DLMS_IGNORE_AUTO_ANSWER
+#endif /*DLMS_IGNORE_AUTO_ANSWER */
 #ifndef DLMS_IGNORE_AUTO_CONNECT
     case DLMS_OBJECT_TYPE_AUTO_CONNECT:
         ret = cosem_getAutoConnect(e);
         break;
-#endif //DLMS_IGNORE_AUTO_CONNECT
+#endif /*DLMS_IGNORE_AUTO_CONNECT */
 #ifndef DLMS_IGNORE_DEMAND_REGISTER
     case DLMS_OBJECT_TYPE_DEMAND_REGISTER:
         ret = cosem_getDemandRegister(e);
         break;
-#endif //DLMS_IGNORE_DEMAND_REGISTER
+#endif /*DLMS_IGNORE_DEMAND_REGISTER */
 #ifndef DLMS_IGNORE_MAC_ADDRESS_SETUP
     case DLMS_OBJECT_TYPE_MAC_ADDRESS_SETUP:
         ret = cosem_getMacAddressSetup(e);
         break;
-#endif //DLMS_IGNORE_MAC_ADDRESS_SETUP
+#endif /*DLMS_IGNORE_MAC_ADDRESS_SETUP */
 #ifndef DLMS_IGNORE_EXTENDED_REGISTER
     case DLMS_OBJECT_TYPE_EXTENDED_REGISTER:
         ret = cosem_getExtendedRegister(e);
         break;
-#endif //DLMS_IGNORE_EXTENDED_REGISTER
+#endif /*DLMS_IGNORE_EXTENDED_REGISTER */
 #ifndef DLMS_IGNORE_GPRS_SETUP
     case DLMS_OBJECT_TYPE_GPRS_SETUP:
         ret = cosem_getGprsSetup(e);
         break;
-#endif //DLMS_IGNORE_GPRS_SETUP
+#endif /*DLMS_IGNORE_GPRS_SETUP */
 #ifndef DLMS_IGNORE_SECURITY_SETUP
     case DLMS_OBJECT_TYPE_SECURITY_SETUP:
         ret = cosem_getSecuritySetup(e);
         break;
-#endif //DLMS_IGNORE_SECURITY_SETUP
+#endif /*DLMS_IGNORE_SECURITY_SETUP */
 #ifndef DLMS_IGNORE_IEC_HDLC_SETUP
     case DLMS_OBJECT_TYPE_IEC_HDLC_SETUP:
         ret = cosem_getIecHdlcSetup(e);
         break;
-#endif //DLMS_IGNORE_IEC_HDLC_SETUP
+#endif /*DLMS_IGNORE_IEC_HDLC_SETUP */
 #ifndef DLMS_IGNORE_IEC_LOCAL_PORT_SETUP
     case DLMS_OBJECT_TYPE_IEC_LOCAL_PORT_SETUP:
         ret = cosem_getIecLocalPortSetup(e);
         break;
-#endif //DLMS_IGNORE_IEC_LOCAL_PORT_SETUP
+#endif /*DLMS_IGNORE_IEC_LOCAL_PORT_SETUP */
 #ifndef DLMS_IGNORE_IEC_TWISTED_PAIR_SETUP
     case DLMS_OBJECT_TYPE_IEC_TWISTED_PAIR_SETUP:
         ret = cosem_getIecTwistedPairSetup(e);
         break;
-#endif //DLMS_IGNORE_IEC_TWISTED_PAIR_SETUP
+#endif /*DLMS_IGNORE_IEC_TWISTED_PAIR_SETUP */
 #ifndef DLMS_IGNORE_IP4_SETUP
     case DLMS_OBJECT_TYPE_IP4_SETUP:
         ret = cosem_getIP4Setup(e);
         break;
-#endif //DLMS_IGNORE_IP4_SETUP
+#endif /*DLMS_IGNORE_IP4_SETUP */
 #ifndef DLMS_IGNORE_IP6_SETUP
     case DLMS_OBJECT_TYPE_IP6_SETUP:
         ret = cosem_getIP6Setup(e);
         break;
-#endif //DLMS_IGNORE_IP6_SETUP
+#endif /*DLMS_IGNORE_IP6_SETUP */
 #ifndef DLMS_IGNORE_MBUS_SLAVE_PORT_SETUP
     case DLMS_OBJECT_TYPE_MBUS_SLAVE_PORT_SETUP:
         ret = cosem_getMbusSlavePortSetup(e);
         break;
-#endif //DLMS_IGNORE_MBUS_SLAVE_PORT_SETUP
+#endif /*DLMS_IGNORE_MBUS_SLAVE_PORT_SETUP */
 #ifndef DLMS_IGNORE_IMAGE_TRANSFER
     case DLMS_OBJECT_TYPE_IMAGE_TRANSFER:
         ret = cosem_getImageTransfer(e);
         break;
-#endif //DLMS_IGNORE_IMAGE_TRANSFER
+#endif /*DLMS_IGNORE_IMAGE_TRANSFER */
 #ifndef DLMS_IGNORE_DISCONNECT_CONTROL
     case DLMS_OBJECT_TYPE_DISCONNECT_CONTROL:
         ret = cosem_getDisconnectControl(e);
         break;
-#endif //DLMS_IGNORE_DISCONNECT_CONTROL
+#endif /*DLMS_IGNORE_DISCONNECT_CONTROL */
 #ifndef DLMS_IGNORE_LIMITER
     case DLMS_OBJECT_TYPE_LIMITER:
         ret = cosem_getLimiter(e);
         break;
-#endif //DLMS_IGNORE_LIMITER
+#endif /*DLMS_IGNORE_LIMITER */
 #ifndef DLMS_IGNORE_MBUS_CLIENT
     case DLMS_OBJECT_TYPE_MBUS_CLIENT:
         ret = cosem_getmMbusClient(e);
         break;
-#endif //DLMS_IGNORE_MBUS_CLIENT
+#endif /*DLMS_IGNORE_MBUS_CLIENT */
 #ifndef DLMS_IGNORE_MODEM_CONFIGURATION
     case DLMS_OBJECT_TYPE_MODEM_CONFIGURATION:
         ret = cosem_getModemConfiguration(settings, e);
         break;
-#endif //DLMS_IGNORE_MODEM_CONFIGURATION
+#endif /*DLMS_IGNORE_MODEM_CONFIGURATION */
 #ifndef DLMS_IGNORE_PPP_SETUP
     case DLMS_OBJECT_TYPE_PPP_SETUP:
         ret = cosem_getPppSetup(e);
         break;
-#endif //DLMS_IGNORE_PPP_SETUP
+#endif /*DLMS_IGNORE_PPP_SETUP */
 #ifndef DLMS_IGNORE_PROFILE_GENERIC
     case DLMS_OBJECT_TYPE_PROFILE_GENERIC:
         ret = cosem_getProfileGeneric(settings, e);
         break;
-#endif //DLMS_IGNORE_PROFILE_GENERIC
+#endif /*DLMS_IGNORE_PROFILE_GENERIC */
 #ifndef DLMS_IGNORE_REGISTER_ACTIVATION
     case DLMS_OBJECT_TYPE_REGISTER_ACTIVATION:
         ret = cosem_getRegisterActivation(settings, e);
         break;
-#endif //DLMS_IGNORE_REGISTER_ACTIVATION
+#endif /*DLMS_IGNORE_REGISTER_ACTIVATION */
 #ifndef DLMS_IGNORE_REGISTER_MONITOR
     case DLMS_OBJECT_TYPE_REGISTER_MONITOR:
         ret = cosem_getRegisterMonitor(e);
         break;
-#endif //DLMS_IGNORE_REGISTER_MONITOR
+#endif /*DLMS_IGNORE_REGISTER_MONITOR */
 #ifndef DLMS_IGNORE_REGISTER_TABLE
     case DLMS_OBJECT_TYPE_REGISTER_TABLE:
         ret = cosem_getRegisterTable(e);
         break;
-#endif //DLMS_IGNORE_REGISTER_TABLE
+#endif /*DLMS_IGNORE_REGISTER_TABLE */
 #ifndef DLMS_IGNORE_ZIG_BEE_SAS_STARTUP
     case DLMS_OBJECT_TYPE_ZIG_BEE_SAS_STARTUP:
-        //TODO:
-#if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-        assert(0);
-#endif
-        ret = DLMS_ERROR_CODE_NOT_IMPLEMENTED;
+        ret = cosem_getZigBeeSasStartup(e);
         break;
-#endif //DLMS_IGNORE_ZIG_BEE_SAS_STARTUP
+#endif
 #ifndef DLMS_IGNORE_ZIG_BEE_SAS_JOIN
     case DLMS_OBJECT_TYPE_ZIG_BEE_SAS_JOIN:
-        //TODO:
-#if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-        assert(0);
-#endif
-        ret = DLMS_ERROR_CODE_NOT_IMPLEMENTED;
+        ret = cosem_getZigBeeSasJoin(e);
         break;
-#endif //DLMS_IGNORE_ZIG_BEE_SAS_JOIN
+#endif
 #ifndef DLMS_IGNORE_ZIG_BEE_SAS_APS_FRAGMENTATION
     case DLMS_OBJECT_TYPE_ZIG_BEE_SAS_APS_FRAGMENTATION:
-        //TODO:
-#if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-        assert(0);
-#endif
-        ret = DLMS_ERROR_CODE_NOT_IMPLEMENTED;
+        ret = cosem_getZigBeeSasApsFragmentation(e);
         break;
-#endif //DLMS_IGNORE_ZIG_BEE_SAS_APS_FRAGMENTATION
+#endif
 #ifndef DLMS_IGNORE_ZIG_BEE_NETWORK_CONTROL
     case DLMS_OBJECT_TYPE_ZIG_BEE_NETWORK_CONTROL:
         ret = cosem_getZigbeeNetworkControl(e);
         break;
-#endif //DLMS_IGNORE_ZIG_BEE_NETWORK_CONTROL
+#endif /*DLMS_IGNORE_ZIG_BEE_NETWORK_CONTROL */
 #ifndef DLMS_IGNORE_SAP_ASSIGNMENT
     case DLMS_OBJECT_TYPE_SAP_ASSIGNMENT:
         ret = cosem_getSapAssignment(e);
         break;
-#endif //DLMS_IGNORE_SAP_ASSIGNMENT
+#endif /*DLMS_IGNORE_SAP_ASSIGNMENT */
 #ifndef DLMS_IGNORE_SCHEDULE
     case DLMS_OBJECT_TYPE_SCHEDULE:
         ret = cosem_getSchedule(e);
         break;
-#endif //DLMS_IGNORE_SCHEDULE
+#endif /*DLMS_IGNORE_SCHEDULE */
 #ifndef DLMS_IGNORE_SCRIPT_TABLE
     case DLMS_OBJECT_TYPE_SCRIPT_TABLE:
         ret = cosem_getScriptTable(e);
         break;
-#endif //DLMS_IGNORE_SCRIPT_TABLE
+#endif /*DLMS_IGNORE_SCRIPT_TABLE */
 #ifndef DLMS_IGNORE_SPECIAL_DAYS_TABLE
     case DLMS_OBJECT_TYPE_SPECIAL_DAYS_TABLE:
         ret = cosem_getSpecialDaysTable(e);
         break;
-#endif //DLMS_IGNORE_SPECIAL_DAYS_TABLE
+#endif /*DLMS_IGNORE_SPECIAL_DAYS_TABLE */
 #ifndef DLMS_IGNORE_STATUS_MAPPING
     case DLMS_OBJECT_TYPE_STATUS_MAPPING:
-        //TODO:
-#if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-        assert(0);
-#endif
-        ret = DLMS_ERROR_CODE_NOT_IMPLEMENTED;
+        ret = cosem_getStatusMapping(e);
         break;
-#endif //DLMS_IGNORE_STATUS_MAPPING
+#endif /*DLMS_IGNORE_STATUS_MAPPING */
 #ifndef DLMS_IGNORE_TCP_UDP_SETUP
     case DLMS_OBJECT_TYPE_TCP_UDP_SETUP:
         ret = cosem_getTcpUdpSetup(e);
         break;
-#endif //DLMS_IGNORE_TCP_UDP_SETUP
+#endif /*DLMS_IGNORE_TCP_UDP_SETUP */
 #ifndef DLMS_IGNORE_MBUS_DIAGNOSTIC
     case DLMS_OBJECT_TYPE_MBUS_DIAGNOSTIC:
         ret = cosem_getMbusDiagnostic(e);
         break;
-#endif //DLMS_IGNORE_MBUS_DIAGNOSTIC
+#endif /*DLMS_IGNORE_MBUS_DIAGNOSTIC */
 #ifndef DLMS_IGNORE_MBUS_PORT_SETUP
     case DLMS_OBJECT_TYPE_MBUS_PORT_SETUP:
         ret = cosem_getMbusPortSetup(e);
         break;
-#endif //DLMS_IGNORE_MBUS_PORT_SETUP
+#endif /*DLMS_IGNORE_MBUS_PORT_SETUP */
 #ifndef DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS
     case DLMS_OBJECT_TYPE_G3_PLC_MAC_LAYER_COUNTERS:
         ret = cosem_getG3PlcMacLayerCounters(e);
         break;
-#endif //DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS
+#endif /*DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS */
 #ifndef DLMS_IGNORE_G3_PLC_MAC_SETUP
     case DLMS_OBJECT_TYPE_G3_PLC_MAC_SETUP:
         ret = cosem_getG3PlcMacSetup(e);
         break;
-#endif //DLMS_IGNORE_G3_PLC_MAC_SETUP
+#endif /*DLMS_IGNORE_G3_PLC_MAC_SETUP */
 #ifndef DLMS_IGNORE_G3_PLC_6LO_WPAN
     case DLMS_OBJECT_TYPE_G3_PLC_6LO_WPAN:
         ret = cosem_getG3Plc6LoWPAN(e);
         break;
-#endif //DLMS_IGNORE_G3_PLC_6LO_WPAN
+#endif /*DLMS_IGNORE_G3_PLC_6LO_WPAN */
 #ifndef DLMS_IGNORE_FUNCTION_CONTROL
     case DLMS_OBJECT_TYPE_FUNCTION_CONTROL:
         ret = cosem_getFunctionControl(e);
         break;
-#endif //DLMS_IGNORE_FUNCTION_CONTROL
+#endif /*DLMS_IGNORE_FUNCTION_CONTROL */
 #ifndef DLMS_IGNORE_ARRAY_MANAGER
     case DLMS_OBJECT_TYPE_ARRAY_MANAGER:
         ret = cosem_getArrayManager(e);
         break;
-#endif //DLMS_IGNORE_ARRAY_MANAGER
+#endif /*DLMS_IGNORE_ARRAY_MANAGER */
 #ifndef DLMS_IGNORE_UTILITY_TABLES
     case DLMS_OBJECT_TYPE_UTILITY_TABLES:
         ret = cosem_getUtilityTables(e);
         break;
-#endif //DLMS_IGNORE_UTILITY_TABLES
+#endif /*DLMS_IGNORE_UTILITY_TABLES */
 #ifndef DLMS_IGNORE_MBUS_MASTER_PORT_SETUP
     case DLMS_OBJECT_TYPE_MBUS_MASTER_PORT_SETUP:
         ret = cosem_getMbusMasterPortSetup(e);
         break;
-#endif //
+#endif /* */
 #ifndef DLMS_IGNORE_PUSH_SETUP
     case DLMS_OBJECT_TYPE_PUSH_SETUP:
         ret = cosem_getPushSetup(e);
         break;
-#endif //DLMS_IGNORE_PUSH_SETUP
+#endif /*DLMS_IGNORE_PUSH_SETUP */
 #ifndef DLMS_IGNORE_DATA_PROTECTION
     case DLMS_OBJECT_TYPE_DATA_PROTECTION:
-#if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-        assert(0);
-#endif
-        ret = DLMS_ERROR_CODE_NOT_IMPLEMENTED;
+        ret = cosem_getDataProtection(e);
         break;
-#endif //DLMS_IGNORE_DATA_PROTECTION
+#endif /*DLMS_IGNORE_DATA_PROTECTION */
 #ifndef DLMS_IGNORE_ACCOUNT
     case DLMS_OBJECT_TYPE_ACCOUNT:
         ret = cosem_getAccount(e);
         break;
-#endif //DLMS_IGNORE_ACCOUNT
+#endif /*DLMS_IGNORE_ACCOUNT */
 #ifndef DLMS_IGNORE_CREDIT
     case DLMS_OBJECT_TYPE_CREDIT:
         ret = cosem_getCredit(e);
         break;
-#endif //DLMS_IGNORE_CREDIT
+#endif /*DLMS_IGNORE_CREDIT */
 #ifndef DLMS_IGNORE_CHARGE
     case DLMS_OBJECT_TYPE_CHARGE:
         ret = cosem_getCharge(e);
         break;
-#endif //DLMS_IGNORE_CHARGE
+#endif /*DLMS_IGNORE_CHARGE */
 #ifndef DLMS_IGNORE_TOKEN_GATEWAY
     case DLMS_OBJECT_TYPE_TOKEN_GATEWAY:
         ret = cosem_getTokenGateway(e);
         break;
-#endif //DLMS_IGNORE_TOKEN_GATEWAY
+#endif /*DLMS_IGNORE_TOKEN_GATEWAY */
 #ifndef DLMS_IGNORE_GSM_DIAGNOSTIC
     case DLMS_OBJECT_TYPE_GSM_DIAGNOSTIC:
         ret = cosem_getGsmDiagnostic(e);
         break;
-#endif //DLMS_IGNORE_GSM_DIAGNOSTIC
+#endif /*DLMS_IGNORE_GSM_DIAGNOSTIC */
 #ifndef DLMS_IGNORE_COMPACT_DATA
     case DLMS_OBJECT_TYPE_COMPACT_DATA:
         ret = cosem_getCompactData(settings, e);
         break;
-#endif //DLMS_IGNORE_COMPACT_DATA
+#endif /*DLMS_IGNORE_COMPACT_DATA */
 #ifndef DLMS_IGNORE_PARAMETER_MONITOR
     case DLMS_OBJECT_TYPE_PARAMETER_MONITOR:
         ret = cosem_getParameterMonitor(e);
         break;
-#endif //DLMS_IGNORE_PARAMETER_MONITOR
+#endif /*DLMS_IGNORE_PARAMETER_MONITOR */
 #ifndef DLMS_IGNORE_LLC_SSCS_SETUP
     case DLMS_OBJECT_TYPE_LLC_SSCS_SETUP:
         ret = cosem_getLlcSscsSetup(e);
         break;
-#endif //DLMS_IGNORE_LLC_SSCS_SETUP
+#endif /*DLMS_IGNORE_LLC_SSCS_SETUP */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS
     case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS:
         ret = cosem_getPrimeNbOfdmPlcPhysicalLayerCounters(e);
         break;
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP
     case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_SETUP:
         ret = cosem_getPrimeNbOfdmPlcMacSetup(e);
         break;
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS
     case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS:
         ret = cosem_getPrimeNbOfdmPlcMacFunctionalParameters(e);
         break;
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS
     case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_COUNTERS:
         ret = cosem_getPrimeNbOfdmPlcMacCounters(e);
         break;
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA
     case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA:
         ret = cosem_getPrimeNbOfdmPlcMacNetworkAdministrationData(e);
         break;
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION
     case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION:
         ret = cosem_getPrimeNbOfdmPlcApplicationsIdentification(e);
         break;
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION */
 #ifndef DLMS_IGNORE_ARBITRATOR
     case DLMS_OBJECT_TYPE_ARBITRATOR:
         ret = cosem_getArbitrator(e);
         break;
-#endif //DLMS_IGNORE_ARBITRATOR
+#endif /*DLMS_IGNORE_ARBITRATOR */
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP
     case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE1_SETUP:
         ret = cosem_getIec8802LlcType1Setup(e);
         break;
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP */
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP
     case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE2_SETUP:
         ret = cosem_getIec8802LlcType2Setup(e);
         break;
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP */
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP
     case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE3_SETUP:
         ret = cosem_getIec8802LlcType3Setup(e);
         break;
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP */
 #ifndef DLMS_IGNORE_SFSK_ACTIVE_INITIATOR
     case DLMS_OBJECT_TYPE_SFSK_ACTIVE_INITIATOR:
         ret = cosem_getSFSKActiveInitiator(e);
         break;
-#endif //DLMS_IGNORE_SFSK_ACTIVE_INITIATOR
+#endif /*DLMS_IGNORE_SFSK_ACTIVE_INITIATOR */
 #ifndef DLMS_IGNORE_SFSK_MAC_COUNTERS
     case DLMS_OBJECT_TYPE_SFSK_MAC_COUNTERS:
         ret = cosem_getFSKMacCounters(e);
         break;
-#endif //DLMS_IGNORE_SFSK_MAC_COUNTERS
+#endif /*DLMS_IGNORE_SFSK_MAC_COUNTERS */
 #ifndef DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS
     case DLMS_OBJECT_TYPE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS:
         ret = cosem_getSFSKMacSynchronizationTimeouts(e);
         break;
-#endif //DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS
+#endif /*DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS */
 #ifndef DLMS_IGNORE_SFSK_PHY_MAC_SETUP
     case DLMS_OBJECT_TYPE_SFSK_PHY_MAC_SETUP:
         ret = cosem_getSFSKPhyMacSetUp(e);
         break;
-#endif //DLMS_IGNORE_SFSK_PHY_MAC_SETUP
+#endif /*DLMS_IGNORE_SFSK_PHY_MAC_SETUP */
 #ifndef DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST
     case DLMS_OBJECT_TYPE_SFSK_REPORTING_SYSTEM_LIST:
         ret = cosem_getSFSKReportingSystemList(e);
         break;
-#endif //DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST
+#endif /*DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST */
 #ifndef DLMS_IGNORE_LTE_MONITORING
     case DLMS_OBJECT_TYPE_LTE_MONITORING:
         ret = cosem_getLteMonitoring(e);
         break;
-#endif //DLMS_IGNORE_LTE_MONITORING
+#endif /*DLMS_IGNORE_LTE_MONITORING */
 #ifndef DLMS_IGNORE_NTP_SETUP
     case DLMS_OBJECT_TYPE_NTP_SETUP:
         ret = cosem_getNtpSetup(e);
         break;
-#endif //DLMS_IGNORE_NTP_SETUP
+#endif /*DLMS_IGNORE_NTP_SETUP */
 #ifdef DLMS_ITALIAN_STANDARD
     case DLMS_OBJECT_TYPE_TARIFF_PLAN:
         ret = cosem_getTariffPlan(e);
         break;
-#endif //DLMS_ITALIAN_STANDARD
+#endif /*DLMS_ITALIAN_STANDARD */
     default:
-        //Unknown type.
+        /*Unknown type. */
         ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
     return ret;
@@ -5996,7 +12132,7 @@ int cosem_getValue(
 
 #ifdef DLMS_ITALIAN_STANDARD
 
-unsigned char getInterval(gxInterval* interval)
+unsigned char getInterval(gxInterval *interval)
 {
     unsigned char b = (unsigned char)(interval->startHour & 0x1F);
     b |= (unsigned char)(interval->intervalTariff << 5);
@@ -6004,7 +12140,7 @@ unsigned char getInterval(gxInterval* interval)
     return b;
 }
 
-int getIntervals(gxInterval* interval, gxByteBuffer* data)
+int getIntervals(gxInterval *interval, gxByteBuffer *data)
 {
     int ret;
     if ((ret = cosem_setArray(data, 5)) != 0 ||
@@ -6024,7 +12160,7 @@ int getIntervals(gxInterval* interval, gxByteBuffer* data)
     return ret;
 }
 
-int getSeason(gxBandDescriptor* season, gxByteBuffer* data)
+int getSeason(gxBandDescriptor *season, gxByteBuffer *data)
 {
     int ret;
     if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
@@ -6042,10 +12178,10 @@ int getSeason(gxBandDescriptor* season, gxByteBuffer* data)
     return ret;
 }
 
-int cosem_getTariffPlan(gxValueEventArg* e)
+int cosem_getTariffPlan(gxValueEventArg *e)
 {
     int ret;
-    gxTariffPlan* object = (gxTariffPlan*)e->target;
+    gxTariffPlan *object = (gxTariffPlan *)e->target;
     switch (e->index)
     {
     case 2:
@@ -6075,12 +12211,12 @@ int cosem_getTariffPlan(gxValueEventArg* e)
     case 5:
     {
         if ((ret = bb_setUInt8(e->value.byteArr, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
-            //Count
+            /*Count */
             (ret = bb_setUInt8(e->value.byteArr, 2)) != 0 ||
-            //Time
+            /*Time */
             (ret = bb_setUInt8(e->value.byteArr, DLMS_DATA_TYPE_TIME)) != 0 ||
             (ret = var_getTime(&object->activationTime, e->value.byteArr)) != 0 ||
-            //Date
+            /*Date */
             (ret = bb_setUInt8(e->value.byteArr, DLMS_DATA_TYPE_DATE)) != 0 ||
             (ret = var_getDate(&object->activationTime, e->value.byteArr)) != 0)
         {
@@ -6093,15 +12229,15 @@ int cosem_getTariffPlan(gxValueEventArg* e)
     }
     return ret;
 }
-#endif //DLMS_ITALIAN_STANDARD
+#endif /*DLMS_ITALIAN_STANDARD */
 
 #ifndef DLMS_IGNORE_GSM_DIAGNOSTIC
 int cosem_getGsmDiagnostic(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
-    gxAdjacentCell* it;
-    gxByteBuffer* data = e->value.byteArr;
-    gxGsmDiagnostic* object = (gxGsmDiagnostic*)e->target;
+    gxAdjacentCell *it;
+    gxByteBuffer *data = e->value.byteArr;
+    gxGsmDiagnostic *object = (gxGsmDiagnostic *)e->target;
     int ret;
     uint16_t pos;
     switch (e->index)
@@ -6111,8 +12247,8 @@ int cosem_getGsmDiagnostic(
         ret = cosem_setString2(e->value.byteArr, &object->operatorName);
 #else
         ret = cosem_setString(e->value.byteArr, object->operatorName,
-            object->operatorName != NULL ? (uint16_t)strlen(object->operatorName) : 0);
-#endif //DLMS_IGNORE_MALLOC
+                              object->operatorName != NULL ? (uint16_t)strlen(object->operatorName) : 0);
+#endif /*DLMS_IGNORE_MALLOC */
         break;
     case 3:
         ret = cosem_setEnum(e->value.byteArr, object->status);
@@ -6129,7 +12265,7 @@ int cosem_getGsmDiagnostic(
             if (object->base.version == 0)
             {
                 if ((ret = bb_setUInt8(data, 4)) != 0 ||
-                    //cellId.
+                    /*cellId. */
                     (ret = cosem_setUInt16(data, (uint16_t)object->cellInfo.cellId)) != 0)
                 {
                     return ret;
@@ -6138,28 +12274,28 @@ int cosem_getGsmDiagnostic(
             else
             {
                 if ((ret = bb_setUInt8(data, 7)) != 0 ||
-                    //cellId.
+                    /*cellId. */
                     (ret = cosem_setUInt32(data, object->cellInfo.cellId)) != 0)
                 {
                     return ret;
                 }
             }
-            //LocationId.
+            /*LocationId. */
             if ((ret = cosem_setUInt16(data, object->cellInfo.locationId)) != 0 ||
-                //SignalQuality.
+                /*SignalQuality. */
                 (ret = cosem_setUInt8(data, object->cellInfo.signalQuality)) != 0 ||
-                //Ber.
+                /*Ber. */
                 (ret = cosem_setUInt8(data, object->cellInfo.ber)) != 0)
             {
                 return ret;
             }
             if (object->base.version > 0)
             {
-                if (//mobileCountryCode.
+                if (/*mobileCountryCode. */
                     (ret = cosem_setUInt16(data, object->cellInfo.mobileCountryCode)) != 0 ||
-                    //MobileNetworkCode.
+                    /*MobileNetworkCode. */
                     (ret = cosem_setUInt16(data, object->cellInfo.mobileNetworkCode)) != 0 ||
-                    //ChannelNumber.
+                    /*ChannelNumber. */
                     (ret = cosem_setUInt32(data, object->cellInfo.channelNumber)) != 0)
                 {
                 }
@@ -6172,17 +12308,17 @@ int cosem_getGsmDiagnostic(
             for (pos = 0; pos != object->adjacentCells.size; ++pos)
             {
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->adjacentCells, pos, (void**)&it, sizeof(gxAdjacentCell))) != 0 ||
+                if ((ret = arr_getByIndex(&object->adjacentCells, pos, (void **)&it, sizeof(gxAdjacentCell))) != 0 ||
 #else
-                if ((ret = arr_getByIndex(&object->adjacentCells, pos, (void**)&it)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+                if ((ret = arr_getByIndex(&object->adjacentCells, pos, (void **)&it)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                     (ret = cosem_setStructure(data, 2)) != 0)
                 {
                     break;
                 }
                 if (object->base.version == 0)
                 {
-                    //cellId.
+                    /*cellId. */
                     if ((ret = cosem_setUInt16(data, (uint16_t)it->cellId)) != 0)
                     {
                         break;
@@ -6190,13 +12326,13 @@ int cosem_getGsmDiagnostic(
                 }
                 else
                 {
-                    //cellId.
+                    /*cellId. */
                     if ((ret = cosem_setUInt32(data, it->cellId)) != 0)
                     {
                         break;
                     }
                 }
-                //SignalQuality.
+                /*SignalQuality. */
                 if ((ret = cosem_setUInt8(data, it->signalQuality)) != 0)
                 {
                     break;
@@ -6212,16 +12348,16 @@ int cosem_getGsmDiagnostic(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_GSM_DIAGNOSTIC
+#endif /*DLMS_IGNORE_GSM_DIAGNOSTIC */
 
 #ifndef DLMS_IGNORE_PARAMETER_MONITOR
 int cosem_getParameterMonitor(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
     uint16_t pos;
-    gxByteBuffer* data = e->value.byteArr;
-    gxParameterMonitor* object = (gxParameterMonitor*)e->target;
+    gxByteBuffer *data = e->value.byteArr;
+    gxParameterMonitor *object = (gxParameterMonitor *)e->target;
     switch (e->index)
     {
     case 2:
@@ -6239,7 +12375,7 @@ int cosem_getParameterMonitor(
                 (ret = cosem_setInt8(data, 0)) != 0 ||
                 (ret = bb_setUInt8(data, 0)) != 0)
             {
-                //Error code is returned at the end of the function.
+                /*Error code is returned at the end of the function. */
             }
         }
         else
@@ -6249,7 +12385,7 @@ int cosem_getParameterMonitor(
                 (ret = cosem_setInt8(data, object->changedParameter.attributeIndex)) != 0 ||
                 (ret = cosem_setVariant(data, &object->changedParameter.value)) != 0)
             {
-                //Error code is returned at the end of the function.
+                /*Error code is returned at the end of the function. */
             }
         }
 #else
@@ -6258,9 +12394,9 @@ int cosem_getParameterMonitor(
             (ret = cosem_setInt8(data, object->changedParameter.attributeIndex)) != 0 ||
             (ret = cosem_setVariant(data, &object->changedParameter.value)) != 0)
         {
-            //Error code is returned at the end of the function.
+            /*Error code is returned at the end of the function. */
         }
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
     }
     break;
     case 3:
@@ -6269,52 +12405,52 @@ int cosem_getParameterMonitor(
     case 4:
     {
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-        gxTarget* it;
+        gxTarget *it;
 #else
-        gxKey* it;
-#endif //DLMS_IGNORE_MALLOC
+        gxKey *it;
+#endif /*DLMS_IGNORE_MALLOC */
         if ((ret = cosem_setArray(data, object->parameters.size)) == 0)
         {
             for (pos = 0; pos != object->parameters.size; ++pos)
             {
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
 #ifdef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->parameters, pos, (void**)&it, sizeof(gxTarget))) != 0 ||
+                if ((ret = arr_getByIndex(&object->parameters, pos, (void **)&it, sizeof(gxTarget))) != 0 ||
 #else
-                if ((ret = arr_getByIndex(&object->parameters, pos, (void**)&it)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+                if ((ret = arr_getByIndex(&object->parameters, pos, (void **)&it)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
                     (ret = bb_setUInt8(data, 3)) != 0 ||
-                    //Type.
+                    /*Type. */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_UINT16)) != 0 ||
                     (ret = bb_setUInt16(data, OBJECT_TYPE)) != 0 ||
-                    //LN
+                    /*LN */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                     (ret = bb_setUInt8(data, 6)) != 0 ||
 #ifdef DLMS_IGNORE_OBJECT_POINTERS
                     (ret = bb_set(data, it->logicalName, 6)) != 0 ||
 #else
                     (ret = bb_set(data, it->target->logicalName, 6)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-                    //attributeIndex
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+                    /*attributeIndex */
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_INT8)) != 0 ||
                     (ret = bb_setUInt8(data, it->attributeIndex)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->parameters, pos, (void**)&it)) != 0 ||
+                if ((ret = arr_getByIndex(&object->parameters, pos, (void **)&it)) != 0 ||
                     (ret = cosem_setStructure(data, 3)) != 0 ||
-                    //Type.
-                    (ret = cosem_setUInt16(data, ((gxObject*)it->key)->objectType)) != 0 ||
-                    //LN
-                    (ret = cosem_setOctetString2(data, ((gxObject*)it->key)->logicalName, 6)) != 0 ||
-                    //attributeIndex
-                    (ret = cosem_setInt8(data, ((gxTarget*)it->value)->attributeIndex)) != 0)
+                    /*Type. */
+                    (ret = cosem_setUInt16(data, ((gxObject *)it->key)->objectType)) != 0 ||
+                    /*LN */
+                    (ret = cosem_setOctetString2(data, ((gxObject *)it->key)->logicalName, 6)) != 0 ||
+                    /*attributeIndex */
+                    (ret = cosem_setInt8(data, ((gxTarget *)it->value)->attributeIndex)) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             }
         }
     }
@@ -6325,14 +12461,14 @@ int cosem_getParameterMonitor(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_PARAMETER_MONITOR
+#endif /*DLMS_IGNORE_PARAMETER_MONITOR */
 
 #ifndef DLMS_IGNORE_LLC_SSCS_SETUP
 int cosem_getLlcSscsSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxLlcSscsSetup* object = (gxLlcSscsSetup*)e->target;
+    gxLlcSscsSetup *object = (gxLlcSscsSetup *)e->target;
     switch (e->index)
     {
     case 2:
@@ -6347,13 +12483,13 @@ int cosem_getLlcSscsSetup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_LLC_SSCS_SETUP
+#endif /*DLMS_IGNORE_LLC_SSCS_SETUP */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS
 int cosem_getPrimeNbOfdmPlcPhysicalLayerCounters(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxPrimeNbOfdmPlcPhysicalLayerCounters* object = (gxPrimeNbOfdmPlcPhysicalLayerCounters*)e->target;
+    gxPrimeNbOfdmPlcPhysicalLayerCounters *object = (gxPrimeNbOfdmPlcPhysicalLayerCounters *)e->target;
     switch (e->index)
     {
     case 2:
@@ -6375,13 +12511,13 @@ int cosem_getPrimeNbOfdmPlcPhysicalLayerCounters(
     return ret;
 }
 
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP
 int cosem_getPrimeNbOfdmPlcMacSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxPrimeNbOfdmPlcMacSetup* object = (gxPrimeNbOfdmPlcMacSetup*)e->target;
+    gxPrimeNbOfdmPlcMacSetup *object = (gxPrimeNbOfdmPlcMacSetup *)e->target;
     switch (e->index)
     {
     case 2:
@@ -6411,13 +12547,13 @@ int cosem_getPrimeNbOfdmPlcMacSetup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS
 int cosem_getPrimeNbOfdmPlcMacFunctionalParameters(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxPrimeNbOfdmPlcMacFunctionalParameters* object = (gxPrimeNbOfdmPlcMacFunctionalParameters*)e->target;
+    gxPrimeNbOfdmPlcMacFunctionalParameters *object = (gxPrimeNbOfdmPlcMacFunctionalParameters *)e->target;
     switch (e->index)
     {
     case 2:
@@ -6467,13 +12603,13 @@ int cosem_getPrimeNbOfdmPlcMacFunctionalParameters(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS
 int cosem_getPrimeNbOfdmPlcMacCounters(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxPrimeNbOfdmPlcMacCounters* object = (gxPrimeNbOfdmPlcMacCounters*)e->target;
+    gxPrimeNbOfdmPlcMacCounters *object = (gxPrimeNbOfdmPlcMacCounters *)e->target;
     switch (e->index)
     {
     case 2:
@@ -6500,17 +12636,17 @@ int cosem_getPrimeNbOfdmPlcMacCounters(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS */
 
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA
 
-int cosem_getMulticastEntries(gxValueEventArg* e)
+int cosem_getMulticastEntries(gxValueEventArg *e)
 {
-    gxMacMulticastEntry* it;
+    gxMacMulticastEntry *it;
     int ret;
     uint16_t pos;
-    gxPrimeNbOfdmPlcMacNetworkAdministrationData* object = (gxPrimeNbOfdmPlcMacNetworkAdministrationData*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxPrimeNbOfdmPlcMacNetworkAdministrationData *object = (gxPrimeNbOfdmPlcMacNetworkAdministrationData *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if ((ret = cosem_setArray(data, object->multicastEntries.size)) == 0)
     {
         for (pos = 0; pos != object->multicastEntries.size; ++pos)
@@ -6520,16 +12656,16 @@ int cosem_getMulticastEntries(gxValueEventArg* e)
                 break;
             }
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->multicastEntries, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(&object->multicastEntries, pos, (void **)&it)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(&object->multicastEntries, pos, (void**)&it, sizeof(gxMacMulticastEntry))) != 0)
+            if ((ret = arr_getByIndex(&object->multicastEntries, pos, (void **)&it, sizeof(gxMacMulticastEntry))) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
             if ((ret = cosem_setInt8(data, it->id)) != 0 ||
                 (ret = cosem_setInt16(data, it->members)) != 0)
@@ -6541,28 +12677,28 @@ int cosem_getMulticastEntries(gxValueEventArg* e)
     return ret;
 }
 
-int cosem_getSwitchTable(gxValueEventArg* e)
+int cosem_getSwitchTable(gxValueEventArg *e)
 {
-    uint16_t* it;
+    uint16_t *it;
     int ret;
     uint16_t pos;
-    gxPrimeNbOfdmPlcMacNetworkAdministrationData* object = (gxPrimeNbOfdmPlcMacNetworkAdministrationData*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxPrimeNbOfdmPlcMacNetworkAdministrationData *object = (gxPrimeNbOfdmPlcMacNetworkAdministrationData *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if ((ret = cosem_setArray(data, object->switchTable.size)) == 0)
     {
         for (pos = 0; pos != object->switchTable.size; ++pos)
         {
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->switchTable, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(&object->switchTable, pos, (void **)&it)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(&object->switchTable, pos, (void**)&it, sizeof(short))) != 0)
+            if ((ret = arr_getByIndex(&object->switchTable, pos, (void **)&it, sizeof(short))) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             if ((ret = cosem_setInt16(data, *it)) != 0)
             {
                 break;
@@ -6572,28 +12708,28 @@ int cosem_getSwitchTable(gxValueEventArg* e)
     return ret;
 }
 
-int cosem_getDirectTable(gxValueEventArg* e)
+int cosem_getDirectTable(gxValueEventArg *e)
 {
-    gxMacDirectTable* it;
+    gxMacDirectTable *it;
     int ret;
     uint16_t pos;
-    gxPrimeNbOfdmPlcMacNetworkAdministrationData* object = (gxPrimeNbOfdmPlcMacNetworkAdministrationData*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxPrimeNbOfdmPlcMacNetworkAdministrationData *object = (gxPrimeNbOfdmPlcMacNetworkAdministrationData *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if ((ret = cosem_setArray(data, object->directTable.size)) == 0)
     {
         for (pos = 0; pos != object->directTable.size; ++pos)
         {
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->directTable, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(&object->directTable, pos, (void **)&it)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(&object->directTable, pos, (void**)&it, sizeof(gxMacDirectTable))) != 0)
+            if ((ret = arr_getByIndex(&object->directTable, pos, (void **)&it, sizeof(gxMacDirectTable))) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
             if ((ret = cosem_setStructure(data, 7)) != 0 ||
                 (ret = cosem_setInt16(data, it->sourceSId)) != 0 ||
@@ -6611,28 +12747,28 @@ int cosem_getDirectTable(gxValueEventArg* e)
     return ret;
 }
 
-int cosem_getAvailableSwitches(gxValueEventArg* e)
+int cosem_getAvailableSwitches(gxValueEventArg *e)
 {
-    gxMacAvailableSwitch* it;
+    gxMacAvailableSwitch *it;
     int ret;
     uint16_t pos;
-    gxPrimeNbOfdmPlcMacNetworkAdministrationData* object = (gxPrimeNbOfdmPlcMacNetworkAdministrationData*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxPrimeNbOfdmPlcMacNetworkAdministrationData *object = (gxPrimeNbOfdmPlcMacNetworkAdministrationData *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if ((ret = cosem_setArray(data, object->availableSwitches.size)) == 0)
     {
         for (pos = 0; pos != object->availableSwitches.size; ++pos)
         {
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->availableSwitches, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(&object->availableSwitches, pos, (void **)&it)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(&object->availableSwitches, pos, (void**)&it, sizeof(gxMacAvailableSwitch))) != 0)
+            if ((ret = arr_getByIndex(&object->availableSwitches, pos, (void **)&it, sizeof(gxMacAvailableSwitch))) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
             if ((ret = cosem_setStructure(data, 5)) != 0 ||
                 (ret = cosem_setOctetString2(data, it->sna.data, (uint16_t)it->sna.size)) != 0 ||
@@ -6648,28 +12784,28 @@ int cosem_getAvailableSwitches(gxValueEventArg* e)
     return ret;
 }
 
-int cosem_getCommunications(gxValueEventArg* e)
+int cosem_getCommunications(gxValueEventArg *e)
 {
-    gxMacPhyCommunication* it;
+    gxMacPhyCommunication *it;
     int ret;
     uint16_t pos;
-    gxPrimeNbOfdmPlcMacNetworkAdministrationData* object = (gxPrimeNbOfdmPlcMacNetworkAdministrationData*)e->target;
-    gxByteBuffer* data = e->value.byteArr;
+    gxPrimeNbOfdmPlcMacNetworkAdministrationData *object = (gxPrimeNbOfdmPlcMacNetworkAdministrationData *)e->target;
+    gxByteBuffer *data = e->value.byteArr;
     if ((ret = cosem_setArray(data, object->communications.size)) == 0)
     {
         for (pos = 0; pos != object->communications.size; ++pos)
         {
 #ifndef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(&object->communications, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(&object->communications, pos, (void **)&it)) != 0)
             {
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(&object->communications, pos, (void**)&it, sizeof(gxMacPhyCommunication))) != 0)
+            if ((ret = arr_getByIndex(&object->communications, pos, (void **)&it, sizeof(gxMacPhyCommunication))) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
             if ((ret = cosem_setStructure(data, 9)) != 0 ||
                 (ret = cosem_setOctetString2(data, it->eui, sizeof(it->eui))) != 0 ||
@@ -6689,8 +12825,8 @@ int cosem_getCommunications(gxValueEventArg* e)
     return ret;
 }
 
-int  cosem_getPrimeNbOfdmPlcMacNetworkAdministrationData(
-    gxValueEventArg* e)
+int cosem_getPrimeNbOfdmPlcMacNetworkAdministrationData(
+    gxValueEventArg *e)
 {
     int ret;
     switch (e->index)
@@ -6716,13 +12852,13 @@ int  cosem_getPrimeNbOfdmPlcMacNetworkAdministrationData(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION
-int  cosem_getPrimeNbOfdmPlcApplicationsIdentification(
-    gxValueEventArg* e)
+int cosem_getPrimeNbOfdmPlcApplicationsIdentification(
+    gxValueEventArg *e)
 {
     int ret;
-    gxPrimeNbOfdmPlcApplicationsIdentification* object = (gxPrimeNbOfdmPlcApplicationsIdentification*)e->target;
+    gxPrimeNbOfdmPlcApplicationsIdentification *object = (gxPrimeNbOfdmPlcApplicationsIdentification *)e->target;
     switch (e->index)
     {
     case 2:
@@ -6742,15 +12878,15 @@ int  cosem_getPrimeNbOfdmPlcApplicationsIdentification(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION */
 #ifndef DLMS_IGNORE_ARBITRATOR
-int cosem_getArbitrator(gxValueEventArg* e)
+int cosem_getArbitrator(gxValueEventArg *e)
 {
     int ret;
     uint16_t pos;
-    gxActionItem* it;
-    gxByteBuffer* data = e->value.byteArr;
-    gxArbitrator* object = (gxArbitrator*)e->target;
+    gxActionItem *it;
+    gxByteBuffer *data = e->value.byteArr;
+    gxArbitrator *object = (gxArbitrator *)e->target;
     switch (e->index)
     {
     case 2:
@@ -6760,26 +12896,26 @@ int cosem_getArbitrator(gxValueEventArg* e)
             for (pos = 0; pos != object->actions.size; ++pos)
             {
 #ifndef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->actions, pos, (void**)&it)) != 0)
+                if ((ret = arr_getByIndex(&object->actions, pos, (void **)&it)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->actions, pos, (void**)&it, sizeof(gxMacAvailableSwitch))) != 0)
+                if ((ret = arr_getByIndex(&object->actions, pos, (void **)&it, sizeof(gxActionItem))) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
                 if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
-                    //Count
+                    /*Count */
                     (ret = bb_setUInt8(data, 2)) != 0 ||
                     (ret = bb_setUInt8(data, DLMS_DATA_TYPE_OCTET_STRING)) != 0 ||
                     (ret = bb_setUInt8(data, 6)) != 0 ||
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
-                    (ret = bb_set(data, obj_getLogicalName((gxObject*)it->script), 6)) != 0 ||
+                    (ret = bb_set(data, obj_getLogicalName((gxObject *)it->script), 6)) != 0 ||
 #else
-                    (ret = bb_set(data, it->script->executedScriptLogicalName, 6)) != 0 ||
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+                    (ret = bb_set(data, it->logicalName, 6)) != 0 ||
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
                     (ret = cosem_setUInt16(data, it->scriptSelector)) != 0)
                 {
                     break;
@@ -6790,22 +12926,22 @@ int cosem_getArbitrator(gxValueEventArg* e)
     break;
     case 3:
     {
-        bitArray* a;
+        bitArray *a;
         if ((ret = cosem_setArray(data, object->permissionsTable.size)) == 0)
         {
             for (pos = 0; pos != object->permissionsTable.size; ++pos)
             {
 #ifndef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->permissionsTable, pos, (void**)&a)) != 0)
+                if ((ret = arr_getByIndex(&object->permissionsTable, pos, (void **)&a)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->permissionsTable, pos, (void**)&a, sizeof(bitArray))) != 0)
+                if ((ret = arr_getByIndex(&object->permissionsTable, pos, (void **)&a, sizeof(bitArray))) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
                 if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_BIT_STRING)) != 0 ||
                     (ret = hlp_setObjectCount(a->size, data)) != 0)
                 {
@@ -6818,22 +12954,22 @@ int cosem_getArbitrator(gxValueEventArg* e)
     break;
     case 4:
     {
-        dlmsVARIANT* v;
+        dlmsVARIANT *v;
         if ((ret = cosem_setArray(data, object->weightingsTable.size)) == 0)
         {
             for (pos = 0; pos != object->weightingsTable.size; ++pos)
             {
 #ifndef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->weightingsTable, pos, (void**)&v)) != 0)
+                if ((ret = arr_getByIndex(&object->weightingsTable, pos, (void **)&v)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->weightingsTable, pos, (void**)&v, sizeof(dlmsVARIANT))) != 0)
+                if ((ret = arr_getByIndex(&object->weightingsTable, pos, (void **)&v, sizeof(dlmsVARIANT))) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
                 if ((ret = cosem_setVariant(data, v)) != 0)
                 {
                     break;
@@ -6844,22 +12980,22 @@ int cosem_getArbitrator(gxValueEventArg* e)
     break;
     case 5:
     {
-        bitArray* a;
+        bitArray *a;
         if ((ret = cosem_setArray(data, object->mostRecentRequestsTable.size)) == 0)
         {
             for (pos = 0; pos != object->mostRecentRequestsTable.size; ++pos)
             {
 #ifndef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->mostRecentRequestsTable, pos, (void**)&a)) != 0)
+                if ((ret = arr_getByIndex(&object->mostRecentRequestsTable, pos, (void **)&a)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->mostRecentRequestsTable, pos, (void**)&a, sizeof(bitArray))) != 0)
+                if ((ret = arr_getByIndex(&object->mostRecentRequestsTable, pos, (void **)&a, sizeof(bitArray))) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
                 if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_BIT_STRING)) != 0 ||
                     (ret = hlp_setObjectCount(a->size, data)) != 0)
                 {
@@ -6879,15 +13015,15 @@ int cosem_getArbitrator(gxValueEventArg* e)
     }
     return ret;
 }
-#endif //DLMS_IGNORE_ARBITRATOR
+#endif /*DLMS_IGNORE_ARBITRATOR */
 
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP
 int cosem_getIec8802LlcType1Setup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
-    gxByteBuffer* data = e->value.byteArr;
-    gxIec8802LlcType1Setup* object = (gxIec8802LlcType1Setup*)e->target;
+    gxByteBuffer *data = e->value.byteArr;
+    gxIec8802LlcType1Setup *object = (gxIec8802LlcType1Setup *)e->target;
     if (e->index == 2)
     {
         ret = cosem_setUInt16(data, object->maximumOctetsUiPdu);
@@ -6898,14 +13034,14 @@ int cosem_getIec8802LlcType1Setup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP */
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP
 int cosem_getIec8802LlcType2Setup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
-    gxByteBuffer* data = e->value.byteArr;
-    gxIec8802LlcType2Setup* object = (gxIec8802LlcType2Setup*)e->target;
+    gxByteBuffer *data = e->value.byteArr;
+    gxIec8802LlcType2Setup *object = (gxIec8802LlcType2Setup *)e->target;
     switch (e->index)
     {
     case 2:
@@ -6939,14 +13075,14 @@ int cosem_getIec8802LlcType2Setup(
     return ret;
 }
 
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP */
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP
 int cosem_getIec8802LlcType3Setup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
-    gxByteBuffer* data = e->value.byteArr;
-    gxIec8802LlcType3Setup* object = (gxIec8802LlcType3Setup*)e->target;
+    gxByteBuffer *data = e->value.byteArr;
+    gxIec8802LlcType3Setup *object = (gxIec8802LlcType3Setup *)e->target;
     switch (e->index)
     {
     case 2:
@@ -6970,14 +13106,14 @@ int cosem_getIec8802LlcType3Setup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP */
 #ifndef DLMS_IGNORE_SFSK_ACTIVE_INITIATOR
 int cosem_getSFSKActiveInitiator(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxByteBuffer* data = e->value.byteArr;
-    gxSFSKActiveInitiator* object = (gxSFSKActiveInitiator*)e->target;
+    gxByteBuffer *data = e->value.byteArr;
+    gxSFSKActiveInitiator *object = (gxSFSKActiveInitiator *)e->target;
     if (e->index == 2)
     {
         if ((ret = cosem_setStructure(data, 3)) == 0 &&
@@ -6993,35 +13129,35 @@ int cosem_getSFSKActiveInitiator(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_SFSK_ACTIVE_INITIATOR
+#endif /*DLMS_IGNORE_SFSK_ACTIVE_INITIATOR */
 #ifndef DLMS_IGNORE_SFSK_MAC_COUNTERS
 int cosem_getFSKMacCounters(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
     uint16_t pos;
-    gxByteBuffer* data = e->value.byteArr;
-    gxFSKMacCounters* object = (gxFSKMacCounters*)e->target;
+    gxByteBuffer *data = e->value.byteArr;
+    gxFSKMacCounters *object = (gxFSKMacCounters *)e->target;
     switch (e->index)
     {
     case 2:
     {
-        gxUint16PairUint32* it;
+        gxUint16PairUint32 *it;
         if ((ret = cosem_setArray(data, object->synchronizationRegister.size)) == 0)
         {
             for (pos = 0; pos != object->synchronizationRegister.size; ++pos)
             {
 #ifndef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->synchronizationRegister, pos, (void**)&it)) != 0)
+                if ((ret = arr_getByIndex(&object->synchronizationRegister, pos, (void **)&it)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->synchronizationRegister, pos, (void**)&it, sizeof(gxFSKMacCounters))) != 0)
+                if ((ret = arr_getByIndex(&object->synchronizationRegister, pos, (void **)&it, sizeof(gxFSKMacCounters))) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
                 if ((ret = cosem_setStructure(data, 2)) != 0 ||
                     (ret = cosem_setUInt16(data, it->first)) != 0 ||
                     (ret = cosem_setUInt32(data, it->second)) != 0)
@@ -7046,22 +13182,22 @@ int cosem_getFSKMacCounters(
     break;
     case 4:
     {
-        gxUint16PairUint32* it;
+        gxUint16PairUint32 *it;
         if ((ret = cosem_setArray(data, object->broadcastFramesCounter.size)) == 0)
         {
             for (pos = 0; pos != object->broadcastFramesCounter.size; ++pos)
             {
 #ifndef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->broadcastFramesCounter, pos, (void**)&it)) != 0)
+                if ((ret = arr_getByIndex(&object->broadcastFramesCounter, pos, (void **)&it)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->broadcastFramesCounter, pos, (void**)&it, sizeof(gxFSKMacCounters))) != 0)
+                if ((ret = arr_getByIndex(&object->broadcastFramesCounter, pos, (void **)&it, sizeof(gxFSKMacCounters))) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
                 if ((ret = cosem_setStructure(data, 2)) != 0 ||
                     (ret = cosem_setUInt16(data, it->first)) != 0 ||
                     (ret = cosem_setUInt32(data, it->second)) != 0)
@@ -7089,15 +13225,15 @@ int cosem_getFSKMacCounters(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_SFSK_MAC_COUNTERS
+#endif /*DLMS_IGNORE_SFSK_MAC_COUNTERS */
 
 #ifndef DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS
 int cosem_getSFSKMacSynchronizationTimeouts(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
-    gxByteBuffer* data = e->value.byteArr;
-    gxSFSKMacSynchronizationTimeouts* object = (gxSFSKMacSynchronizationTimeouts*)e->target;
+    gxByteBuffer *data = e->value.byteArr;
+    gxSFSKMacSynchronizationTimeouts *object = (gxSFSKMacSynchronizationTimeouts *)e->target;
     switch (e->index)
     {
     case 2:
@@ -7117,14 +13253,14 @@ int cosem_getSFSKMacSynchronizationTimeouts(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS
+#endif /*DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS */
 #ifndef DLMS_IGNORE_SFSK_PHY_MAC_SETUP
 int cosem_getSFSKPhyMacSetUp(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
-    gxByteBuffer* data = e->value.byteArr;
-    gxSFSKPhyMacSetUp* object = (gxSFSKPhyMacSetUp*)e->target;
+    gxByteBuffer *data = e->value.byteArr;
+    gxSFSKPhyMacSetUp *object = (gxSFSKPhyMacSetUp *)e->target;
     switch (e->index)
     {
     case 2:
@@ -7157,22 +13293,22 @@ int cosem_getSFSKPhyMacSetUp(
     case 9:
     {
         uint16_t pos;
-        uint16_t* it;
+        uint16_t *it;
         if ((ret = cosem_setArray(data, object->macGroupAddresses.size)) == 0)
         {
             for (pos = 0; pos != object->macGroupAddresses.size; ++pos)
             {
 #ifndef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->macGroupAddresses, pos, (void**)&it)) != 0)
+                if ((ret = arr_getByIndex(&object->macGroupAddresses, pos, (void **)&it)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->macGroupAddresses, pos, (void**)&it, sizeof(uint16_t))) != 0)
+                if ((ret = arr_getByIndex(&object->macGroupAddresses, pos, (void **)&it, sizeof(uint16_t))) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
                 if ((ret = cosem_setUInt16(data, *it)) != 0)
                 {
                     break;
@@ -7205,33 +13341,33 @@ int cosem_getSFSKPhyMacSetUp(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_SFSK_PHY_MAC_SETUP
+#endif /*DLMS_IGNORE_SFSK_PHY_MAC_SETUP */
 #ifndef DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST
 int cosem_getSFSKReportingSystemList(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = DLMS_ERROR_CODE_OK;
-    gxByteBuffer* data = e->value.byteArr;
-    gxSFSKReportingSystemList* object = (gxSFSKReportingSystemList*)e->target;
+    gxByteBuffer *data = e->value.byteArr;
+    gxSFSKReportingSystemList *object = (gxSFSKReportingSystemList *)e->target;
     if (e->index == 2)
     {
         uint16_t pos;
-        gxByteBuffer* it;
+        gxByteBuffer *it;
         if ((ret = cosem_setArray(data, object->reportingSystemList.size)) == 0)
         {
             for (pos = 0; pos != object->reportingSystemList.size; ++pos)
             {
 #ifndef DLMS_IGNORE_MALLOC
-                if ((ret = arr_getByIndex(&object->reportingSystemList, pos, (void**)&it)) != 0)
+                if ((ret = arr_getByIndex(&object->reportingSystemList, pos, (void **)&it)) != 0)
                 {
                     break;
                 }
 #else
-                if ((ret = arr_getByIndex(&object->reportingSystemList, pos, (void**)&it, sizeof(uint16_t))) != 0)
+                if ((ret = arr_getByIndex(&object->reportingSystemList, pos, (void **)&it, sizeof(uint16_t))) != 0)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
                 if ((ret = cosem_setOctetString(data, it)) != 0)
                 {
                     break;
@@ -7245,15 +13381,15 @@ int cosem_getSFSKReportingSystemList(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST
+#endif /*DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST */
 
 #ifndef DLMS_IGNORE_LTE_MONITORING
 int cosem_getLteMonitoring(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret;
-    gxByteBuffer* data = e->value.byteArr;
-    gxLteMonitoring* object = (gxLteMonitoring*)e->target;
+    gxByteBuffer *data = e->value.byteArr;
+    gxLteMonitoring *object = (gxLteMonitoring *)e->target;
     if (e->index == 2)
     {
         if ((ret = cosem_setStructure(data, 9)) == 0 &&
@@ -7285,25 +13421,25 @@ int cosem_getLteMonitoring(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_LTE_MONITORING
+#endif /*DLMS_IGNORE_LTE_MONITORING */
 
 #ifndef DLMS_IGNORE_NTP_SETUP
 
-int getAuthenticationKeys(gxArray* list, gxValueEventArg* e)
+int getAuthenticationKeys(gxArray *list, gxValueEventArg *e)
 {
     int ret = 0;
 #ifdef DLMS_IGNORE_MALLOC
-    gxNtpKey* it;
+    gxNtpKey *it;
 #else
-    gxKey3* it;
-#endif //DLMS_IGNORE_MALLOC
+    gxKey3 *it;
+#endif /*DLMS_IGNORE_MALLOC */
     uint16_t pos;
     if ((ret = cosem_setArray(e->value.byteArr, list->size)) == 0)
     {
         for (pos = 0; pos != list->size; ++pos)
         {
 #ifdef DLMS_IGNORE_MALLOC
-            if ((ret = arr_getByIndex(list, pos, (void**)&it, sizeof(gxNtpKey))) != 0 ||
+            if ((ret = arr_getByIndex(list, pos, (void **)&it, sizeof(gxNtpKey))) != 0 ||
                 (ret = cosem_setStructure(e->value.byteArr, 2)) != 0 ||
                 (ret = cosem_setUInt32(e->value.byteArr, it->id)) != 0 ||
                 (ret = cosem_setOctetString2(e->value.byteArr, it->key, it->size)) != 0)
@@ -7311,24 +13447,24 @@ int getAuthenticationKeys(gxArray* list, gxValueEventArg* e)
                 break;
             }
 #else
-            if ((ret = arr_getByIndex(list, pos, (void**)&it)) != 0 ||
+            if ((ret = arr_getByIndex(list, pos, (void **)&it)) != 0 ||
                 (ret = cosem_setStructure(e->value.byteArr, 2)) != 0 ||
                 (ret = cosem_setUInt32(e->value.byteArr, it->key)) != 0 ||
-                (ret = cosem_setOctetString2(e->value.byteArr, ((gxByteBuffer*)it->value)->data, ((gxByteBuffer*)it->value)->size)) != 0)
+                (ret = cosem_setOctetString2(e->value.byteArr, ((gxByteBuffer *)it->value)->data, ((gxByteBuffer *)it->value)->size)) != 0)
             {
                 break;
             }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
         }
     }
     return ret;
 }
 
 int cosem_getNtpSetup(
-    gxValueEventArg* e)
+    gxValueEventArg *e)
 {
     int ret = 0;
-    gxNtpSetup* object = (gxNtpSetup*)e->target;
+    gxNtpSetup *object = (gxNtpSetup *)e->target;
     switch (e->index)
     {
     case 2:
@@ -7356,4 +13492,4 @@ int cosem_getNtpSetup(
     }
     return ret;
 }
-#endif //DLMS_IGNORE_NTP_SETUP
+#endif /*DLMS_IGNORE_NTP_SETUP */

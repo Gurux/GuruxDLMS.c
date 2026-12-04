@@ -1,53 +1,60 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #include "../include/gxignore.h"
 #ifndef DLMS_IGNORE_HIGH_SHA1
 #include <string.h>
 #include "../include/gxsha1.h"
 
-#define SHA1_ROL(value, bits) (((value) << (bits)) | (((value) & 0xffffffff) >> (32 - (bits))))
-#define SHA1_BLK(i) (block[i&15] = SHA1_ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ block[(i+2)&15] ^ block[i&15],1))
+#define SHA1_ROL(value, bits) (((value) << (bits)) | (((value)&0xffffffff) >> (32 - (bits))))
+#define SHA1_BLK(i) (block[i & 15] = SHA1_ROL(block[(i + 13) & 15] ^ block[(i + 8) & 15] ^ block[(i + 2) & 15] ^ block[i & 15], 1))
 
-#define SHA1_R0(v,w,x,y,z,i) z += ((w & (x ^ y)) ^ y) + block[i] + 0x5a827999 + SHA1_ROL(v,5); w=SHA1_ROL(w,30);
-#define SHA1_R1(v,w,x,y,z,i) z += ((w & (x ^ y)) ^ y) + SHA1_BLK(i) + 0x5a827999 + SHA1_ROL(v,5); w=SHA1_ROL(w,30);
-#define SHA1_R2(v,w,x,y,z,i) z += (w ^ x ^ y) + SHA1_BLK(i) + 0x6ed9eba1 + SHA1_ROL(v,5); w=SHA1_ROL(w,30);
-#define SHA1_R3(v,w,x,y,z,i) z += (((w | x) & y) | ( w & x)) + SHA1_BLK(i) + 0x8f1bbcdc + SHA1_ROL(v,5); w=SHA1_ROL(w,30);
-#define SHA1_R4(v,w,x,y,z,i) z += (w ^ x ^ y) + SHA1_BLK(i) + 0xca62c1d6 + SHA1_ROL(v,5); w=SHA1_ROL(w,30);
+#define SHA1_R0(v, w, x, y, z, i)                                      \
+    z += ((w & (x ^ y)) ^ y) + block[i] + 0x5a827999 + SHA1_ROL(v, 5); \
+    w = SHA1_ROL(w, 30);
+#define SHA1_R1(v, w, x, y, z, i)                                         \
+    z += ((w & (x ^ y)) ^ y) + SHA1_BLK(i) + 0x5a827999 + SHA1_ROL(v, 5); \
+    w = SHA1_ROL(w, 30);
+#define SHA1_R2(v, w, x, y, z, i)                                 \
+    z += (w ^ x ^ y) + SHA1_BLK(i) + 0x6ed9eba1 + SHA1_ROL(v, 5); \
+    w = SHA1_ROL(w, 30);
+#define SHA1_R3(v, w, x, y, z, i)                                               \
+    z += (((w | x) & y) | (w & x)) + SHA1_BLK(i) + 0x8f1bbcdc + SHA1_ROL(v, 5); \
+    w = SHA1_ROL(w, 30);
+#define SHA1_R4(v, w, x, y, z, i)                                 \
+    z += (w ^ x ^ y) + SHA1_BLK(i) + 0xca62c1d6 + SHA1_ROL(v, 5); \
+    w = SHA1_ROL(w, 30);
 
 /*
 * Hash block is a single 512-bit block.
 */
-void gxsha1_transform(uint32_t* block, uint32_t* digest, uint32_t* transforms)
+void gxsha1_transform(uint32_t *block, uint32_t *digest, uint32_t *transforms)
 {
     uint32_t a = digest[0];
     uint32_t b = digest[1];
@@ -145,7 +152,7 @@ void gxsha1_transform(uint32_t* block, uint32_t* digest, uint32_t* transforms)
     ++*transforms;
 }
 
-void gxsha1_update(gxByteBuffer* data, uint32_t* digest, uint32_t* transforms)
+void gxsha1_update(gxByteBuffer *data, uint32_t *digest, uint32_t *transforms)
 {
     unsigned int pos;
     uint32_t block[16];
@@ -159,20 +166,22 @@ void gxsha1_update(gxByteBuffer* data, uint32_t* digest, uint32_t* transforms)
     }
 }
 
-int gxsha1_final(gxByteBuffer* data, uint32_t* digest, uint32_t* transforms, gxByteBuffer* reply)
+int gxsha1_final(gxByteBuffer *data, uint32_t *digest, uint32_t *transforms, gxByteBuffer *reply)
 {
     int ret, pos;
     if ((ret = bb_capacity(reply, (uint16_t)*transforms * 64)) == 0 &&
         (ret = bb_set(reply, data->data, data->size)) == 0)
     {
+        uint32_t orig_size;
+        uint32_t block[16];
+
         /* Total number of hashed bits */
         uint64_t total_bits = (*transforms * 64 + data->size) * 8;
 
         /* Padding */
         bb_setUInt8(reply, 0x80);
-        uint32_t orig_size = reply->size;
+        orig_size = reply->size;
         bb_zero(reply, reply->size, 64 - reply->size);
-        uint32_t block[16];
         for (pos = 0; pos != 16; ++pos)
         {
             if ((ret = bb_getUInt32(reply, &block[pos])) != 0)
@@ -208,12 +217,17 @@ int gxsha1_final(gxByteBuffer* data, uint32_t* digest, uint32_t* transforms, gxB
     return ret;
 }
 
-int gxsha1_encrypt(gxByteBuffer* data, gxByteBuffer* result)
+int gxsha1_encrypt(gxByteBuffer *data, gxByteBuffer *result)
 {
-    uint32_t digest[5] = { 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0 };
+    uint32_t digest[5] = {0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0};
     uint32_t transforms = 0;
     gxsha1_update(data, digest, &transforms);
     return gxsha1_final(data, digest, &transforms, result);
 }
 
-#endif //DLMS_IGNORE_HIGH_SHA1
+#endif /*DLMS_IGNORE_HIGH_SHA1 */
+
+/* A disabled module still needs a declaration in an ISO C90 translation unit. */
+#ifdef DLMS_IGNORE_HIGH_SHA1
+typedef int gx_gxsha1_disabled_translation_unit;
+#endif

@@ -1,55 +1,54 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #ifndef CRC_H
 #define CRC_H
 
 #include "gxignore.h"
+#include "bytebuffer.h"
 #ifndef DLMS_IGNORE_HDLC
 #if defined(USE_AVR) || defined(ARDUINO_ARCH_AVR)
-//If AVR is used.
+/*If AVR is used. */
 #include <avr/pgmspace.h>
-#endif //#if defined(USE_AVR) || defined(ARDUINO_ARCH_AVR)
+#endif /*#if defined(USE_AVR) || defined(ARDUINO_ARCH_AVR) */
 
-#ifdef  __cplusplus
-extern "C" {
+#ifdef __cplusplus
+extern "C"
+{
 #endif
 #ifndef DLMS_USE_CRC_HARDWARE_SECURITY_MODULE
-    //CRC table.
+    /*CRC table. */
 #ifndef USE_PROGMEM
     static const uint16_t FCS16Table[] = {
 #else
     const uint16_t FCS16Table[] PROGMEM = {
-#endif //USE_PROGMEM
+#endif /*USE_PROGMEM */
         0x0000, 0x1189, 0x2312, 0x329B, 0x4624, 0x57AD, 0x6536, 0x74BF,
         0x8C48, 0x9DC1, 0xAF5A, 0xBED3, 0xCA6C, 0xDBE5, 0xE97E, 0xF8F7,
         0x1081, 0x0108, 0x3393, 0x221A, 0x56A5, 0x472C, 0x75B7, 0x643E,
@@ -81,14 +80,13 @@ extern "C" {
         0xE70E, 0xF687, 0xC41C, 0xD595, 0xA12A, 0xB0A3, 0x8238, 0x93B1,
         0x6B46, 0x7ACF, 0x4854, 0x59DD, 0x2D62, 0x3CEB, 0x0E70, 0x1FF9,
         0xF78F, 0xE606, 0xD49D, 0xC514, 0xB1AB, 0xA022, 0x92B9, 0x8330,
-        0x7BC7, 0x6A4E, 0x58D5, 0x495C, 0x3DE3, 0x2C6A, 0x1EF1, 0x0F78
-    };
-#endif //DLMS_USE_CRC_HARDWARE_SECURITY_MODULE
+        0x7BC7, 0x6A4E, 0x58D5, 0x495C, 0x3DE3, 0x2C6A, 0x1EF1, 0x0F78};
+#endif /*DLMS_USE_CRC_HARDWARE_SECURITY_MODULE */
 
 #if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-    static uint16_t countCRC(gxByteBuffer* Buff, uint32_t index, uint32_t count)
+    static uint16_t countCRC(gxByteBuffer *Buff, uint32_t index, uint32_t count)
 #else
-    static uint16_t countCRC(gxByteBuffer* Buff, uint16_t index, uint16_t count)
+static uint16_t countCRC(gxByteBuffer *Buff, uint16_t index, uint16_t count)
 #endif
     {
 #ifndef DLMS_USE_CRC_HARDWARE_SECURITY_MODULE
@@ -102,26 +100,26 @@ extern "C" {
         for (pos = 0; pos < count; ++pos)
         {
 #ifdef ARDUINO_ARCH_AVR
-            //If Arduino is used data is read from flash like this.
-                        tmp = (FCS16 ^ Buff->data[index + pos]) & 0xFF;
-                        FCS16 = (FCS16 >> 8) ^ pgm_read_word_near(FCS16Table + tmp);
-            #else
-                        FCS16 = (FCS16 >> 8) ^ FCS16Table[(FCS16 ^ ((unsigned char*)Buff->data)[index + pos]) & 0xFF];
-            #endif //ARDUINO_ARCH_AVR
-                    }
-                    FCS16 = ~FCS16;
-                    //CRC is in big endian byte order.
-                    tmp = FCS16;
-                    FCS16 = tmp >> 8;
-                    FCS16 |= tmp << 8;
-                    return FCS16;
+            /*If Arduino is used data is read from flash like this. */
+            tmp = (FCS16 ^ Buff->data[index + pos]) & 0xFF;
+            FCS16 = (FCS16 >> 8) ^ pgm_read_word_near(FCS16Table + tmp);
 #else
-        return gx_hsmCrc(Buff->data + index, (uint16_t) count);
-#endif //DLMS_USE_CRC_HARDWARE_SECURITY_MODULE
+            FCS16 = (FCS16 >> 8) ^ FCS16Table[(FCS16 ^ ((unsigned char *)Buff->data)[index + pos]) & 0xFF];
+#endif /*ARDUINO_ARCH_AVR */
+        }
+        FCS16 = ~FCS16;
+        /*CRC is in big endian byte order. */
+        tmp = FCS16;
+        FCS16 = tmp >> 8;
+        FCS16 |= tmp << 8;
+        return FCS16;
+#else
+    return gx_hsmCrc(Buff->data + index, (uint16_t)count);
+#endif /*DLMS_USE_CRC_HARDWARE_SECURITY_MODULE */
     }
 
-#ifdef  __cplusplus
-    }
+#ifdef __cplusplus
+}
 #endif
-#endif //DLMS_IGNORE_HDLC
-#endif //CRC_H
+#endif /*DLMS_IGNORE_HDLC */
+#endif /*CRC_H */

@@ -1,34 +1,31 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #include <string.h> /* memset */
 #include "../include/asn1Parser.h"
@@ -36,7 +33,7 @@
 
 #if defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2)
 
-uint32_t asn1Parser_getUtcTime(const char* dateString)
+uint32_t asn1Parser_getUtcTime(const char *dateString)
 {
     gxtime time;
     uint32_t year = 2000 + hlp_stringToInt2(dateString, dateString + 2);
@@ -49,12 +46,12 @@ uint32_t asn1Parser_getUtcTime(const char* dateString)
 }
 
 int asn1Parser_fromByteArray(
-    gx509Certificate* cert,
-    gxByteBuffer* data,
+    gx509Certificate *cert,
+    gxByteBuffer *data,
     DLMS_X509_CERTIFICATE_DATA info,
     uint8_t level,
     uint8_t index,
-    unsigned char** objectIdentifier)
+    unsigned char **objectIdentifier)
 {
     int ret = 0;
     uint16_t length;
@@ -63,11 +60,13 @@ int asn1Parser_fromByteArray(
     if ((ret = bb_getUInt8(data, &type)) == 0 &&
         (ret = hlp_getObjectCount2(data, &length)) == 0)
     {
+        uint32_t start;
+
         if (length > bb_available(data))
         {
             return DLMS_ERROR_CODE_OUTOFMEMORY;
         }
-        uint32_t start = data->position;
+        start = data->position;
         switch (type)
         {
         case BER_TYPE_CONSTRUCTED | BER_TYPE_SEQUENCE:
@@ -84,17 +83,17 @@ int asn1Parser_fromByteArray(
                 if ((info == DLMS_X509_CERTIFICATE_DATA_ISSUER && level == 3 && index == 3) ||
                     (info == DLMS_X509_CERTIFICATE_DATA_SUBJECT && level == 3 && index == 5))
                 {
-                    //return Issuer raw.
+                    /*return Issuer raw. */
                     data->position -= 1 + hlp_getObjectCountSizeInBytes(length);
                     data->size = 1 + hlp_getObjectCountSizeInBytes(length) + data->position + length;
-                    //Return false to indicate that the value has found.
+                    /*Return false to indicate that the value has found. */
                     return DLMS_ERROR_CODE_FALSE;
                 }
             }
             while (data->position < start + length)
             {
-                if ((ret = asn1Parser_fromByteArray(cert, data, info, 
-                    level, index2, objectIdentifier)) != 0)
+                if ((ret = asn1Parser_fromByteArray(cert, data, info,
+                                                    level, index2, objectIdentifier)) != 0)
                 {
                     break;
                 }
@@ -102,7 +101,7 @@ int asn1Parser_fromByteArray(
             }
             if (level == 0 && index2 != 3)
             {
-                //If not X.509 certifiate.
+                /*If not X.509 certifiate. */
                 return DLMS_ERROR_CODE_INVALID_CERTIFICATE;
             }
         }
@@ -118,8 +117,8 @@ int asn1Parser_fromByteArray(
             break;
 
         case BER_TYPE_CONSTRUCTED | BER_TYPE_SET:
-            if ((ret = asn1Parser_fromByteArray(cert, data, 
-                info, 1 + level, index2, objectIdentifier)) != 0)
+            if ((ret = asn1Parser_fromByteArray(cert, data,
+                                                info, 1 + level, index2, objectIdentifier)) != 0)
             {
                 break;
             }
@@ -129,7 +128,7 @@ int asn1Parser_fromByteArray(
             {
                 if (level == 3 && index == 0)
                 {
-                    //Version must be 3 with DLMS meters.
+                    /*Version must be 3 with DLMS meters. */
                     if (data->data[data->position] != 2)
                     {
                         return DLMS_ERROR_CODE_INVALID_CERTIFICATE;
@@ -140,7 +139,7 @@ int asn1Parser_fromByteArray(
             {
                 if (level == 2 && index == 1)
                 {
-                    //Serial number.
+                    /*Serial number. */
                     if (cert != NULL)
                     {
                         cert->serialNumber.size = length / sizeof(uint32_t);
@@ -157,7 +156,7 @@ int asn1Parser_fromByteArray(
                         {
                             data->position -= 1 + hlp_getObjectCountSizeInBytes(length);
                             data->size = 1 + hlp_getObjectCountSizeInBytes(length) + data->position + length;
-                            //Return false to indicate that the value has found.
+                            /*Return false to indicate that the value has found. */
                             return DLMS_ERROR_CODE_FALSE;
                         }
                     }
@@ -169,9 +168,9 @@ int asn1Parser_fromByteArray(
             *objectIdentifier = data->data + data->position;
             if (cert != NULL && level == 3 && index == 0)
             {
-                //Signature algrythm.
-                static unsigned char SHA256_WITH_ECDSA[] = { 0x2A, 0x86, 0x48, 0xCE, 0x3d, 0x04, 0x03, 0x02 };
-                static unsigned char SHA384_WITH_ECDSA[] = { 0x2A, 0x86, 0x48, 0xCE, 0x3d, 0x04, 0x03, 0x02 };
+                /*Signature algrythm. */
+                static unsigned char SHA256_WITH_ECDSA[] = {0x2A, 0x86, 0x48, 0xCE, 0x3d, 0x04, 0x03, 0x02};
+                static unsigned char SHA384_WITH_ECDSA[] = {0x2A, 0x86, 0x48, 0xCE, 0x3d, 0x04, 0x03, 0x02};
                 if (memcmp(data->data + data->position, SHA256_WITH_ECDSA, sizeof(SHA256_WITH_ECDSA)) == 0)
                 {
                     cert->signatureAlgorithm = ECC_P256;
@@ -190,16 +189,16 @@ int asn1Parser_fromByteArray(
         case BER_TYPE_UTF8_STRING:
         case BER_TYPE_PRINTABLE_STRING:
         {
-            static unsigned char ID[] = { 0x55, 0x4, 0x3 };
+            static unsigned char ID[] = {0x55, 0x4, 0x3};
             if (level == 5 && length == 16 && *objectIdentifier != NULL &&
                 memcmp(*objectIdentifier, ID, sizeof(ID)) == 0)
             {
                 if (cert != NULL)
                 {
                     uint16_t count = 7;
-                    // Don't handle return value because only 8 bytes are needed and 
-                    // hlp_hexToBytes2 returns DLMS_ERROR_CODE_OUTOFMEMORY.
-                    hlp_hexToBytes2((const char*)(data->data + data->position), cert->systemTitle, &count);
+                    /* Don't handle return value because only 8 bytes are needed and  */
+                    /* hlp_hexToBytes2 returns DLMS_ERROR_CODE_OUTOFMEMORY. */
+                    hlp_hexToBytes2((const char *)(data->data + data->position), cert->systemTitle, &count);
                 }
                 else
                 {
@@ -207,7 +206,7 @@ int asn1Parser_fromByteArray(
                     {
                         data->position -= 1 + hlp_getObjectCountSizeInBytes(length);
                         data->size = 1 + hlp_getObjectCountSizeInBytes(length) + data->position + length;
-                        //Return false to indicate that the value has found.
+                        /*Return false to indicate that the value has found. */
                         return DLMS_ERROR_CODE_FALSE;
                     }
                 }
@@ -223,11 +222,11 @@ int asn1Parser_fromByteArray(
             {
                 if (level == 3 && index == 0)
                 {
-                    cert->validFrom = asn1Parser_getUtcTime((const char*)(data->data + data->position));
+                    cert->validFrom = asn1Parser_getUtcTime((const char *)(data->data + data->position));
                 }
                 else if (level == 3 && index == 1)
                 {
-                    cert->validTo = asn1Parser_getUtcTime((const char*)(data->data + data->position));
+                    cert->validTo = asn1Parser_getUtcTime((const char *)(data->data + data->position));
                 }
             }
             data->position += length;
@@ -245,7 +244,7 @@ int asn1Parser_fromByteArray(
                 type == (BER_TYPE_BIT_STRING))
             {
                 if ((ret = asn1Parser_fromByteArray(cert, data, info,
-                    level, index, objectIdentifier)) != 0)
+                                                    level, index, objectIdentifier)) != 0)
                 {
                     break;
                 }
@@ -260,13 +259,13 @@ int asn1Parser_fromByteArray(
             if (level == 3 && index == 1)
             {
                 gxByteBuffer bb;
-                //Ignore Pad bits.
+                /*Ignore Pad bits. */
                 bb_attach(&bb, data->data + data->position + 1, length - 1, length - 1);
                 ret = pub_fromRawBytes(&cert->publicKey, &bb);
             }
             else
             {
-                static unsigned char KEYUSAGE_ID[] = { 0x55, 0x1D, 0xF };
+                static unsigned char KEYUSAGE_ID[] = {0x55, 0x1D, 0xF};
                 if (level == 5 && *objectIdentifier != NULL &&
                     memcmp(*objectIdentifier, KEYUSAGE_ID, sizeof(KEYUSAGE_ID)) == 0)
                 {
@@ -283,16 +282,16 @@ int asn1Parser_fromByteArray(
 }
 
 int asn1Parser_parsex509Certificate(
-    gx509Certificate* cert,
-    gxByteBuffer* data,
+    gx509Certificate *cert,
+    gxByteBuffer *data,
     DLMS_X509_CERTIFICATE_DATA target,
     uint8_t level,
     uint8_t index)
 {
-    unsigned char* objectIdentifier = NULL;
-    int ret = asn1Parser_fromByteArray(cert, data, 
-        target, level, index, &objectIdentifier);
+    unsigned char *objectIdentifier = NULL;
+    int ret = asn1Parser_fromByteArray(cert, data,
+                                       target, level, index, &objectIdentifier);
     return ret;
 }
 
-#endif //defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2)
+#endif /*defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2) */

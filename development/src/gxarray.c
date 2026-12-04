@@ -1,34 +1,31 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #include "../include/gxmem.h"
 #if _MSC_VER > 1400
@@ -40,30 +37,30 @@
 #include "../include/bytebuffer.h"
 #include "../include/gxkey.h"
 
-//Initialize gxArray.
-void arr_init(gxArray* arr)
+/*Initialize gxArray. */
+void arr_init(gxArray *arr)
 {
     arr->capacity = 0;
     arr->data = NULL;
     arr->size = 0;
 #ifndef DLMS_IGNORE_MALLOC
     arr->position = 0;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 }
 
-char arr_isAttached(gxArray* arr)
+char arr_isAttached(gxArray *arr)
 {
     return (arr->capacity & 0x8000) == 0x8000;
 }
 
-uint16_t arr_getCapacity(gxArray* arr)
+uint16_t arr_getCapacity(gxArray *arr)
 {
     return arr->capacity & 0x7FFF;
 }
 
 void arr_attach(
-    gxArray* arr,
-    void* value,
+    gxArray *arr,
+    void *value,
     uint16_t count,
     uint16_t capacity)
 {
@@ -72,12 +69,11 @@ void arr_attach(
     arr->size = count;
 #ifndef DLMS_IGNORE_MALLOC
     arr->position = 0;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 }
 
-
-//Allocate new size for the array in bytes.
-int arr_capacity(gxArray* arr, int capacity)
+/*Allocate new size for the array in bytes. */
+int arr_capacity(gxArray *arr, int capacity)
 {
 #ifndef DLMS_IGNORE_MALLOC
     if (!arr_isAttached(arr))
@@ -94,7 +90,7 @@ int arr_capacity(gxArray* arr, int capacity)
         {
             if (arr->data == NULL)
             {
-                arr->data = (void**)gxmalloc(capacity * sizeof(void*));
+                arr->data = (void **)gxmalloc(capacity * sizeof(void *));
                 if (arr->data == NULL)
                 {
                     return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -103,31 +99,31 @@ int arr_capacity(gxArray* arr, int capacity)
             else
             {
 #ifdef gxrealloc
-                void* tmp = (void**)gxrealloc(arr->data, capacity * sizeof(void*));
-                //If not enought memory available.
+                void *tmp = (void **)gxrealloc(arr->data, capacity * sizeof(void *));
+                /*If not enought memory available. */
                 if (tmp == NULL)
                 {
                     return DLMS_ERROR_CODE_OUTOFMEMORY;
                 }
                 arr->data = tmp;
- #else
-                //If compiler doesn't support realloc.
-                void* old = arr->data;
-                arr->data = (void**)gxmalloc(capacity * sizeof(void*));
-                //If not enought memory available.
+#else
+                /*If compiler doesn't support realloc. */
+                void *old = arr->data;
+                arr->data = (void **)gxmalloc(capacity * sizeof(void *));
+                /*If not enought memory available. */
                 if (arr->data == NULL)
                 {
                     arr->data = old;
                     return DLMS_ERROR_CODE_OUTOFMEMORY;
                 }
-                memcpy(arr->data, old, sizeof(void*) * arr->size);
+                memcpy(arr->data, old, sizeof(void *) * arr->size);
                 gxfree(old);
- #endif // gxrealloc     
+#endif /* gxrealloc      */
             }
         }
         arr->capacity = (uint16_t)capacity;
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     if (arr_getCapacity(arr) < capacity)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -135,13 +131,17 @@ int arr_capacity(gxArray* arr, int capacity)
     return 0;
 }
 
-
 #ifndef DLMS_IGNORE_MALLOC
-int arr_push(gxArray* arr, void* item)
+int arr_push(gxArray *arr, void *item)
 {
-    if (arr->size >= arr->capacity)
+    if (arr->size >= arr_getCapacity(arr))
     {
-        int ret = arr_capacity(arr, arr->capacity + GXARRAY_CAPACITY);
+        int ret;
+        if (arr_isAttached(arr))
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+        ret = arr_capacity(arr, arr->capacity + GXARRAY_CAPACITY);
         if (ret != 0)
         {
             return ret;
@@ -151,10 +151,10 @@ int arr_push(gxArray* arr, void* item)
     ++arr->size;
     return 0;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
 void arr_clear(
-    gxArray* arr)
+    gxArray *arr)
 {
 #ifndef DLMS_IGNORE_MALLOC
     int pos;
@@ -177,15 +177,15 @@ void arr_clear(
     }
 #else
     arr->size = 0;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
 #ifndef DLMS_IGNORE_MALLOC
     arr->position = 0;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 }
 
 void arr_empty(
-    gxArray* arr)
+    gxArray *arr)
 {
 #ifndef DLMS_IGNORE_MALLOC
     if (arr->size != 0)
@@ -200,14 +200,14 @@ void arr_empty(
     }
 #else
     arr->size = 0;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 #ifndef DLMS_IGNORE_MALLOC
     arr->position = 0;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 }
 
 #ifndef DLMS_IGNORE_MALLOC
-int arr_get(gxArray* arr, void** value)
+int arr_get(gxArray *arr, void **value)
 {
     if (arr->position >= arr->size)
     {
@@ -217,12 +217,10 @@ int arr_get(gxArray* arr, void** value)
     ++arr->position;
     return 0;
 }
-#endif //DLMS_IGNORE_MALLOC
-
-
+#endif /*DLMS_IGNORE_MALLOC */
 
 #ifndef DLMS_IGNORE_MALLOC
-int arr_getByIndex(gxArray* arr, uint16_t index, void** value)
+int arr_getByIndex(gxArray *arr, uint16_t index, void **value)
 {
     if (arr == NULL || value == NULL)
     {
@@ -236,7 +234,7 @@ int arr_getByIndex(gxArray* arr, uint16_t index, void** value)
     return 0;
 }
 
-int arr_getByIndex3(gxArray* arr, uint16_t index, void** value, unsigned char checkSize)
+int arr_getByIndex3(gxArray *arr, uint16_t index, void **value, unsigned char checkSize)
 {
     if (arr == NULL || value == NULL)
     {
@@ -253,7 +251,7 @@ int arr_getByIndex3(gxArray* arr, uint16_t index, void** value, unsigned char ch
     return 0;
 }
 #else
-int arr_getByIndex(gxArray* arr, uint16_t index, void** value, uint16_t itemSize)
+int arr_getByIndex(gxArray *arr, uint16_t index, void **value, uint16_t itemSize)
 {
     if (arr == NULL || value == NULL)
     {
@@ -263,10 +261,10 @@ int arr_getByIndex(gxArray* arr, uint16_t index, void** value, uint16_t itemSize
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    *value = (void*)((unsigned char*)arr->data + (index * itemSize));
+    *value = (void *)((unsigned char *)arr->data + (index * itemSize));
     return 0;
 }
-int arr_getByIndex3(gxArray* arr, uint16_t index, void** value, uint16_t itemSize, unsigned char checkSize)
+int arr_getByIndex3(gxArray *arr, uint16_t index, void **value, uint16_t itemSize, unsigned char checkSize)
 {
     if (arr == NULL || value == NULL)
     {
@@ -279,31 +277,32 @@ int arr_getByIndex3(gxArray* arr, uint16_t index, void** value, uint16_t itemSiz
             return DLMS_ERROR_CODE_OUTOFMEMORY;
         }
     }
-    *value = (void*)((unsigned char*)arr->data + (index * itemSize));
+    *value = (void *)((unsigned char *)arr->data + (index * itemSize));
     return 0;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
-
-int arr_getByIndex2(gxArray* arr, uint16_t index, void** value, uint16_t itemSize)
+int arr_getByIndex2(gxArray *arr, uint16_t index, void **value, uint16_t itemSize)
 {
 #ifndef DLMS_IGNORE_MALLOC
+    (void)itemSize;
     return arr_getByIndex(arr, index, value);
 #else
     return arr_getByIndex(arr, index, value, itemSize);
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 }
 
-int arr_getByIndex4(gxArray* arr, uint16_t index, void** value, uint16_t itemSize, unsigned char checkSize)
+int arr_getByIndex4(gxArray *arr, uint16_t index, void **value, uint16_t itemSize, unsigned char checkSize)
 {
 #ifndef DLMS_IGNORE_MALLOC
+    (void)itemSize;
     return arr_getByIndex3(arr, index, value, checkSize);
 #else
     return arr_getByIndex3(arr, index, value, itemSize, checkSize);
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 }
 
-int arr_getByIndexRef(gxArray* arr, uint16_t index, void** value)
+int arr_getByIndexRef(gxArray *arr, uint16_t index, void **value)
 {
     if (arr == NULL || value == NULL)
     {
@@ -313,32 +312,31 @@ int arr_getByIndexRef(gxArray* arr, uint16_t index, void** value)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    *value = (void*)((gxArray**)arr->data)[index];
+    *value = (void *)((gxArray **)arr->data)[index];
     return 0;
 }
 
-int arr_setByIndexRef(gxArray* arr, void* value)
+int arr_setByIndexRef(gxArray *arr, void *value)
 {
     if (!(arr->size < arr_getCapacity(arr)))
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    ((gxArray**)arr->data)[arr->size] = value;
+    ((gxArray **)arr->data)[arr->size] = value;
     ++arr->size;
     return 0;
 }
 
-
-void arr_clearKeyValuePair(gxArray* arr)
+void arr_clearKeyValuePair(gxArray *arr)
 {
 #ifndef DLMS_IGNORE_MALLOC
-    gxKey* k;
+    gxKey *k;
     int pos;
     if (arr->capacity != 0)
     {
         for (pos = 0; pos != arr->size; ++pos)
         {
-            k = (gxKey*)arr->data[pos];
+            k = (gxKey *)arr->data[pos];
             gxfree(k->key);
             gxfree(k->value);
             gxfree(k);
@@ -351,19 +349,19 @@ void arr_clearKeyValuePair(gxArray* arr)
     }
 #else
     arr_clear(arr);
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 }
 
-void arr_clearStrings(gxArray* arr)
+void arr_clearStrings(gxArray *arr)
 {
 #ifndef DLMS_IGNORE_MALLOC
-    gxByteBuffer* it;
+    gxByteBuffer *it;
     int pos;
     if (arr->capacity != 0)
     {
         for (pos = 0; pos != arr->size; ++pos)
         {
-            it = (gxByteBuffer*)arr->data[pos];
+            it = (gxByteBuffer *)arr->data[pos];
             gxfree(it->data);
             gxfree(it);
         }
@@ -375,11 +373,11 @@ void arr_clearStrings(gxArray* arr)
     }
 #else
     arr_clear(arr);
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 }
 
 #ifndef DLMS_IGNORE_MALLOC
-int arr_removeByIndex(gxArray* arr, uint16_t index, void** value)
+int arr_removeByIndex(gxArray *arr, uint16_t index, void **value)
 {
     int pos;
     if (index >= arr->size)
@@ -390,7 +388,7 @@ int arr_removeByIndex(gxArray* arr, uint16_t index, void** value)
     {
         *value = arr->data[index];
     }
-    for (pos = index; pos != arr->size; ++pos)
+    for (pos = index; pos + 1 < arr->size; ++pos)
     {
         arr->data[pos] = arr->data[pos + 1];
     }
@@ -399,14 +397,14 @@ int arr_removeByIndex(gxArray* arr, uint16_t index, void** value)
 }
 #else
 int arr_removeByIndex(
-    gxArray* arr,
+    gxArray *arr,
     uint16_t index,
     uint16_t itemSize)
 {
     int ret;
     uint16_t pos;
-    void* prev = NULL;
-    void* item = NULL;
+    void *prev = NULL;
+    void *item = NULL;
     if ((ret = arr_getByIndex(arr, index, &prev, itemSize)) == 0)
     {
         for (pos = index + 1; pos < arr->size; ++pos)
@@ -419,15 +417,15 @@ int arr_removeByIndex(
         }
         --arr->size;
     }
-    return 0;
+    return ret;
 }
 
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
 #ifndef DLMS_IGNORE_MALLOC
-int arr_swap(gxArray* arr, uint16_t index1, uint16_t index2)
+int arr_swap(gxArray *arr, uint16_t index1, uint16_t index2)
 {
-    void* tmp;
+    void *tmp;
     if (!(index1 < arr->size || index2 < arr->size))
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -439,15 +437,15 @@ int arr_swap(gxArray* arr, uint16_t index1, uint16_t index2)
 }
 #else
 int arr_swap(
-    gxArray* arr,
+    gxArray *arr,
     uint16_t index1,
     uint16_t index2,
     uint16_t itemSize,
-    void* tmp)
+    void *tmp)
 {
     int ret;
-    void* prev = NULL;
-    void* item = NULL;
+    void *prev = NULL;
+    void *item = NULL;
     if ((ret = arr_getByIndex(arr, index1, &prev, itemSize)) == 0 &&
         (ret = arr_getByIndex(arr, index2, &item, itemSize)) == 0)
     {
@@ -457,4 +455,4 @@ int arr_swap(
     }
     return 0;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */

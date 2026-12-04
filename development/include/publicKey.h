@@ -1,34 +1,31 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #ifndef GXPUBLICKEY_H
 #define GXPUBLICKEY_H
@@ -36,10 +33,11 @@
 #include "gxignore.h"
 #if defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2)
 #include "enums.h"
-#include "byteBuffer.h"
+#include "bytebuffer.h"
 
-#ifdef  __cplusplus
-extern "C" {
+#ifdef __cplusplus
+extern "C"
+{
 #endif
 
 #ifdef DLMS_SECURITY_SUITE_2
@@ -57,14 +55,14 @@ extern "C" {
          Public key raw value.
         */
         gxByteBuffer rawValue;
-        //Access public key throught rawValue. Don't use buff directly.
+        /*Access public key throught rawValue. Don't use buff directly. */
         unsigned char buff[PUBLIC_KEY_SIZE];
     } gxPublicKey;
 
-    void pub_init(gxPublicKey* key);
+    void pub_init(gxPublicKey *key);
 
     /*Clear the public key.*/
-    void pub_clear(gxPublicKey* key);
+    void pub_clear(gxPublicKey *key);
 
     /**
     Create the public key from raw bytes.
@@ -72,23 +70,23 @@ extern "C" {
     value: Raw data
     */
     int pub_fromRawBytes(
-        gxPublicKey* key, 
-        gxByteBuffer* value);
+        gxPublicKey *key,
+        gxByteBuffer *value);
 
     /**
      X Coordinate.
     */
-    int pub_getX(gxPublicKey* key,
-        gxByteBuffer* value);
+    int pub_getX(gxPublicKey *key,
+                 gxByteBuffer *value);
 
     /**
         Y Coordinate.
     */
-    int pub_getY(gxPublicKey* key,
-        gxByteBuffer* value);
+    int pub_getY(gxPublicKey *key,
+                 gxByteBuffer *value);
 
-#ifdef  __cplusplus
+#ifdef __cplusplus
 }
 #endif
-#endif//defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2)
-#endif //GXPUBLICKEY_H
+#endif /*defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2) */
+#endif /*GXPUBLICKEY_H */

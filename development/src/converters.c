@@ -1,41 +1,38 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #if defined(_WIN32) || defined(_WIN64)
 #include <Ws2tcpip.h>
 #endif
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
 #include <assert.h>
-#include <stdio.h> //printf needs this or error is generated.
+#include <stdio.h> /*printf needs this or error is generated. */
 #endif
 #if _MSC_VER > 1400
 #include <crtdbg.h>
@@ -49,16 +46,17 @@
 #include <string.h>
 #include "../include/objectarray.h"
 #include "../include/gxkey.h"
-#endif //DLMS_IGNORE_STRING_CONVERTER
+#endif /*DLMS_IGNORE_STRING_CONVERTER */
 #else
 #include "../include/enums.h"
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 #include <string.h>
 #include "../include/helpers.h"
+#include "../include/dlms.h"
 
-int obj_typeToString(DLMS_OBJECT_TYPE type, char* buff)
+int obj_typeToString(DLMS_OBJECT_TYPE type, char *buff)
 {
-    const char* str = obj_typeToString2(type);
+    const char *str = obj_typeToString2(type);
     if (str != NULL)
     {
         memcpy(buff, str, strlen(str));
@@ -71,11 +69,11 @@ int obj_typeToString(DLMS_OBJECT_TYPE type, char* buff)
 }
 
 #ifdef DLMS_IGNORE_MALLOC
-int obj_UInt16ArrayToString(gxByteBuffer* bb, gxArray* arr)
+int obj_UInt16ArrayToString(gxByteBuffer *bb, gxArray *arr)
 {
     int ret = 0;
     uint16_t pos;
-    uint16_t* it;
+    uint16_t *it;
     for (pos = 0; pos != arr->size; ++pos)
     {
         if (pos != 0)
@@ -83,27 +81,26 @@ int obj_UInt16ArrayToString(gxByteBuffer* bb, gxArray* arr)
             bb_addString(bb, ", ");
         }
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-        if ((ret = arr_getByIndex2(arr, pos, (void**)&it, sizeof(uint16_t))) != 0 ||
+        if ((ret = arr_getByIndex2(arr, pos, (void **)&it, sizeof(uint16_t))) != 0 ||
             (ret = bb_addIntAsString(bb, *it)) != 0)
         {
             break;
         }
 #else
-        if ((ret = arr_getByIndex(arr, pos, (void**)&it)) != 0 ||
-            (ret = bb_addIntAsString(bb, *it)) != 0)
+        if ((ret = arr_getByIndex(arr, pos, (void **)&it)) != 0 || (ret = bb_addIntAsString(bb, *it)) != 0)
         {
             break;
         }
-#endif //defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+#endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
     }
     return ret;
 }
 #else
-int obj_UInt16ArrayToString(gxByteBuffer* bb, gxArray* arr)
+int obj_UInt16ArrayToString(gxByteBuffer *bb, gxArray *arr)
 {
     int ret = 0;
     uint16_t pos;
-    uint16_t* it;
+    uint16_t *it;
     for (pos = 0; pos != arr->size; ++pos)
     {
         if (pos != 0)
@@ -111,28 +108,155 @@ int obj_UInt16ArrayToString(gxByteBuffer* bb, gxArray* arr)
             bb_addString(bb, ", ");
         }
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-        if ((ret = arr_getByIndex2(arr, pos, (void**)&it, sizeof(uint16_t))) != 0 ||
+        if ((ret = arr_getByIndex2(arr, pos, (void **)&it, sizeof(uint16_t))) != 0 ||
             (ret = bb_addIntAsString(bb, *it)) != 0)
         {
             break;
         }
 #else
-        if ((ret = arr_getByIndex(arr, pos, (void**)&it)) != 0 ||
-            (ret = bb_addIntAsString(bb, *it)) != 0)
+        if ((ret = arr_getByIndex(arr, pos, (void **)&it)) != 0 || (ret = bb_addIntAsString(bb, *it)) != 0)
         {
             break;
         }
-#endif //defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+#endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
     }
     return ret;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
-const char* obj_typeToString2(DLMS_OBJECT_TYPE type)
+const char *obj_typeToString2(DLMS_OBJECT_TYPE type)
 {
-    const char* ret;
+    const char *ret;
     switch (type)
     {
+#ifndef DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION
+    case DLMS_OBJECT_TYPE_COMMUNICATION_PORT_PROTECTION:
+        return GET_STR_FROM_EEPROM("CommunicationPortProtection");
+#endif /*DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION */
+
+#ifndef DLMS_IGNORE_WIRELESS_MODE_Q_CHANNEL
+    case DLMS_OBJECT_TYPE_WIRELESS_MODE_Q_CHANNEL:
+        ret = GET_STR_FROM_EEPROM("WirelessModeQChannel");
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+    case DLMS_OBJECT_TYPE_WI_SUN_SETUP:
+        return GET_STR_FROM_EEPROM("WiSunSetup");
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_WI_SUN_DIAGNOSTIC:
+        return GET_STR_FROM_EEPROM("WiSunDiagnostic");
+#endif
+
+#ifndef DLMS_IGNORE_RPL_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_RPL_DIAGNOSTIC:
+        return GET_STR_FROM_EEPROM("RplDiagnostic");
+#endif
+
+#ifndef DLMS_IGNORE_MPL_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_MPL_DIAGNOSTIC:
+        return GET_STR_FROM_EEPROM("MplDiagnostic");
+#endif
+
+#ifndef DLMS_IGNORE_ZIG_BEE_TUNNEL_SETUP
+    case DLMS_OBJECT_TYPE_ZIG_BEE_TUNNEL_SETUP:
+        return GET_STR_FROM_EEPROM("ZigBeeTunnelSetup");
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+    case DLMS_OBJECT_TYPE_SCHC_LPWAN_SETUP:
+        return GET_STR_FROM_EEPROM("SchcLpwanSetup");
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_SCHC_LPWAN_DIAGNOSTIC:
+        return GET_STR_FROM_EEPROM("SchcLpwanDiagnostic");
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_SETUP
+    case DLMS_OBJECT_TYPE_LORA_WAN_SETUP:
+        return GET_STR_FROM_EEPROM("LoRaWanSetup");
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_LORA_WAN_DIAGNOSTIC:
+        return GET_STR_FROM_EEPROM("LoRaWanDiagnostic");
+#endif
+
+#ifndef DLMS_IGNORE_ISO_IEC_14908_IDENTIFICATION
+    case DLMS_OBJECT_TYPE_ISO_IEC_14908_IDENTIFICATION:
+        return GET_STR_FROM_EEPROM("IsoIec14908Identification");
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_PROTOCOL_SETUP
+    case DLMS_OBJECT_TYPE_ISO_IEC_14908_PROTOCOL_SETUP:
+        return GET_STR_FROM_EEPROM("IsoIec14908ProtocolSetup");
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_STATUS
+    case DLMS_OBJECT_TYPE_ISO_IEC_14908_STATUS:
+        return GET_STR_FROM_EEPROM("IsoIec14908Status");
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_ISO_IEC_14908_DIAGNOSTIC:
+        return GET_STR_FROM_EEPROM("IsoIec14908Diagnostic");
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_MAC_SETUP
+    case DLMS_OBJECT_TYPE_HS_PLC_MAC_SETUP:
+        return GET_STR_FROM_EEPROM("HsplcMacSetup");
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_CPAS_SETUP
+    case DLMS_OBJECT_TYPE_HS_PLC_CPAS_SETUP:
+        return GET_STR_FROM_EEPROM("HsplcCpasSetup");
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_IP_SSAS_SETUP
+    case DLMS_OBJECT_TYPE_HS_PLC_IP_SSAS_SETUP:
+        return GET_STR_FROM_EEPROM("HsplcIpSsasSetup");
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_HDLC_SSAS_SETUP
+    case DLMS_OBJECT_TYPE_HS_PLC_HDLC_SSAS_SETUP:
+        return GET_STR_FROM_EEPROM("HsplcHdlcSsasSetup");
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_RF_MAC_LAYER_COUNTERS
+    case DLMS_OBJECT_TYPE_G3_PLC_HYBRID_RF_MAC_LAYER_COUNTERS:
+        return GET_STR_FROM_EEPROM("G3PlcHybridRfMacLayerCounters");
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_RF_MAC_SETUP
+    case DLMS_OBJECT_TYPE_G3_PLC_HYBRID_RF_MAC_SETUP:
+        return GET_STR_FROM_EEPROM("G3PlcHybridRfMacSetup");
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_6LOWPAN_ADAPTATION_LAYER_SETUP
+    case DLMS_OBJECT_TYPE_G3_PLC_HYBRID_6LOWPAN_ADAPTATION_LAYER_SETUP:
+        return GET_STR_FROM_EEPROM("G3PlcHybrid6LoWPANAdaptationLayerSetup");
+#endif
+
+#ifndef DLMS_IGNORE_MEASUREMENT_DATA_MONITORING
+    case DLMS_OBJECT_TYPE_MEASUREMENT_DATA_MONITORING:
+        return GET_STR_FROM_EEPROM("MeasurementDataMonitoring");
+#endif /*DLMS_IGNORE_MEASUREMENT_DATA_MONITORING */
+#ifndef DLMS_IGNORE_SENSOR_MANAGER
+    case DLMS_OBJECT_TYPE_SENSOR_MANAGER:
+        return GET_STR_FROM_EEPROM("SensorManager");
+#endif /*DLMS_IGNORE_SENSOR_MANAGER */
+#ifndef DLMS_IGNORE_IEC_62055_41_ATTRIBUTES
+    case DLMS_OBJECT_TYPE_IEC_62055_41_ATTRIBUTES:
+        return GET_STR_FROM_EEPROM("IEC6205541Attributes");
+#endif /*DLMS_IGNORE_IEC_62055_41_ATTRIBUTES */
+#ifndef DLMS_IGNORE_ATTESTATION
+    case DLMS_OBJECT_TYPE_ATTESTATION:
+        return GET_STR_FROM_EEPROM("Attestation");
+#endif /*DLMS_IGNORE_ATTESTATION */
+
+#ifndef DLMS_IGNORE_COAP_SETUP
+    case DLMS_OBJECT_TYPE_COAP_SETUP:
+        ret = GET_STR_FROM_EEPROM("CoAPSetup");
+        break;
+#endif
+#ifndef DLMS_IGNORE_COAP_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_COAP_DIAGNOSTIC:
+        ret = GET_STR_FROM_EEPROM("CoAPDiagnostic");
+        break;
+#endif
     case DLMS_OBJECT_TYPE_NONE:
         ret = GET_STR_FROM_EEPROM("");
         break;
@@ -245,15 +369,17 @@ const char* obj_typeToString2(DLMS_OBJECT_TYPE type)
     case DLMS_OBJECT_TYPE_SCHEDULE:
         ret = GET_STR_FROM_EEPROM("Schedule");
         break;
-#endif //DLMS_IGNORE_SCHEDULE
+#endif /*DLMS_IGNORE_SCHEDULE */
 #ifndef DLMS_IGNORE_SCRIPT_TABLE
     case DLMS_OBJECT_TYPE_SCRIPT_TABLE:
         ret = GET_STR_FROM_EEPROM("ScriptTable");
         break;
-#endif //DLMS_IGNORE_SCRIPT_TABLE
+#endif /*DLMS_IGNORE_SCRIPT_TABLE */
+#ifndef DLMS_IGNORE_SMTP_SETUP
     case DLMS_OBJECT_TYPE_SMTP_SETUP:
         ret = GET_STR_FROM_EEPROM("SMTPSetup");
         break;
+#endif
     case DLMS_OBJECT_TYPE_SPECIAL_DAYS_TABLE:
         ret = GET_STR_FROM_EEPROM("SpecialDaysTable");
         break;
@@ -267,37 +393,37 @@ const char* obj_typeToString2(DLMS_OBJECT_TYPE type)
     case DLMS_OBJECT_TYPE_MBUS_DIAGNOSTIC:
         ret = GET_STR_FROM_EEPROM("MBusDiagnostic");
         break;
-#endif //DLMS_IGNORE_MBUS_DIAGNOSTIC
+#endif /*DLMS_IGNORE_MBUS_DIAGNOSTIC */
 #ifndef DLMS_IGNORE_MBUS_PORT_SETUP
     case DLMS_OBJECT_TYPE_MBUS_PORT_SETUP:
         ret = GET_STR_FROM_EEPROM("MBusPortSetup");
         break;
-#endif //DLMS_IGNORE_MBUS_PORT_SETUP
+#endif /*DLMS_IGNORE_MBUS_PORT_SETUP */
 #ifndef DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS
     case DLMS_OBJECT_TYPE_G3_PLC_MAC_LAYER_COUNTERS:
         ret = GET_STR_FROM_EEPROM("G3PlcMacLayerCounters");
         break;
-#endif //DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS
+#endif /*DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS */
 #ifndef DLMS_IGNORE_G3_PLC_MAC_SETUP
     case DLMS_OBJECT_TYPE_G3_PLC_MAC_SETUP:
         ret = GET_STR_FROM_EEPROM("G3PlcMacSetup");
         break;
-#endif //DLMS_IGNORE_G3_PLC_MAC_SETUP
+#endif /*DLMS_IGNORE_G3_PLC_MAC_SETUP */
 #ifndef DLMS_IGNORE_G3_PLC_6LO_WPAN
     case DLMS_OBJECT_TYPE_G3_PLC_6LO_WPAN:
         ret = GET_STR_FROM_EEPROM("G3Plc6LoWPAN");
         break;
-#endif //DLMS_IGNORE_G3_PLC_6LO_WPAN
+#endif /*DLMS_IGNORE_G3_PLC_6LO_WPAN */
 #ifndef DLMS_IGNORE_FUNCTION_CONTROL
     case DLMS_OBJECT_TYPE_FUNCTION_CONTROL:
         ret = GET_STR_FROM_EEPROM("FunctionControl");
         break;
-#endif //DLMS_IGNORE_FUNCTION_CONTROL
+#endif /*DLMS_IGNORE_FUNCTION_CONTROL */
 #ifndef DLMS_IGNORE_ARRAY_MANAGER
     case DLMS_OBJECT_TYPE_ARRAY_MANAGER:
         ret = GET_STR_FROM_EEPROM("ArrayManager");
         break;
-#endif //DLMS_IGNORE_ARRAY_MANAGER
+#endif /*DLMS_IGNORE_ARRAY_MANAGER */
     case DLMS_OBJECT_TYPE_UTILITY_TABLES:
         ret = GET_STR_FROM_EEPROM("UtilityTables");
         break;
@@ -356,63 +482,68 @@ const char* obj_typeToString2(DLMS_OBJECT_TYPE type)
     case DLMS_OBJECT_TYPE_ARBITRATOR:
         ret = GET_STR_FROM_EEPROM("Arbitrator");
         break;
-#endif //DLMS_IGNORE_ARBITRATOR
+#endif /*DLMS_IGNORE_ARBITRATOR */
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP
     case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE1_SETUP:
         ret = GET_STR_FROM_EEPROM("Iec8802LlcType1Setup");
         break;
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP */
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP
     case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE2_SETUP:
         ret = GET_STR_FROM_EEPROM("Iec8802LlcType2Setup");
         break;
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP */
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP
     case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE3_SETUP:
         ret = GET_STR_FROM_EEPROM("Iec8802LlcType3Setup");
         break;
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP */
 #ifndef DLMS_IGNORE_SFSK_ACTIVE_INITIATOR
     case DLMS_OBJECT_TYPE_SFSK_ACTIVE_INITIATOR:
         ret = GET_STR_FROM_EEPROM("SFSKActiveInitiator");
         break;
-#endif //DLMS_IGNORE_SFSK_ACTIVE_INITIATOR
+#endif /*DLMS_IGNORE_SFSK_ACTIVE_INITIATOR */
 #ifndef DLMS_IGNORE_SFSK_MAC_COUNTERS
     case DLMS_OBJECT_TYPE_SFSK_MAC_COUNTERS:
         ret = GET_STR_FROM_EEPROM("FSKMacCounters");
         break;
-#endif //DLMS_IGNORE_SFSK_MAC_COUNTERS
+#endif /*DLMS_IGNORE_SFSK_MAC_COUNTERS */
 #ifndef DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS
     case DLMS_OBJECT_TYPE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS:
         ret = GET_STR_FROM_EEPROM("SFSKMacSynchronizationTimeouts");
         break;
-#endif //DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS
+#endif /*DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS */
 #ifndef DLMS_IGNORE_SFSK_PHY_MAC_SETUP
     case DLMS_OBJECT_TYPE_SFSK_PHY_MAC_SETUP:
         ret = GET_STR_FROM_EEPROM("SFSKPhyMacSetUp");
         break;
-#endif //DLMS_IGNORE_SFSK_PHY_MAC_SETUP
+#endif /*DLMS_IGNORE_SFSK_PHY_MAC_SETUP */
+#ifndef DLMS_IGNORE_IEC_61334_4_32_LLC_SETUP
+    case DLMS_OBJECT_TYPE_IEC_61334_4_32_LLC_SETUP:
+        ret = GET_STR_FROM_EEPROM("Iec61334432LlcSetup");
+        break;
+#endif
 #ifndef DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST
     case DLMS_OBJECT_TYPE_SFSK_REPORTING_SYSTEM_LIST:
         ret = GET_STR_FROM_EEPROM("SFSKReportingSystemList");
         break;
-#endif //DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST
+#endif /*DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST */
 #ifndef DLMS_IGNORE_LTE_MONITORING
     case DLMS_OBJECT_TYPE_LTE_MONITORING:
         ret = GET_STR_FROM_EEPROM("LTEMonitoring");
         break;
-#endif //DLMS_IGNORE_LTE_MONITORING
+#endif /*DLMS_IGNORE_LTE_MONITORING */
 #ifndef DLMS_IGNORE_NTP_SETUP
     case DLMS_OBJECT_TYPE_NTP_SETUP:
         ret = GET_STR_FROM_EEPROM("NtpSetup");
         break;
-#endif //DLMS_IGNORE_NTP_SETUP
+#endif /*DLMS_IGNORE_NTP_SETUP */
 #ifdef DLMS_ITALIAN_STANDARD
     case DLMS_OBJECT_TYPE_TARIFF_PLAN:
         ret = GET_STR_FROM_EEPROM("TariffPlan");
         break;
-#endif //DLMS_ITALIAN_STANDARD
-    default: //Unknown type.
+#endif       /*DLMS_ITALIAN_STANDARD */
+    default: /*Unknown type. */
         ret = NULL;
         break;
     }
@@ -422,9 +553,9 @@ const char* obj_typeToString2(DLMS_OBJECT_TYPE type)
 #ifndef DLMS_IGNORE_MALLOC
 #ifndef DLMS_IGNORE_STRING_CONVERTER
 
-const char* obj_getUnitAsString(unsigned char unit)
+const char *obj_getUnitAsString(unsigned char unit)
 {
-    const char* ret;
+    const char *ret;
     switch (unit)
     {
     case DLMS_UNIT_NONE:
@@ -629,7 +760,7 @@ const char* obj_getUnitAsString(unsigned char unit)
         ret = GET_STR_FROM_EEPROM("Signal strength, dB milliwatt");
         break;
     case DLMS_UNIT_SIGNAL_STRENGTH_MICRO_VOLT:
-        //logarithmic unit that expresses the ratio between two values of a physical quantity
+        /*logarithmic unit that expresses the ratio between two values of a physical quantity */
         ret = GET_STR_FROM_EEPROM("Signal strength, dB microvolt");
         break;
     case DLMS_UNIT_DB:
@@ -686,6 +817,9 @@ const char* obj_getUnitAsString(unsigned char unit)
     case DLMS_UNIT_POUND_PER_FOOT_SECOND:
         ret = GET_STR_FROM_EEPROM("Pound per foot second");
         break;
+    case DLMS_UNIT_SQUARE_FOOT_PER_SECOND:
+        ret = GET_STR_FROM_EEPROM("Square foot per second");
+        break;
     case DLMS_UNIT_BRITISH_THERMAL_UNIT:
         ret = GET_STR_FROM_EEPROM("British thermal unit");
         break;
@@ -707,8 +841,14 @@ const char* obj_getUnitAsString(unsigned char unit)
     case DLMS_UNIT_FOOT_PER_SECOND:
         ret = GET_STR_FROM_EEPROM("Foot per second");
         break;
+    case DLMS_UNIT_CUBIC_FOOT_PER_SECOND:
+        ret = GET_STR_FROM_EEPROM("Cubic foot per second");
+        break;
     case DLMS_UNIT_CUBIC_FOOT_PER_MIN:
         ret = GET_STR_FROM_EEPROM("Foot per min");
+        break;
+    case DLMS_UNIT_CUBIC_FOOT_PER_HOUR:
+        ret = GET_STR_FROM_EEPROM("Cubic foot per hour");
         break;
     case DLMS_UNIT_CUBIC_FOOT_PER_DAY:
         ret = GET_STR_FROM_EEPROM("Foot per day");
@@ -781,23 +921,22 @@ const char* obj_getUnitAsString(unsigned char unit)
 }
 
 #ifndef DLMS_IGNORE_DATA
-int obj_DataToString(gxData* object, char** buff)
+int obj_DataToString(gxData *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     if ((ret = bb_addString(&ba, GET_STR_FROM_EEPROM("Index: 2 Value: "))) == 0 &&
-        (ret = var_toString(&object->value, &ba)) == 0 &&
-        (ret = bb_addString(&ba, GET_STR_FROM_EEPROM("\n"))) == 0)
+        (ret = var_toString(&object->value, &ba)) == 0 && (ret = bb_addString(&ba, GET_STR_FROM_EEPROM("\n"))) == 0)
     {
         *buff = bb_toString(&ba);
     }
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_DATA
+#endif /*DLMS_IGNORE_DATA */
 #ifndef DLMS_IGNORE_REGISTER
-int obj_RegisterToString(gxRegister* object, char** buff)
+int obj_RegisterToString(gxRegister *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
@@ -807,17 +946,16 @@ int obj_RegisterToString(gxRegister* object, char** buff)
         (ret = bb_addString(&ba, GET_STR_FROM_EEPROM(" Unit: "))) == 0 &&
         (ret = bb_addString(&ba, obj_getUnitAsString(object->unit))) == 0 &&
         (ret = bb_addString(&ba, GET_STR_FROM_EEPROM("\nIndex: 2 Value: "))) == 0 &&
-        (ret = var_toString(&object->value, &ba)) == 0 &&
-        (ret = bb_addString(&ba, GET_STR_FROM_EEPROM("\n"))) == 0)
+        (ret = var_toString(&object->value, &ba)) == 0 && (ret = bb_addString(&ba, GET_STR_FROM_EEPROM("\n"))) == 0)
     {
         *buff = bb_toString(&ba);
     }
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_REGISTER
+#endif /*DLMS_IGNORE_REGISTER */
 #ifndef DLMS_IGNORE_CLOCK
-int obj_clockToString(gxClock* object, char** buff)
+int obj_clockToString(gxClock *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
@@ -845,15 +983,15 @@ int obj_clockToString(gxClock* object, char** buff)
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_CLOCK
+#endif /*DLMS_IGNORE_CLOCK */
 #ifndef DLMS_IGNORE_SCRIPT_TABLE
-int obj_ScriptTableToString(gxScriptTable* object, char** buff)
+int obj_ScriptTableToString(gxScriptTable *object, char **buff)
 {
     int ret;
     uint16_t pos, pos2;
     gxByteBuffer ba;
-    gxScript* s;
-    gxScriptAction* sa;
+    gxScript *s;
+    gxScriptAction *sa;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: [");
     for (pos = 0; pos != object->scripts.size; ++pos)
@@ -862,7 +1000,7 @@ int obj_ScriptTableToString(gxScriptTable* object, char** buff)
         {
             bb_addString(&ba, ", ");
         }
-        ret = arr_getByIndex(&object->scripts, pos, (void**)&s);
+        ret = arr_getByIndex(&object->scripts, pos, (void **)&s);
         if (ret != 0)
         {
             return ret;
@@ -871,7 +1009,7 @@ int obj_ScriptTableToString(gxScriptTable* object, char** buff)
         bb_addString(&ba, "\n");
         for (pos2 = 0; pos2 != s->actions.size; ++pos2)
         {
-            ret = arr_getByIndex(&s->actions, pos2, (void**)&sa);
+            ret = arr_getByIndex(&s->actions, pos2, (void **)&sa);
             if (ret != 0)
             {
                 return ret;
@@ -899,7 +1037,7 @@ int obj_ScriptTableToString(gxScriptTable* object, char** buff)
             bb_addIntAsString(&ba, sa->objectType);
             bb_addString(&ba, " ");
             hlp_appendLogicalName(&ba, sa->logicalName);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
 
             bb_addString(&ba, " ");
             bb_addIntAsString(&ba, sa->index);
@@ -916,13 +1054,13 @@ int obj_ScriptTableToString(gxScriptTable* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_SCRIPT_TABLE
+#endif /*DLMS_IGNORE_SCRIPT_TABLE */
 #ifndef DLMS_IGNORE_SPECIAL_DAYS_TABLE
-int obj_specialDaysTableToString(gxSpecialDaysTable* object, char** buff)
+int obj_specialDaysTableToString(gxSpecialDaysTable *object, char **buff)
 {
     int ret;
     uint16_t pos;
-    gxSpecialDay* sd;
+    gxSpecialDay *sd;
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: [");
@@ -932,7 +1070,7 @@ int obj_specialDaysTableToString(gxSpecialDaysTable* object, char** buff)
         {
             bb_addString(&ba, ", ");
         }
-        ret = arr_getByIndex(&object->entries, pos, (void**)&sd);
+        ret = arr_getByIndex(&object->entries, pos, (void **)&sd);
         if (ret != 0)
         {
             return ret;
@@ -952,9 +1090,9 @@ int obj_specialDaysTableToString(gxSpecialDaysTable* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_SPECIAL_DAYS_TABLE
+#endif /*DLMS_IGNORE_SPECIAL_DAYS_TABLE */
 #ifndef DLMS_IGNORE_TCP_UDP_SETUP
-int obj_TcpUdpSetupToString(gxTcpUdpSetup* object, char** buff)
+int obj_TcpUdpSetupToString(gxTcpUdpSetup *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -962,10 +1100,10 @@ int obj_TcpUdpSetupToString(gxTcpUdpSetup* object, char** buff)
     bb_addIntAsString(&ba, object->port);
     bb_addString(&ba, "\nIndex: 3 Value: ");
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
-    bb_addLogicalName(&ba, obj_getLogicalName((gxObject*)object->ipSetup));
+    bb_addLogicalName(&ba, obj_getLogicalName((gxObject *)object->ipSetup));
 #else
     bb_addLogicalName(&ba, object->ipReference);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
 
     bb_addString(&ba, "\nIndex: 4 Value: ");
     bb_addIntAsString(&ba, object->maximumSegmentSize);
@@ -978,9 +1116,9 @@ int obj_TcpUdpSetupToString(gxTcpUdpSetup* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_TCP_UDP_SETUP
+#endif /*DLMS_IGNORE_TCP_UDP_SETUP */
 #ifndef DLMS_IGNORE_MBUS_MASTER_PORT_SETUP
-int obj_mBusMasterPortSetupToString(gxMBusMasterPortSetup* object, char** buff)
+int obj_mBusMasterPortSetupToString(gxMBusMasterPortSetup *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -991,16 +1129,16 @@ int obj_mBusMasterPortSetupToString(gxMBusMasterPortSetup* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_MBUS_MASTER_PORT_SETUP
+#endif /*DLMS_IGNORE_MBUS_MASTER_PORT_SETUP */
 
-int obj_timeWindowToString(gxArray* arr, gxByteBuffer* bb)
+int obj_timeWindowToString(gxArray *arr, gxByteBuffer *bb)
 {
-    gxKey* it;
+    gxKey *it;
     int ret = 0;
     uint16_t pos;
     for (pos = 0; pos != arr->size; ++pos)
     {
-        if ((ret = arr_getByIndex(arr, pos, (void**)&it)) != 0)
+        if ((ret = arr_getByIndex(arr, pos, (void **)&it)) != 0)
         {
             break;
         }
@@ -1008,9 +1146,8 @@ int obj_timeWindowToString(gxArray* arr, gxByteBuffer* bb)
         {
             bb_addString(bb, ", ");
         }
-        if ((ret = time_toString((gxtime*)it->key, bb)) != 0 ||
-            (ret = bb_addString(bb, " ")) != 0 ||
-            (ret = time_toString((gxtime*)it->value, bb)) != 0)
+        if ((ret = time_toString((gxtime *)it->key, bb)) != 0 || (ret = bb_addString(bb, " ")) != 0 ||
+            (ret = time_toString((gxtime *)it->value, bb)) != 0)
         {
             break;
         }
@@ -1018,18 +1155,19 @@ int obj_timeWindowToString(gxArray* arr, gxByteBuffer* bb)
     return ret;
 }
 
-int obj_CaptureObjectsToString(gxByteBuffer* ba, gxArray* objects)
+#if !(defined(DLMS_IGNORE_PROFILE_GENERIC) && defined(DLMS_IGNORE_COMPACT_DATA) && defined(DLMS_IGNORE_PUSH_SETUP))
+int obj_CaptureObjectsToString(gxByteBuffer *ba, gxArray *objects)
 {
     uint16_t pos;
     int ret = DLMS_ERROR_CODE_OK;
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-    gxTarget* it;
+    gxTarget *it;
 #else
-    gxKey* it;
-#endif //#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+    gxKey *it;
+#endif /*#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
     for (pos = 0; pos != objects->size; ++pos)
     {
-        if ((ret = arr_getByIndex(objects, pos, (void**)&it)) != DLMS_ERROR_CODE_OK)
+        if ((ret = arr_getByIndex(objects, pos, (void **)&it)) != DLMS_ERROR_CODE_OK)
         {
             break;
         }
@@ -1037,35 +1175,50 @@ int obj_CaptureObjectsToString(gxByteBuffer* ba, gxArray* objects)
         {
             bb_addString(ba, ", ");
         }
+#ifdef DLMS_IGNORE_OBJECT_POINTERS
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-        if ((ret = bb_addString(ba, obj_typeToString2((DLMS_OBJECT_TYPE)it->target->objectType))) != 0 ||
-            (ret = bb_addString(ba, " ")) != 0 ||
-            (ret = hlp_appendLogicalName(ba, it->target->logicalName)) != 0)
+        if ((ret = bb_addString(ba, obj_typeToString2((DLMS_OBJECT_TYPE)it->objectType))) != 0 ||
+            (ret = bb_addString(ba, " ")) != 0 || (ret = hlp_appendLogicalName(ba, it->logicalName)) != 0)
         {
             break;
         }
 #else
-        if ((ret = bb_addString(ba, obj_typeToString2(((gxObject*)it->key)->objectType))) != 0 ||
+        if ((ret = bb_addString(ba, obj_typeToString2(((gxObject *)it->key)->objectType))) != 0 ||
             (ret = bb_addString(ba, " ")) != 0 ||
-            (ret = hlp_appendLogicalName(ba, ((gxObject*)it->key)->logicalName)) != 0)
+            (ret = hlp_appendLogicalName(ba, ((gxObject *)it->key)->logicalName)) != 0)
         {
             break;
         }
-#endif //#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+#endif
+#elif defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        if ((ret = bb_addString(ba, obj_typeToString2((DLMS_OBJECT_TYPE)it->target->objectType))) != 0 ||
+            (ret = bb_addString(ba, " ")) != 0 || (ret = hlp_appendLogicalName(ba, it->target->logicalName)) != 0)
+        {
+            break;
+        }
+#else
+        if ((ret = bb_addString(ba, obj_typeToString2(((gxObject *)it->key)->objectType))) != 0 ||
+            (ret = bb_addString(ba, " ")) != 0 ||
+            (ret = hlp_appendLogicalName(ba, ((gxObject *)it->key)->logicalName)) != 0)
+        {
+            break;
+        }
+#endif /*#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
     }
     return ret;
 }
+#endif
 
 #ifndef DLMS_IGNORE_PUSH_SETUP
 
-int obj_PushProtectionParametersToString(gxByteBuffer* ba, gxArray* objects)
+int obj_PushProtectionParametersToString(gxByteBuffer *ba, gxArray *objects)
 {
     uint16_t pos;
     int ret = DLMS_ERROR_CODE_OK;
-    gxPushProtectionParameters* it;
+    gxPushProtectionParameters *it;
     for (pos = 0; pos != objects->size; ++pos)
     {
-        if ((ret = arr_getByIndex(objects, pos, (void**)&it)) != DLMS_ERROR_CODE_OK)
+        if ((ret = arr_getByIndex(objects, pos, (void **)&it)) != DLMS_ERROR_CODE_OK)
         {
             break;
         }
@@ -1073,42 +1226,28 @@ int obj_PushProtectionParametersToString(gxByteBuffer* ba, gxArray* objects)
         {
             bb_addString(ba, ", ");
         }
-#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-        if ((ret = bb_addString(ba, obj_typeToString2((DLMS_OBJECT_TYPE)it->target->objectType))) != 0 ||
-            (ret = bb_addString(ba, " ")) != 0 ||
-            (ret = hlp_appendLogicalName(ba, it->target->logicalName)) != 0)
-        {
-            break;
-        }
-#else
-        if ((ret = bb_addIntAsString(ba, it->protectionType)) != 0 ||
-            (ret = bb_addString(ba, " ")) != 0 ||
+        if ((ret = bb_addIntAsString(ba, it->protectionType)) != 0 || (ret = bb_addString(ba, " ")) != 0 ||
             (ret = bb_set(ba, it->transactionId.data, bb_size(&it->transactionId))) != 0 ||
-            (ret = bb_addString(ba, " ")) != 0 ||
-            (ret = bb_set(ba, it->originatorSystemTitle, 8)) != 0 ||
-            (ret = bb_addString(ba, " ")) != 0 ||
-            (ret = bb_set(ba, it->recipientSystemTitle, 8)) != 0 ||
+            (ret = bb_addString(ba, " ")) != 0 || (ret = bb_set(ba, it->originatorSystemTitle, 8)) != 0 ||
+            (ret = bb_addString(ba, " ")) != 0 || (ret = bb_set(ba, it->recipientSystemTitle, 8)) != 0 ||
             (ret = bb_addString(ba, " ")) != 0 ||
             (ret = bb_set(ba, it->otherInformation.data, bb_size(&it->otherInformation))) != 0)
         {
             break;
         }
-#endif //#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
     }
     return ret;
 }
 
-int obj_pushSetupToString(gxPushSetup* object, char** buff)
+int obj_pushSetupToString(gxPushSetup *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
-    if ((ret = BYTE_BUFFER_INIT(&ba)) == 0 &&
-        (ret = bb_addString(&ba, "Index: 2 Value: ")) == 0 &&
+    if ((ret = BYTE_BUFFER_INIT(&ba)) == 0 && (ret = bb_addString(&ba, "Index: 2 Value: ")) == 0 &&
         (ret = obj_CaptureObjectsToString(&ba, &object->pushObjectList)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 3 Value: ")) == 0 &&
         (ret = bb_set(&ba, object->destination.data, object->destination.size)) == 0 &&
-        (ret = bb_addString(&ba, " ")) == 0 &&
-        (ret = bb_addIntAsString(&ba, object->message)) == 0 &&
+        (ret = bb_addString(&ba, " ")) == 0 && (ret = bb_addIntAsString(&ba, object->message)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 4 Value: ")) == 0 &&
         (ret = obj_timeWindowToString(&object->communicationWindow, &ba)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 5 Value: ")) == 0 &&
@@ -1129,7 +1268,6 @@ int obj_pushSetupToString(gxPushSetup* object, char** buff)
                 (ret = bb_addString(&ba, ", ")) == 0 &&
                 (ret = bb_addIntAsString(&ba, object->repetitionDelay2.max)) == 0)
             {
-
             }
         }
         if (object->base.version > 0)
@@ -1146,15 +1284,12 @@ int obj_pushSetupToString(gxPushSetup* object, char** buff)
                 }
             }
 
-            if (ret == 0 &&
-                (ret = bb_addString(&ba, "\nIndex: 9 Value: ")) == 0 &&
+            if (ret == 0 && (ret = bb_addString(&ba, "\nIndex: 9 Value: ")) == 0 &&
                 (ret = bb_addIntAsString(&ba, object->pushClientSAP)) == 0)
             {
-
             }
 
-            if (ret == 0 &&
-                (ret = bb_addString(&ba, "\nIndex: 10 Value: ")) == 0)
+            if (ret == 0 && (ret = bb_addString(&ba, "\nIndex: 10 Value: ")) == 0)
             {
                 ret = obj_PushProtectionParametersToString(&ba, &object->pushProtectionParameters);
             }
@@ -1176,8 +1311,7 @@ int obj_pushSetupToString(gxPushSetup* object, char** buff)
                 }
             }
         }
-        if (ret == 0 &&
-            (ret = bb_addString(&ba, "\n")) == 0)
+        if (ret == 0 && (ret = bb_addString(&ba, "\n")) == 0)
         {
             *buff = bb_toString(&ba);
         }
@@ -1185,14 +1319,14 @@ int obj_pushSetupToString(gxPushSetup* object, char** buff)
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_PUSH_SETUP
+#endif /*DLMS_IGNORE_PUSH_SETUP */
 #ifndef DLMS_IGNORE_AUTO_CONNECT
-int obj_autoConnectToString(gxAutoConnect* object, char** buff)
+int obj_autoConnectToString(gxAutoConnect *object, char **buff)
 {
-    gxKey* k;
+    gxKey *k;
     int ret;
     uint16_t pos;
-    gxByteBuffer ba, * dest;
+    gxByteBuffer ba, *dest;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: ");
     bb_addIntAsString(&ba, object->mode);
@@ -1207,14 +1341,14 @@ int obj_autoConnectToString(gxAutoConnect* object, char** buff)
         {
             bb_addString(&ba, ", ");
         }
-        ret = arr_getByIndex(&object->callingWindow, pos, (void**)&k);
+        ret = arr_getByIndex(&object->callingWindow, pos, (void **)&k);
         if (ret != 0)
         {
             return ret;
         }
-        time_toString((gxtime*)k->key, &ba);
+        time_toString((gxtime *)k->key, &ba);
         bb_addString(&ba, " ");
-        time_toString((gxtime*)k->value, &ba);
+        time_toString((gxtime *)k->value, &ba);
     }
     bb_addString(&ba, "]");
     bb_addString(&ba, "\nIndex: 6 Value: ");
@@ -1224,7 +1358,7 @@ int obj_autoConnectToString(gxAutoConnect* object, char** buff)
         {
             bb_addString(&ba, ", ");
         }
-        ret = arr_getByIndex(&object->destinations, pos, (void**)&dest);
+        ret = arr_getByIndex(&object->destinations, pos, (void **)&dest);
         if (ret != 0)
         {
             return ret;
@@ -1236,11 +1370,11 @@ int obj_autoConnectToString(gxAutoConnect* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_AUTO_CONNECT
+#endif /*DLMS_IGNORE_AUTO_CONNECT */
 #ifndef DLMS_IGNORE_ACTIVITY_CALENDAR
-int obj_seasonProfileToString(gxArray* arr, gxByteBuffer* ba)
+int obj_seasonProfileToString(gxArray *arr, gxByteBuffer *ba)
 {
-    gxSeasonProfile* it;
+    gxSeasonProfile *it;
     int ret;
     uint16_t pos;
     bb_addString(ba, "[");
@@ -1250,7 +1384,7 @@ int obj_seasonProfileToString(gxArray* arr, gxByteBuffer* ba)
         {
             bb_addString(ba, ", ");
         }
-        ret = arr_getByIndex(arr, pos, (void**)&it);
+        ret = arr_getByIndex(arr, pos, (void **)&it);
         if (ret != DLMS_ERROR_CODE_OK)
         {
             return ret;
@@ -1266,9 +1400,9 @@ int obj_seasonProfileToString(gxArray* arr, gxByteBuffer* ba)
     bb_addString(ba, "]");
     return 0;
 }
-int obj_weekProfileToString(gxArray* arr, gxByteBuffer* ba)
+int obj_weekProfileToString(gxArray *arr, gxByteBuffer *ba)
 {
-    gxWeekProfile* it;
+    gxWeekProfile *it;
     int ret;
     uint16_t pos;
     bb_addString(ba, "[");
@@ -1278,7 +1412,7 @@ int obj_weekProfileToString(gxArray* arr, gxByteBuffer* ba)
         {
             bb_addString(ba, ", ");
         }
-        ret = arr_getByIndex(arr, pos, (void**)&it);
+        ret = arr_getByIndex(arr, pos, (void **)&it);
         if (ret != DLMS_ERROR_CODE_OK)
         {
             return ret;
@@ -1303,10 +1437,10 @@ int obj_weekProfileToString(gxArray* arr, gxByteBuffer* ba)
     return 0;
 }
 
-int obj_dayProfileToString(gxArray* arr, gxByteBuffer* ba)
+int obj_dayProfileToString(gxArray *arr, gxByteBuffer *ba)
 {
-    gxDayProfile* dp;
-    gxDayProfileAction* it;
+    gxDayProfile *dp;
+    gxDayProfileAction *it;
     int ret;
     uint16_t pos, pos2;
     bb_addString(ba, "[");
@@ -1316,7 +1450,7 @@ int obj_dayProfileToString(gxArray* arr, gxByteBuffer* ba)
         {
             bb_addString(ba, ", ");
         }
-        ret = arr_getByIndex(arr, pos, (void**)&dp);
+        ret = arr_getByIndex(arr, pos, (void **)&dp);
         if (ret != DLMS_ERROR_CODE_OK)
         {
             return ret;
@@ -1329,7 +1463,7 @@ int obj_dayProfileToString(gxArray* arr, gxByteBuffer* ba)
             {
                 bb_addString(ba, ", ");
             }
-            ret = arr_getByIndex(&dp->daySchedules, pos2, (void**)&it);
+            ret = arr_getByIndex(&dp->daySchedules, pos2, (void **)&it);
             if (ret != DLMS_ERROR_CODE_OK)
             {
                 return ret;
@@ -1345,7 +1479,7 @@ int obj_dayProfileToString(gxArray* arr, gxByteBuffer* ba)
             }
 #else
             hlp_appendLogicalName(ba, it->scriptLogicalName);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
             bb_addString(ba, " ");
             bb_addIntAsString(ba, it->scriptSelector);
             bb_addString(ba, " ");
@@ -1357,7 +1491,7 @@ int obj_dayProfileToString(gxArray* arr, gxByteBuffer* ba)
     return 0;
 }
 
-int obj_activityCalendarToString(gxActivityCalendar* object, char** buff)
+int obj_activityCalendarToString(gxActivityCalendar *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
@@ -1378,8 +1512,7 @@ int obj_activityCalendarToString(gxActivityCalendar* object, char** buff)
         (ret = obj_weekProfileToString(&object->weekProfileTablePassive, &ba)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 9 Value: ")) == 0 &&
         (ret = obj_dayProfileToString(&object->dayProfileTablePassive, &ba)) == 0 &&
-        (ret = bb_addString(&ba, "\nIndex: 10 Value: ")) == 0 &&
-        (ret = time_toString(&object->time, &ba)) == 0 &&
+        (ret = bb_addString(&ba, "\nIndex: 10 Value: ")) == 0 && (ret = time_toString(&object->time, &ba)) == 0 &&
         (ret = bb_addString(&ba, "\n")) == 0)
     {
         *buff = bb_toString(&ba);
@@ -1387,9 +1520,9 @@ int obj_activityCalendarToString(gxActivityCalendar* object, char** buff)
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_ACTIVITY_CALENDAR
+#endif /*DLMS_IGNORE_ACTIVITY_CALENDAR */
 #ifndef DLMS_IGNORE_SECURITY_SETUP
-int obj_securitySetupToString(gxSecuritySetup* object, char** buff)
+int obj_securitySetupToString(gxSecuritySetup *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -1406,9 +1539,9 @@ int obj_securitySetupToString(gxSecuritySetup* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_SECURITY_SETUP
+#endif /*DLMS_IGNORE_SECURITY_SETUP */
 #ifndef DLMS_IGNORE_IEC_HDLC_SETUP
-int obj_hdlcSetupToString(gxIecHdlcSetup* object, char** buff)
+int obj_hdlcSetupToString(gxIecHdlcSetup *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -1433,9 +1566,9 @@ int obj_hdlcSetupToString(gxIecHdlcSetup* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_IEC_HDLC_SETUP
+#endif /*DLMS_IGNORE_IEC_HDLC_SETUP */
 #ifndef DLMS_IGNORE_IEC_LOCAL_PORT_SETUP
-int obj_localPortSetupToString(gxLocalPortSetup* object, char** buff)
+int obj_localPortSetupToString(gxLocalPortSetup *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -1460,18 +1593,17 @@ int obj_localPortSetupToString(gxLocalPortSetup* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_IEC_LOCAL_PORT_SETUP
+#endif /*DLMS_IGNORE_IEC_LOCAL_PORT_SETUP */
 
 #ifndef DLMS_IGNORE_IEC_TWISTED_PAIR_SETUP
-int obj_IecTwistedPairSetupToString(gxIecTwistedPairSetup* object, char** buff)
+int obj_IecTwistedPairSetupToString(gxIecTwistedPairSetup *object, char **buff)
 {
-    int pos, ret;
+    uint32_t pos;
+    int ret;
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
-    if ((ret = bb_addString(&ba, "Index: 2 Value: ")) == 0 &&
-        (ret = bb_addIntAsString(&ba, object->mode)) == 0 &&
-        (ret = bb_addString(&ba, "Index: 3 Value: ")) == 0 &&
-        (ret = bb_addIntAsString(&ba, (int)object->speed)) == 0)
+    if ((ret = bb_addString(&ba, "Index: 2 Value: ")) == 0 && (ret = bb_addIntAsString(&ba, object->mode)) == 0 &&
+        (ret = bb_addString(&ba, "Index: 3 Value: ")) == 0 && (ret = bb_addIntAsString(&ba, (int)object->speed)) == 0)
     {
         bb_addString(&ba, "Index: 4 Value: [");
         for (pos = 0; pos != object->primaryAddresses.size; ++pos)
@@ -1485,9 +1617,7 @@ int obj_IecTwistedPairSetupToString(gxIecTwistedPairSetup* object, char** buff)
                 break;
             }
         }
-        if (ret == 0 &&
-            (ret = bb_addString(&ba, "]\n")) == 0 &&
-            (ret = bb_addString(&ba, "Index: 5 Value: [")) == 0)
+        if (ret == 0 && (ret = bb_addString(&ba, "]\n")) == 0 && (ret = bb_addString(&ba, "Index: 5 Value: [")) == 0)
         {
             for (pos = 0; pos != object->tabis.size; ++pos)
             {
@@ -1513,10 +1643,10 @@ int obj_IecTwistedPairSetupToString(gxIecTwistedPairSetup* object, char** buff)
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_IEC_TWISTED_PAIR_SETUP
+#endif /*DLMS_IGNORE_IEC_TWISTED_PAIR_SETUP */
 
 #ifndef DLMS_IGNORE_DEMAND_REGISTER
-int obj_demandRegisterToString(gxDemandRegister* object, char** buff)
+int obj_demandRegisterToString(gxDemandRegister *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
@@ -1526,43 +1656,37 @@ int obj_demandRegisterToString(gxDemandRegister* object, char** buff)
         (ret = bb_addString(&ba, "\nIndex: 3 Value: ")) == 0 &&
         (ret = var_toString(&object->lastAverageValue, &ba)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 4 Value: Scaler: ")) == 0 &&
-        (ret = bb_addIntAsString(&ba, object->scaler)) == 0 &&
-        (ret = bb_addString(&ba, " Unit: ")) == 0 &&
+        (ret = bb_addIntAsString(&ba, object->scaler)) == 0 && (ret = bb_addString(&ba, " Unit: ")) == 0 &&
         (ret = bb_addString(&ba, obj_getUnitAsString(object->unit))) == 0 &&
-        (ret = bb_addString(&ba, "\nIndex: 5 Value: ")) == 0 &&
-        (ret = var_toString(&object->status, &ba)) == 0 &&
-        (ret = bb_addString(&ba, "\nIndex: 6 Value: ")) == 0 &&
-        (ret = time_toString(&object->captureTime, &ba)) == 0 &&
+        (ret = bb_addString(&ba, "\nIndex: 5 Value: ")) == 0 && (ret = var_toString(&object->status, &ba)) == 0 &&
+        (ret = bb_addString(&ba, "\nIndex: 6 Value: ")) == 0 && (ret = time_toString(&object->captureTime, &ba)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 7 Value: ")) == 0 &&
         (ret = time_toString(&object->startTimeCurrent, &ba)) == 0 &&
-        (ret = bb_addString(&ba, "\nIndex: 8 Value: ")) == 0 &&
-        (ret = bb_addIntAsString(&ba, object->period)) == 0 &&
+        (ret = bb_addString(&ba, "\nIndex: 8 Value: ")) == 0 && (ret = bb_addIntAsString(&ba, object->period)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 9 Value: ")) == 0 &&
-        (ret = bb_addIntAsString(&ba, object->numberOfPeriods)) == 0 &&
-        (ret = bb_addString(&ba, "\n")) == 0)
+        (ret = bb_addIntAsString(&ba, object->numberOfPeriods)) == 0 && (ret = bb_addString(&ba, "\n")) == 0)
     {
         *buff = bb_toString(&ba);
     }
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_DEMAND_REGISTER
+#endif /*DLMS_IGNORE_DEMAND_REGISTER */
 #ifndef DLMS_IGNORE_REGISTER_ACTIVATION
-int obj_registerActivationToString(gxRegisterActivation* object, char** buff)
+int obj_registerActivationToString(gxRegisterActivation *object, char **buff)
 {
     int ret = 0;
     uint16_t pos;
 #ifdef DLMS_IGNORE_OBJECT_POINTERS
-    gxObjectDefinition* od;
-    gxKey* it;
+    gxObjectDefinition *od;
 #else
-    gxObject* od;
+    gxObject *od;
+#endif
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-    gxRegisterActivationMask* it;
+    gxRegisterActivationMask *it;
 #else
-    gxKey* it;
-#endif //defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+    gxKey *it;
+#endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: [");
@@ -1571,8 +1695,8 @@ int obj_registerActivationToString(gxRegisterActivation* object, char** buff)
 #if !defined(DLMS_IGNORE_OBJECT_POINTERS) && !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
         ret = oa_getByIndex(&object->registerAssignment, pos, &od);
 #else
-        ret = arr_getByIndex(&object->registerAssignment, pos, (void**)&od);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+        ret = arr_getByIndex(&object->registerAssignment, pos, (void **)&od);
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
         if (ret != 0)
         {
             break;
@@ -1581,8 +1705,7 @@ int obj_registerActivationToString(gxRegisterActivation* object, char** buff)
         {
             bb_addString(&ba, ", ");
         }
-        if ((ret = bb_addIntAsString(&ba, od->objectType)) != 0 ||
-            (ret = bb_addString(&ba, " ")) != 0 ||
+        if ((ret = bb_addIntAsString(&ba, od->objectType)) != 0 || (ret = bb_addString(&ba, " ")) != 0 ||
             (ret = hlp_appendLogicalName(&ba, od->logicalName)) != 0)
         {
             break;
@@ -1590,12 +1713,11 @@ int obj_registerActivationToString(gxRegisterActivation* object, char** buff)
     }
     if (ret == 0)
     {
-        if ((ret = bb_addString(&ba, "]\n")) == 0 &&
-            (ret = bb_addString(&ba, "Index: 3 Value: [")) == 0)
+        if ((ret = bb_addString(&ba, "]\n")) == 0 && (ret = bb_addString(&ba, "Index: 3 Value: [")) == 0)
         {
             for (pos = 0; pos != object->maskList.size; ++pos)
             {
-                ret = arr_getByIndex(&object->maskList, pos, (void**)&it);
+                ret = arr_getByIndex(&object->maskList, pos, (void **)&it);
                 if (ret != 0)
                 {
                     break;
@@ -1604,10 +1726,10 @@ int obj_registerActivationToString(gxRegisterActivation* object, char** buff)
                 {
                     bb_addString(&ba, ", ");
                 }
-#if !defined(DLMS_IGNORE_OBJECT_POINTERS) && !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
-                bb_attachString(&ba, bb_toString((gxByteBuffer*)it->key));
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+                bb_attachString(&ba, bb_toString((gxByteBuffer *)it->key));
                 bb_addString(&ba, " ");
-                bb_attachString(&ba, bb_toString((gxByteBuffer*)it->value));
+                bb_attachString(&ba, bb_toString((gxByteBuffer *)it->value));
 #else
                 if ((ret = bb_attachString(&ba, bb_toHexString(&it->name))) != 0 ||
                     (ret = bb_addString(&ba, ": ")) != 0 ||
@@ -1615,7 +1737,7 @@ int obj_registerActivationToString(gxRegisterActivation* object, char** buff)
                 {
                     break;
                 }
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
             }
             bb_addString(&ba, "]\n");
             *buff = bb_toString(&ba);
@@ -1624,9 +1746,9 @@ int obj_registerActivationToString(gxRegisterActivation* object, char** buff)
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_REGISTER_ACTIVATION
+#endif /*DLMS_IGNORE_REGISTER_ACTIVATION */
 #if !(defined(DLMS_IGNORE_REGISTER_MONITOR) && defined(DLMS_IGNORE_LIMITER))
-void actionItemToString(gxActionItem* item, gxByteBuffer* ba)
+void actionItemToString(gxActionItem *item, gxByteBuffer *ba)
 {
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
     if (item->script == NULL)
@@ -1639,20 +1761,20 @@ void actionItemToString(gxActionItem* item, gxByteBuffer* ba)
     }
 #else
     hlp_appendLogicalName(ba, item->logicalName);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
     bb_addString(ba, " ");
     bb_addIntAsString(ba, item->scriptSelector);
 }
-#endif //!(defined(DLMS_IGNORE_REGISTER_MONITOR) && defined(DLMS_IGNORE_LIMITER))
+#endif /*!(defined(DLMS_IGNORE_REGISTER_MONITOR) && defined(DLMS_IGNORE_LIMITER)) */
 
 #ifndef DLMS_IGNORE_REGISTER_MONITOR
-int obj_registerMonitorToString(gxRegisterMonitor* object, char** buff)
+int obj_registerMonitorToString(gxRegisterMonitor *object, char **buff)
 {
     int ret;
     uint16_t pos;
-    dlmsVARIANT* tmp;
+    dlmsVARIANT *tmp;
     gxByteBuffer ba;
-    gxActionSet* as;
+    gxActionSet *as;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: [");
     for (pos = 0; pos != object->thresholds.size; ++pos)
@@ -1689,14 +1811,14 @@ int obj_registerMonitorToString(gxRegisterMonitor* object, char** buff)
     hlp_appendLogicalName(&ba, object->monitoredValue.logicalName);
     bb_addString(&ba, " ");
     bb_addString(&ba, obj_typeToString2(object->monitoredValue.objectType));
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
     bb_addString(&ba, " ");
     bb_addIntAsString(&ba, object->monitoredValue.attributeIndex);
 
     bb_addString(&ba, "\nIndex: 4 Value: [");
     for (pos = 0; pos != object->actions.size; ++pos)
     {
-        ret = arr_getByIndex(&object->actions, pos, (void**)&as);
+        ret = arr_getByIndex(&object->actions, pos, (void **)&as);
         if (ret != 0)
         {
             return ret;
@@ -1714,13 +1836,13 @@ int obj_registerMonitorToString(gxRegisterMonitor* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_REGISTER_MONITOR
+#endif /*DLMS_IGNORE_REGISTER_MONITOR */
 #ifndef DLMS_IGNORE_ACTION_SCHEDULE
-int obj_actionScheduleToString(gxActionSchedule* object, char** buff)
+int obj_actionScheduleToString(gxActionSchedule *object, char **buff)
 {
     int ret;
     uint16_t pos;
-    gxtime* tm;
+    gxtime *tm;
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: ");
@@ -1735,7 +1857,7 @@ int obj_actionScheduleToString(gxActionSchedule* object, char** buff)
     }
 #else
     hlp_appendLogicalName(&ba, object->executedScriptLogicalName);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
 
     bb_addString(&ba, " ");
     bb_addIntAsString(&ba, object->executedScriptSelector);
@@ -1745,7 +1867,7 @@ int obj_actionScheduleToString(gxActionSchedule* object, char** buff)
     bb_addString(&ba, "\nIndex: 4 Value: [");
     for (pos = 0; pos != object->executionTime.size; ++pos)
     {
-        ret = arr_getByIndex(&object->executionTime, pos, (void**)&tm);
+        ret = arr_getByIndex(&object->executionTime, pos, (void **)&tm);
         if (ret != DLMS_ERROR_CODE_OK)
         {
             return ret;
@@ -1768,19 +1890,19 @@ int obj_actionScheduleToString(gxActionSchedule* object, char** buff)
     bb_clear(&ba);
     return DLMS_ERROR_CODE_OK;
 }
-#endif //DLMS_IGNORE_ACTION_SCHEDULE
+#endif /*DLMS_IGNORE_ACTION_SCHEDULE */
 #ifndef DLMS_IGNORE_SAP_ASSIGNMENT
-int obj_sapAssignmentToString(gxSapAssignment* object, char** buff)
+int obj_sapAssignmentToString(gxSapAssignment *object, char **buff)
 {
     int ret;
     uint16_t pos;
-    gxSapItem* it;
+    gxSapItem *it;
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: [");
     for (pos = 0; pos != object->sapAssignmentList.size; ++pos)
     {
-        ret = arr_getByIndex(&object->sapAssignmentList, pos, (void**)&it);
+        ret = arr_getByIndex(&object->sapAssignmentList, pos, (void **)&it);
         if (ret != 0)
         {
             return ret;
@@ -1798,19 +1920,16 @@ int obj_sapAssignmentToString(gxSapAssignment* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_SAP_ASSIGNMENT
+#endif /*DLMS_IGNORE_SAP_ASSIGNMENT */
 #ifndef DLMS_IGNORE_AUTO_ANSWER
-int obj_autoAnswerToString(gxAutoAnswer* object, char** buff)
+int obj_autoAnswerToString(gxAutoAnswer *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
-    if ((ret = BYTE_BUFFER_INIT(&ba)) == 0 &&
-        (ret = bb_addString(&ba, "Index: 2 Value: ")) == 0 &&
-        (ret = bb_addIntAsString(&ba, object->mode)) == 0 &&
-        (ret = bb_addString(&ba, "\nIndex: 3 Value: [")) == 0 &&
+    if ((ret = BYTE_BUFFER_INIT(&ba)) == 0 && (ret = bb_addString(&ba, "Index: 2 Value: ")) == 0 &&
+        (ret = bb_addIntAsString(&ba, object->mode)) == 0 && (ret = bb_addString(&ba, "\nIndex: 3 Value: [")) == 0 &&
         (ret = obj_timeWindowToString(&object->listeningWindow, &ba)) == 0 &&
-        (ret = bb_addString(&ba, "]\nIndex: 4 Value: ")) == 0 &&
-        (ret = bb_addIntAsString(&ba, object->status)) == 0 &&
+        (ret = bb_addString(&ba, "]\nIndex: 4 Value: ")) == 0 && (ret = bb_addIntAsString(&ba, object->status)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 5 Value: ")) == 0 &&
         (ret = bb_addIntAsString(&ba, object->numberOfCalls)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 6 Value: ")) == 0 &&
@@ -1824,18 +1943,18 @@ int obj_autoAnswerToString(gxAutoAnswer* object, char** buff)
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_AUTO_ANSWER
+#endif /*DLMS_IGNORE_AUTO_ANSWER */
 #ifndef DLMS_IGNORE_IP4_SETUP
-int obj_ip4SetupToString(gxIp4Setup* object, char** buff)
+int obj_ip4SetupToString(gxIp4Setup *object, char **buff)
 {
     int ret;
     uint16_t pos;
-#if !defined(DLMS_IGNORE_OBJECT_POINTERS) && !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
-    dlmsVARIANT* tmp;
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+    dlmsVARIANT *tmp;
 #else
-    uint32_t* tmp;
+    uint32_t *tmp;
 #endif
-    gxip4SetupIpOption* ip;
+    gxip4SetupIpOption *ip;
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: ");
@@ -1846,16 +1965,16 @@ int obj_ip4SetupToString(gxIp4Setup* object, char** buff)
     }
 #else
     bb_addLogicalName(&ba, object->dataLinkLayerReference);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
     bb_addString(&ba, "\nIndex: 3 Value: ");
     bb_addIntAsString(&ba, object->ipAddress);
     bb_addString(&ba, "\nIndex: 4 Value: [");
     for (pos = 0; pos != object->multicastIPAddress.size; ++pos)
     {
-#if !defined(DLMS_IGNORE_OBJECT_POINTERS) && !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
         ret = va_getByIndex(&object->multicastIPAddress, pos, &tmp);
 #else
-        ret = arr_getByIndex2(&object->multicastIPAddress, pos, (void**)&tmp, sizeof(uint32_t));
+        ret = arr_getByIndex2(&object->multicastIPAddress, pos, (void **)&tmp, sizeof(uint32_t));
 #endif
         if (ret != 0)
         {
@@ -1869,7 +1988,7 @@ int obj_ip4SetupToString(gxIp4Setup* object, char** buff)
         ret = bb_addIntAsString(&ba, *tmp);
 #else
         ret = var_toString(tmp, &ba);
-#endif //defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+#endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
         if (ret != 0)
         {
             return ret;
@@ -1878,7 +1997,7 @@ int obj_ip4SetupToString(gxIp4Setup* object, char** buff)
     bb_addString(&ba, "]\nIndex: 5 Value: [");
     for (pos = 0; pos != object->ipOptions.size; ++pos)
     {
-        ret = arr_getByIndex(&object->ipOptions, pos, (void**)&ip);
+        ret = arr_getByIndex(&object->ipOptions, pos, (void **)&ip);
         if (ret != 0)
         {
             return ret;
@@ -1908,13 +2027,13 @@ int obj_ip4SetupToString(gxIp4Setup* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_IP4_SETUP
+#endif /*DLMS_IGNORE_IP4_SETUP */
 
 #ifndef DLMS_IGNORE_IP6_SETUP
 
 #if !__has_include(<netinet/in.h>)
 
-int obj_in6AddrToString(gxByteBuffer* ba, const IN6_ADDR* addr)
+int obj_in6AddrToString(gxByteBuffer *ba, const IN6_ADDR *addr)
 {
     int ret = 0;
     uint_fast16_t pos;
@@ -1930,26 +2049,26 @@ int obj_in6AddrToString(gxByteBuffer* ba, const IN6_ADDR* addr)
     }
     if (ret == 0)
     {
-        //Remove last ":"
+        /*Remove last ":" */
         --ba->size;
     }
     return ret;
 }
-#endif //!__has_include(<netinet/in.h>)
+#endif /*!__has_include(<netinet/in.h>) */
 
-int obj_getIPAddress(gxByteBuffer* ba, gxArray* arr)
+int obj_getIPAddress(gxByteBuffer *ba, gxArray *arr)
 {
 #if __has_include(<netinet/in.h>)
     char tmp[64];
 #endif
     int ret;
     uint16_t pos;
-    IN6_ADDR* ip;
+    IN6_ADDR *ip;
     if ((ret = bb_addString(ba, "{")) == 0)
     {
         for (pos = 0; pos != arr->size; ++pos)
         {
-            if ((ret = arr_getByIndex(arr, pos, (void**)&ip)) != 0)
+            if ((ret = arr_getByIndex(arr, pos, (void **)&ip)) != 0)
             {
                 break;
             }
@@ -1958,7 +2077,7 @@ int obj_getIPAddress(gxByteBuffer* ba, gxArray* arr)
                 bb_addString(ba, ", ");
             }
 #if __has_include(<netinet/in.h>)
-            //Add Ws2_32.lib for LabWindows/CVI.
+            /*Add Ws2_32.lib for LabWindows/CVI. */
             inet_ntop(AF_INET6, &ip, tmp, sizeof(tmp));
             bb_addString(ba, tmp);
 #else
@@ -1966,7 +2085,7 @@ int obj_getIPAddress(gxByteBuffer* ba, gxArray* arr)
             {
                 break;
             }
-#endif //
+#endif /* */
         }
         if (ret == 0)
         {
@@ -1976,16 +2095,16 @@ int obj_getIPAddress(gxByteBuffer* ba, gxArray* arr)
     return ret;
 }
 
-int obj_getNeighborDiscoverySetupAsString(gxByteBuffer* ba, gxArray* arr)
+int obj_getNeighborDiscoverySetupAsString(gxByteBuffer *ba, gxArray *arr)
 {
     int ret;
     uint16_t pos;
-    gxNeighborDiscoverySetup* it;
+    gxNeighborDiscoverySetup *it;
     if ((ret = bb_addString(ba, "{")) == 0)
     {
         for (pos = 0; pos != arr->size; ++pos)
         {
-            if ((ret = arr_getByIndex(arr, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(arr, pos, (void **)&it)) != 0)
             {
                 break;
             }
@@ -1993,12 +2112,9 @@ int obj_getNeighborDiscoverySetupAsString(gxByteBuffer* ba, gxArray* arr)
             {
                 bb_addString(ba, ", ");
             }
-            if ((ret = bb_addString(ba, "[")) != 0 ||
-                (ret = bb_addIntAsString(ba, it->maxRetry)) != 0 ||
-                (ret = bb_addString(ba, ", ")) != 0 ||
-                (ret = bb_addIntAsString(ba, it->retryWaitTime)) != 0 ||
-                (ret = bb_addString(ba, ", ")) != 0 ||
-                (ret = bb_addIntAsString(ba, it->sendPeriod)) != 0 ||
+            if ((ret = bb_addString(ba, "[")) != 0 || (ret = bb_addIntAsString(ba, it->maxRetry)) != 0 ||
+                (ret = bb_addString(ba, ", ")) != 0 || (ret = bb_addIntAsString(ba, it->retryWaitTime)) != 0 ||
+                (ret = bb_addString(ba, ", ")) != 0 || (ret = bb_addIntAsString(ba, it->sendPeriod)) != 0 ||
                 (ret = bb_addString(ba, "]")) != 0)
             {
                 break;
@@ -2012,7 +2128,7 @@ int obj_getNeighborDiscoverySetupAsString(gxByteBuffer* ba, gxArray* arr)
     return ret;
 }
 
-int obj_ip6SetupToString(gxIp6Setup* object, char** buff)
+int obj_ip6SetupToString(gxIp6Setup *object, char **buff)
 {
 #if __has_include(<netinet/in.h>)
     char tmp[64];
@@ -2028,7 +2144,7 @@ int obj_ip6SetupToString(gxIp6Setup* object, char** buff)
     }
 #else
     bb_addLogicalName(&ba, object->dataLinkLayerReference);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
     if ((ret = bb_addString(&ba, "\nIndex: 3 Value: ")) == 0 &&
         (ret = bb_addIntAsString(&ba, object->addressConfigMode)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 4 Value: [")) == 0 &&
@@ -2040,7 +2156,7 @@ int obj_ip6SetupToString(gxIp6Setup* object, char** buff)
         (ret = bb_addString(&ba, "]\nIndex: 7 Value: ")) == 0)
     {
 #if __has_include(<netinet/in.h>)
-        //Add Ws2_32.lib for LabWindows/CVI.
+        /*Add Ws2_32.lib for LabWindows/CVI. */
         inet_ntop(AF_INET6, &object->primaryDNSAddress, tmp, sizeof(tmp));
         bb_addString(&ba, tmp);
         inet_ntop(AF_INET6, &object->secondaryDNSAddress, tmp, sizeof(tmp));
@@ -2049,7 +2165,6 @@ int obj_ip6SetupToString(gxIp6Setup* object, char** buff)
         if ((ret = obj_in6AddrToString(&ba, &object->primaryDNSAddress)) != 0 ||
             (ret = obj_in6AddrToString(&ba, &object->secondaryDNSAddress)) != 0)
         {
-
         }
 #endif
         if ((ret = bb_addIntAsString(&ba, object->trafficClass)) == 0 &&
@@ -2065,13 +2180,13 @@ int obj_ip6SetupToString(gxIp6Setup* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_IP6_SETUP
+#endif /*DLMS_IGNORE_IP6_SETUP */
 
 #ifndef DLMS_IGNORE_MBUS_DIAGNOSTIC
-int obj_MBusDiagnosticToString(gxMbusDiagnostic* object, char** buff)
+int obj_MBusDiagnosticToString(gxMbusDiagnostic *object, char **buff)
 {
     int ret, pos;
-    gxBroadcastFrameCounter* it;
+    gxBroadcastFrameCounter *it;
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: ");
@@ -2083,7 +2198,7 @@ int obj_MBusDiagnosticToString(gxMbusDiagnostic* object, char** buff)
     bb_addString(&ba, "\nIndex: 5 Value: {");
     for (pos = 0; pos != object->broadcastFrames.size; ++pos)
     {
-        ret = arr_getByIndex(&object->broadcastFrames, pos, (void**)&it);
+        ret = arr_getByIndex(&object->broadcastFrames, pos, (void **)&it);
         if (ret != 0)
         {
             return ret;
@@ -2115,10 +2230,10 @@ int obj_MBusDiagnosticToString(gxMbusDiagnostic* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_MBUS_DIAGNOSTIC
+#endif /*DLMS_IGNORE_MBUS_DIAGNOSTIC */
 
 #ifndef DLMS_IGNORE_MBUS_PORT_SETUP
-int obj_MBusPortSetupToString(gxMBusPortSetup* object, char** buff)
+int obj_MBusPortSetupToString(gxMBusPortSetup *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
@@ -2150,10 +2265,10 @@ int obj_MBusPortSetupToString(gxMBusPortSetup* object, char** buff)
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_MBUS_PORT_SETUP
+#endif /*DLMS_IGNORE_MBUS_PORT_SETUP */
 
 #ifndef DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS
-int obj_G3PlcMacLayerCounters(gxG3PlcMacLayerCounters* object, char** buff)
+int obj_G3PlcMacLayerCounters(gxG3PlcMacLayerCounters *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -2180,25 +2295,23 @@ int obj_G3PlcMacLayerCounters(gxG3PlcMacLayerCounters* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS
+#endif /*DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS */
 
 #ifndef DLMS_IGNORE_G3_PLC_MAC_SETUP
 
-int obj_G3PlcMacSetupKeyTableToString(gxG3PlcMacSetup* object, gxByteBuffer* ba)
+int obj_G3PlcMacSetupKeyTableToString(gxG3PlcMacSetup *object, gxByteBuffer *ba)
 {
     int pos, ret = 0;
-    gxG3MacKeyTable* it;
+    gxG3MacKeyTable *it;
     bb_addString(ba, "\nIndex: 5 Value: [\r\n");
     for (pos = 0; pos != object->keyTable.size; ++pos)
     {
-        if ((ret = arr_getByIndex(&object->keyTable, pos, (void**)&it)) != 0 ||
-            (ret = bb_addString(ba, "{ ")) != 0 ||
-            (ret = bb_addIntAsString(ba, it->id)) != 0 ||
-            (ret = bb_addString(ba, ",")) != 0)
+        if ((ret = arr_getByIndex(&object->keyTable, pos, (void **)&it)) != 0 || (ret = bb_addString(ba, "{ ")) != 0 ||
+            (ret = bb_addIntAsString(ba, it->id)) != 0 || (ret = bb_addString(ba, ",")) != 0)
         {
             break;
         }
-        //Add MAC keys as a hex string.
+        /*Add MAC keys as a hex string. */
         if (bb_getCapacity(ba) - ba->size < 3 * MAX_G3_MAC_KEY_TABLE_KEY_SIZE)
         {
             if ((ret = bb_capacity(ba, bb_size(ba) + 3 * MAX_G3_MAC_KEY_TABLE_KEY_SIZE)) != 0)
@@ -2206,8 +2319,8 @@ int obj_G3PlcMacSetupKeyTableToString(gxG3PlcMacSetup* object, gxByteBuffer* ba)
                 break;
             }
         }
-        if ((ret = hlp_bytesToHex2(it->key, MAX_G3_MAC_KEY_TABLE_KEY_SIZE,
-            (char*)ba->data + ba->size, (uint16_t)bb_available(ba))) != 0)
+        if ((ret = hlp_bytesToHex2(it->key, MAX_G3_MAC_KEY_TABLE_KEY_SIZE, (char *)ba->data + ba->size,
+                                   (uint16_t)bb_available(ba))) != 0)
         {
             break;
         }
@@ -2222,14 +2335,14 @@ int obj_G3PlcMacSetupKeyTableToString(gxG3PlcMacSetup* object, gxByteBuffer* ba)
     return ret;
 }
 
-int obj_G3PlcMacSetupNeighbourTableToString(gxG3PlcMacSetup* object, gxByteBuffer* ba)
+int obj_G3PlcMacSetupNeighbourTableToString(gxG3PlcMacSetup *object, gxByteBuffer *ba)
 {
     int pos, ret = 0;
-    gxNeighbourTable* it;
+    gxNeighbourTable *it;
     bb_addString(ba, "\nIndex: 11 Value: [\r");
     for (pos = 0; pos != object->neighbourTable.size; ++pos)
     {
-        if ((ret = arr_getByIndex(&object->neighbourTable, pos, (void**)&it)) != 0)
+        if ((ret = arr_getByIndex(&object->neighbourTable, pos, (void **)&it)) != 0)
         {
             return ret;
         }
@@ -2260,14 +2373,14 @@ int obj_G3PlcMacSetupNeighbourTableToString(gxG3PlcMacSetup* object, gxByteBuffe
     return ret;
 }
 
-int obj_G3PlcMacSetupMacPosTableToString(gxG3PlcMacSetup* object, gxByteBuffer* ba)
+int obj_G3PlcMacSetupMacPosTableToString(gxG3PlcMacSetup *object, gxByteBuffer *ba)
 {
     int pos, ret = 0;
-    gxMacPosTable* it;
+    gxMacPosTable *it;
     bb_addString(ba, "\nIndex: 25 Value: [\r");
     for (pos = 0; pos != object->macPosTable.size; ++pos)
     {
-        if ((ret = arr_getByIndex(&object->macPosTable, pos, (void**)&it)) != 0)
+        if ((ret = arr_getByIndex(&object->macPosTable, pos, (void **)&it)) != 0)
         {
             break;
         }
@@ -2282,7 +2395,7 @@ int obj_G3PlcMacSetupMacPosTableToString(gxG3PlcMacSetup* object, gxByteBuffer* 
     return ret;
 }
 
-int obj_G3PlcMacSetupToString(gxG3PlcMacSetup* object, char** buff)
+int obj_G3PlcMacSetupToString(gxG3PlcMacSetup *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -2336,18 +2449,18 @@ int obj_G3PlcMacSetupToString(gxG3PlcMacSetup* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_G3_PLC_MAC_SETUP
+#endif /*DLMS_IGNORE_G3_PLC_MAC_SETUP */
 
 #ifndef DLMS_IGNORE_G3_PLC_6LO_WPAN
 
-int obj_G3Plc6RoutingConfigurationToString(gxArray* table, gxByteBuffer* ba)
+int obj_G3Plc6RoutingConfigurationToString(gxArray *table, gxByteBuffer *ba)
 {
     int pos, ret = 0;
-    gxRoutingConfiguration* it;
+    gxRoutingConfiguration *it;
     bb_addString(ba, "\nIndex: 6 Value: [\r");
     for (pos = 0; pos != table->size; ++pos)
     {
-        if ((ret = arr_getByIndex(table, pos, (void**)&it)) != 0)
+        if ((ret = arr_getByIndex(table, pos, (void **)&it)) != 0)
         {
             break;
         }
@@ -2384,14 +2497,14 @@ int obj_G3Plc6RoutingConfigurationToString(gxArray* table, gxByteBuffer* ba)
     return ret;
 }
 
-int obj_G3Plc6RoutingTableToString(gxArray* table, gxByteBuffer* ba)
+int obj_G3Plc6RoutingTableToString(gxArray *table, gxByteBuffer *ba)
 {
     int pos, ret = 0;
-    gxRoutingTable* it;
+    gxRoutingTable *it;
     bb_addString(ba, "\nIndex: 8 Value: [\r");
     for (pos = 0; pos != table->size; ++pos)
     {
-        if ((ret = arr_getByIndex(table, pos, (void**)&it)) != 0)
+        if ((ret = arr_getByIndex(table, pos, (void **)&it)) != 0)
         {
             break;
         }
@@ -2412,14 +2525,14 @@ int obj_G3Plc6RoutingTableToString(gxArray* table, gxByteBuffer* ba)
     return ret;
 }
 
-int obj_G3Plc6ContextInformationTableToString(gxArray* table, gxByteBuffer* ba)
+int obj_G3Plc6ContextInformationTableToString(gxArray *table, gxByteBuffer *ba)
 {
     int pos, ret = 0;
-    gxContextInformationTable* it;
+    gxContextInformationTable *it;
     bb_addString(ba, "\nIndex: 9 Value: [\r");
     for (pos = 0; pos != table->size; ++pos)
     {
-        if ((ret = arr_getByIndex(table, pos, (void**)&it)) != 0)
+        if ((ret = arr_getByIndex(table, pos, (void **)&it)) != 0)
         {
             break;
         }
@@ -2436,14 +2549,14 @@ int obj_G3Plc6ContextInformationTableToString(gxArray* table, gxByteBuffer* ba)
     return ret;
 }
 
-int obj_G3Plc6BlacklistTableToString(gxArray* table, gxByteBuffer* ba)
+int obj_G3Plc6BlacklistTableToString(gxArray *table, gxByteBuffer *ba)
 {
     int pos, ret = 0;
-    gxBlacklistTable* it;
+    gxBlacklistTable *it;
     bb_addString(ba, "\nIndex: 10 Value: [\r");
     for (pos = 0; pos != table->size; ++pos)
     {
-        if ((ret = arr_getByIndex(table, pos, (void**)&it)) != 0)
+        if ((ret = arr_getByIndex(table, pos, (void **)&it)) != 0)
         {
             break;
         }
@@ -2456,14 +2569,14 @@ int obj_G3Plc6BlacklistTableToString(gxArray* table, gxByteBuffer* ba)
     return ret;
 }
 
-int obj_G3Plc6BroadcastLogTableToString(gxArray* table, gxByteBuffer* ba)
+int obj_G3Plc6BroadcastLogTableToString(gxArray *table, gxByteBuffer *ba)
 {
     int pos, ret = 0;
-    gxBroadcastLogTable* it;
+    gxBroadcastLogTable *it;
     bb_addString(ba, "\nIndex: 11 Value: [\r");
     for (pos = 0; pos != table->size; ++pos)
     {
-        if ((ret = arr_getByIndex(table, pos, (void**)&it)) != 0)
+        if ((ret = arr_getByIndex(table, pos, (void **)&it)) != 0)
         {
             break;
         }
@@ -2478,7 +2591,7 @@ int obj_G3Plc6BroadcastLogTableToString(gxArray* table, gxByteBuffer* ba)
     return ret;
 }
 
-int obj_G3Plc6LoWPANToString(gxG3Plc6LoWPAN* object, char** buff)
+int obj_G3Plc6LoWPANToString(gxG3Plc6LoWPAN *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
@@ -2507,7 +2620,7 @@ int obj_G3Plc6LoWPANToString(gxG3Plc6LoWPAN* object, char** buff)
     {
         return ret;
     }
-#endif //defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+#endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
     bb_addString(&ba, "\nIndex: 13 Value: ");
     bb_addIntAsString(&ba, object->maxJoinWaitTime);
     bb_addString(&ba, "\nIndex: 14 Value: ");
@@ -2537,7 +2650,7 @@ int obj_G3Plc6LoWPANToString(gxG3Plc6LoWPAN* object, char** buff)
         bb_clear(&ba);
         return ret;
     }
-#endif //defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+#endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
     bb_addString(&ba, "\nIndex: 22 Value: ");
     bb_addIntAsString(&ba, object->lowLQI);
     bb_addString(&ba, "\nIndex: 23 Value: ");
@@ -2547,14 +2660,13 @@ int obj_G3Plc6LoWPANToString(gxG3Plc6LoWPAN* object, char** buff)
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_G3_PLC_6LO_WPAN
+#endif /*DLMS_IGNORE_G3_PLC_6LO_WPAN */
 
-
-int obj_objectsToString(gxByteBuffer* ba, objectArray* objects)
+int obj_objectsToString(gxByteBuffer *ba, objectArray *objects)
 {
     uint16_t pos;
     int ret = DLMS_ERROR_CODE_OK;
-    gxObject* it;
+    gxObject *it;
     for (pos = 0; pos != objects->size; ++pos)
     {
         ret = oa_getByIndex(objects, pos, &it);
@@ -2578,14 +2690,14 @@ int obj_objectsToString(gxByteBuffer* ba, objectArray* objects)
 
 #ifndef DLMS_IGNORE_FUNCTION_CONTROL
 
-int obj_FunctionControlActivationStatusToString(gxArray* table, gxByteBuffer* ba)
+int obj_FunctionControlActivationStatusToString(gxArray *table, gxByteBuffer *ba)
 {
     int pos, ret = 0;
-    functionStatus* it;
+    functionStatus *it;
     bb_addString(ba, "\nIndex: 1 Value: [\r");
     for (pos = 0; pos != table->size; ++pos)
     {
-        if ((ret = arr_getByIndex(table, pos, (void**)&it)) != 0)
+        if ((ret = arr_getByIndex(table, pos, (void **)&it)) != 0)
         {
             break;
         }
@@ -2598,19 +2710,29 @@ int obj_FunctionControlActivationStatusToString(gxArray* table, gxByteBuffer* ba
     return ret;
 }
 
-
-int obj_FunctionControlFunctionsToString(gxArray* table, gxByteBuffer* ba)
+int obj_FunctionControlFunctionsToString(gxArray *table, gxByteBuffer *ba)
 {
     int pos, ret = 0;
-    functionalBlock* it;
+    functionalBlock *it;
+#if defined(DLMS_COSEM_EXACT_DATA_TYPES) || defined(DLMS_IGNORE_OBJECT_POINTERS)
+    objectArray specifications;
+#endif
     bb_addString(ba, "\nIndex: 1 Value: [\r");
     for (pos = 0; pos != table->size; ++pos)
     {
-        if ((ret = arr_getByIndex(table, pos, (void**)&it)) != 0 ||
-            (ret = bb_addString(ba, "{Name: ")) != 0 ||
+        if ((ret = arr_getByIndex(table, pos, (void **)&it)) != 0 || (ret = bb_addString(ba, "{Name: ")) != 0 ||
             (ret = bb_attachString(ba, bb_toHexString(&it->name))) != 0 ||
-            (ret = bb_addString(ba, ", specifications: ")) != 0 ||
-            (ret = obj_objectsToString(ba, &it->functionSpecifications)) != 0)
+            (ret = bb_addString(ba, ", specifications: ")) != 0)
+        {
+            break;
+        }
+#if defined(DLMS_COSEM_EXACT_DATA_TYPES) || defined(DLMS_IGNORE_OBJECT_POINTERS)
+        oa_attach(&specifications, it->functionSpecifications, it->functionSpecificationsSize);
+        ret = obj_objectsToString(ba, &specifications);
+#else
+        ret = obj_objectsToString(ba, &it->functionSpecifications);
+#endif
+        if (ret != 0)
         {
             break;
         }
@@ -2619,7 +2741,7 @@ int obj_FunctionControlFunctionsToString(gxArray* table, gxByteBuffer* ba)
     return ret;
 }
 
-int obj_FunctionControlToString(gxFunctionControl* object, char** buff)
+int obj_FunctionControlToString(gxFunctionControl *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
@@ -2627,34 +2749,31 @@ int obj_FunctionControlToString(gxFunctionControl* object, char** buff)
     if ((ret = obj_FunctionControlActivationStatusToString(&object->activationStatus, &ba)) == 0 &&
         (ret = obj_FunctionControlFunctionsToString(&object->functions, &ba)) == 0)
     {
-
     }
     bb_addString(&ba, "\n");
     *buff = bb_toString(&ba);
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_FUNCTION_CONTROL
-
+#endif /*DLMS_IGNORE_FUNCTION_CONTROL */
 
 #ifndef DLMS_IGNORE_ARRAY_MANAGER
 
-int obj_ArrayManagerToString(gxArrayManager* object, char** buff)
+int obj_ArrayManagerToString(gxArrayManager *object, char **buff)
 {
+    gxArrayManagerItem *it;
+
     int pos, ret = 0;
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value:[ ");
-    gxArrayManagerItem* it;
     for (pos = 0; pos != object->elements.size; ++pos)
     {
-        if ((ret = arr_getByIndex(&object->elements, pos, (void**)&it)) != 0 ||
-            (ret = bb_addString(&ba, "{ID: ")) != 0 ||
-            (ret = bb_addIntAsString(&ba, it->id)) != 0 ||
+        if ((ret = arr_getByIndex(&object->elements, pos, (void **)&it)) != 0 ||
+            (ret = bb_addString(&ba, "{ID: ")) != 0 || (ret = bb_addIntAsString(&ba, it->id)) != 0 ||
             (ret = bb_addString(&ba, ", Target: ")) != 0 ||
             (ret = hlp_appendLogicalName(&ba, it->element.target->logicalName)) != 0 ||
-            (ret = bb_addString(&ba, ":")) != 0 ||
-            (ret = bb_addIntAsString(&ba, it->element.attributeIndex)) != 0 ||
+            (ret = bb_addString(&ba, ":")) != 0 || (ret = bb_addIntAsString(&ba, it->element.attributeIndex)) != 0 ||
             (ret = bb_addString(&ba, "}")) != 0)
         {
             break;
@@ -2665,10 +2784,10 @@ int obj_ArrayManagerToString(gxArrayManager* object, char** buff)
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_ARRAY_MANAGER
+#endif /*DLMS_IGNORE_ARRAY_MANAGER */
 
 #ifndef DLMS_IGNORE_UTILITY_TABLES
-int obj_UtilityTablesToString(gxUtilityTables* object, char** buff)
+int obj_UtilityTablesToString(gxUtilityTables *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -2683,10 +2802,10 @@ int obj_UtilityTablesToString(gxUtilityTables* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_UTILITY_TABLES
+#endif /*DLMS_IGNORE_UTILITY_TABLES */
 
 #ifndef DLMS_IGNORE_MBUS_SLAVE_PORT_SETUP
-int obj_mbusSlavePortSetupToString(gxMbusSlavePortSetup* object, char** buff)
+int obj_mbusSlavePortSetupToString(gxMbusSlavePortSetup *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -2703,13 +2822,13 @@ int obj_mbusSlavePortSetupToString(gxMbusSlavePortSetup* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_MBUS_SLAVE_PORT_SETUP
+#endif /*DLMS_IGNORE_MBUS_SLAVE_PORT_SETUP */
 #ifndef DLMS_IGNORE_IMAGE_TRANSFER
-int obj_imageTransferToString(gxImageTransfer* object, char** buff)
+int obj_imageTransferToString(gxImageTransfer *object, char **buff)
 {
     uint16_t pos;
     int ret;
-    gxImageActivateInfo* it;
+    gxImageActivateInfo *it;
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: ");
@@ -2725,7 +2844,7 @@ int obj_imageTransferToString(gxImageTransfer* object, char** buff)
     bb_addString(&ba, "\nIndex: 7 Value: [");
     for (pos = 0; pos != object->imageActivateInfo.size; ++pos)
     {
-        ret = arr_getByIndex(&object->imageActivateInfo, pos, (void**)&it);
+        ret = arr_getByIndex(&object->imageActivateInfo, pos, (void **)&it);
         if (ret != 0)
         {
             return ret;
@@ -2745,9 +2864,9 @@ int obj_imageTransferToString(gxImageTransfer* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_IMAGE_TRANSFER
+#endif /*DLMS_IGNORE_IMAGE_TRANSFER */
 #ifndef DLMS_IGNORE_DISCONNECT_CONTROL
-int obj_disconnectControlToString(gxDisconnectControl* object, char** buff)
+int obj_disconnectControlToString(gxDisconnectControl *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -2762,9 +2881,9 @@ int obj_disconnectControlToString(gxDisconnectControl* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_DISCONNECT_CONTROL
+#endif /*DLMS_IGNORE_DISCONNECT_CONTROL */
 #ifndef DLMS_IGNORE_LIMITER
-int obj_limiterToString(gxLimiter* object, char** buff)
+int obj_limiterToString(gxLimiter *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
@@ -2817,7 +2936,7 @@ int obj_limiterToString(gxLimiter* object, char** buff)
     {
         return ret;
     }
-#endif //defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+#endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
     bb_addString(&ba, "\nIndex: 10 Value: ");
     bb_addIntAsString(&ba, object->emergencyProfileActive);
     bb_addString(&ba, "\nIndex: 11 Value: ");
@@ -2829,9 +2948,9 @@ int obj_limiterToString(gxLimiter* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_LIMITER
+#endif /*DLMS_IGNORE_LIMITER */
 #ifndef DLMS_IGNORE_MBUS_CLIENT
-int obj_mBusClientToString(gxMBusClient* object, char** buff)
+int obj_mBusClientToString(gxMBusClient *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -2847,9 +2966,9 @@ int obj_mBusClientToString(gxMBusClient* object, char** buff)
     }
 #else
     bb_addLogicalName(&ba, object->mBusPortReference);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
     bb_addString(&ba, "\nIndex: 5 Value: ");
-    //TODO: bb_addIntAsString(&ba, object->captureDefinition);
+    /*TODO: bb_addIntAsString(&ba, object->captureDefinition); */
     bb_addString(&ba, "\nIndex: 6 Value: ");
     bb_addIntAsString(&ba, object->identificationNumber);
     bb_addString(&ba, "\nIndex: 7 Value: ");
@@ -2873,21 +2992,21 @@ int obj_mBusClientToString(gxMBusClient* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_MBUS_CLIENT
+#endif /*DLMS_IGNORE_MBUS_CLIENT */
 #ifndef DLMS_IGNORE_MODEM_CONFIGURATION
-int obj_modemConfigurationToString(gxModemConfiguration* object, char** buff)
+int obj_modemConfigurationToString(gxModemConfiguration *object, char **buff)
 {
     uint16_t pos;
     int ret;
-    gxModemInitialisation* mi;
-    gxByteBuffer ba, * it;
+    gxModemInitialisation *mi;
+    gxByteBuffer ba, *it;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: ");
     bb_addIntAsString(&ba, object->communicationSpeed);
     bb_addString(&ba, "\nIndex: 3 Value: [");
     for (pos = 0; pos != object->initialisationStrings.size; ++pos)
     {
-        ret = arr_getByIndex(&object->initialisationStrings, pos, (void**)&mi);
+        ret = arr_getByIndex(&object->initialisationStrings, pos, (void **)&mi);
         if (ret != 0)
         {
             return ret;
@@ -2905,7 +3024,7 @@ int obj_modemConfigurationToString(gxModemConfiguration* object, char** buff)
     bb_addString(&ba, "]\nIndex: 4 Value: [");
     for (pos = 0; pos != object->modemProfile.size; ++pos)
     {
-        ret = arr_getByIndex(&object->modemProfile, pos, (void**)&it);
+        ret = arr_getByIndex(&object->modemProfile, pos, (void **)&it);
         if (ret != 0)
         {
             return ret;
@@ -2921,9 +3040,9 @@ int obj_modemConfigurationToString(gxModemConfiguration* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_MODEM_CONFIGURATION
+#endif /*DLMS_IGNORE_MODEM_CONFIGURATION */
 #ifndef DLMS_IGNORE_MAC_ADDRESS_SETUP
-int obj_macAddressSetupToString(gxMacAddressSetup* object, char** buff)
+int obj_macAddressSetupToString(gxMacAddressSetup *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -2934,10 +3053,10 @@ int obj_macAddressSetupToString(gxMacAddressSetup* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_MAC_ADDRESS_SETUP
+#endif /*DLMS_IGNORE_MAC_ADDRESS_SETUP */
 
 #ifndef DLMS_IGNORE_GPRS_SETUP
-void qualityOfServiceToString(gxQualityOfService* target, gxByteBuffer* ba)
+void qualityOfServiceToString(gxQualityOfService *target, gxByteBuffer *ba)
 {
     bb_addIntAsString(ba, target->precedence);
     bb_addString(ba, " ");
@@ -2951,7 +3070,7 @@ void qualityOfServiceToString(gxQualityOfService* target, gxByteBuffer* ba)
     bb_addString(ba, " ");
 }
 
-int obj_GPRSSetupToString(gxGPRSSetup* object, char** buff)
+int obj_GPRSSetupToString(gxGPRSSetup *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -2968,9 +3087,9 @@ int obj_GPRSSetupToString(gxGPRSSetup* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_GPRS_SETUP
+#endif /*DLMS_IGNORE_GPRS_SETUP */
 #ifndef DLMS_IGNORE_EXTENDED_REGISTER
-int obj_extendedRegisterToString(gxExtendedRegister* object, char** buff)
+int obj_extendedRegisterToString(gxExtendedRegister *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
@@ -2998,17 +3117,17 @@ int obj_extendedRegisterToString(gxExtendedRegister* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_EXTENDED_REGISTER
+#endif /*DLMS_IGNORE_EXTENDED_REGISTER */
 
-int obj_rowsToString(gxByteBuffer* ba, gxArray* buffer)
+int obj_rowsToString(gxByteBuffer *ba, gxArray *buffer)
 {
-    dlmsVARIANT* tmp;
-    variantArray* va;
+    dlmsVARIANT *tmp;
+    variantArray *va;
     int ret;
     uint16_t r, c;
     for (r = 0; r != buffer->size; ++r)
     {
-        ret = arr_getByIndex(buffer, r, (void**)&va);
+        ret = arr_getByIndex(buffer, r, (void **)&va);
         if (ret != DLMS_ERROR_CODE_OK)
         {
             return ret;
@@ -3036,7 +3155,7 @@ int obj_rowsToString(gxByteBuffer* ba, gxArray* buffer)
 }
 
 #ifndef DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
-void obj_applicationContextNameToString(gxByteBuffer* ba, gxApplicationContextName* object)
+void obj_applicationContextNameToString(gxByteBuffer *ba, gxApplicationContextName *object)
 {
     hlp_appendLogicalName(ba, object->logicalName);
     bb_addString(ba, " ");
@@ -3055,7 +3174,7 @@ void obj_applicationContextNameToString(gxByteBuffer* ba, gxApplicationContextNa
     bb_addIntAsString(ba, object->contextId);
 }
 
-void obj_xDLMSContextTypeToString(gxByteBuffer* ba, gxXDLMSContextType* object)
+void obj_xDLMSContextTypeToString(gxByteBuffer *ba, gxXDLMSContextType *object)
 {
     bb_addIntAsString(ba, object->conformance);
     bb_addString(ba, " ");
@@ -3068,7 +3187,7 @@ void obj_xDLMSContextTypeToString(gxByteBuffer* ba, gxXDLMSContextType* object)
     bb_attachString(ba, bb_toString(&object->cypheringInfo));
 }
 
-void obj_authenticationMechanismNameToString(gxByteBuffer* ba, gxAuthenticationMechanismName* object)
+void obj_authenticationMechanismNameToString(gxByteBuffer *ba, gxAuthenticationMechanismName *object)
 {
     bb_addIntAsString(ba, object->jointIsoCtt);
     bb_addString(ba, " ");
@@ -3084,11 +3203,11 @@ void obj_authenticationMechanismNameToString(gxByteBuffer* ba, gxAuthenticationM
     bb_addIntAsString(ba, object->mechanismId);
 }
 
-int obj_associationLogicalNameToString(gxAssociationLogicalName* object, char** buff)
+int obj_associationLogicalNameToString(gxAssociationLogicalName *object, char **buff)
 {
     uint16_t pos;
     int ret = 0;
-    gxKey2* it;
+    gxKey2 *it;
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: [");
@@ -3107,31 +3226,31 @@ int obj_associationLogicalNameToString(gxAssociationLogicalName* object, char** 
     bb_attachString(&ba, bb_toString(&object->secret));
     bb_addString(&ba, "\nIndex: 8 Value: ");
     bb_addIntAsString(&ba, object->associationStatus);
-    //Security Setup Reference is from version 1.
+    /*Security Setup Reference is from version 1. */
     if (object->base.version > 0)
     {
         bb_addString(&ba, "\nIndex: 9 Value: ");
 #ifndef DLMS_IGNORE_SECURITY_SETUP
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
-        bb_addLogicalName(&ba, obj_getLogicalName((gxObject*)object->securitySetup));
+        bb_addLogicalName(&ba, obj_getLogicalName((gxObject *)object->securitySetup));
 #else
         bb_addLogicalName(&ba, object->securitySetupReference);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-#endif //DLMS_IGNORE_SECURITY_SETUP
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+#endif /*DLMS_IGNORE_SECURITY_SETUP */
     }
     if (object->base.version > 1)
     {
         bb_addString(&ba, "\nIndex: 10 Value: [\n");
         for (pos = 0; pos != object->userList.size; ++pos)
         {
-            if ((ret = arr_getByIndex(&object->userList, pos, (void**)&it)) != 0)
+            if ((ret = arr_getByIndex(&object->userList, pos, (void **)&it)) != 0)
             {
                 return ret;
             }
             bb_addString(&ba, "ID: ");
             bb_addIntAsString(&ba, it->key);
             bb_addString(&ba, " Name: ");
-            bb_addString(&ba, (char*)it->value);
+            bb_addString(&ba, (char *)it->value);
         }
         bb_addString(&ba, "]\n");
     }
@@ -3141,39 +3260,39 @@ int obj_associationLogicalNameToString(gxAssociationLogicalName* object, char** 
     return 0;
 }
 
-#endif //DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
+#endif /*DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME */
 
 #ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
-int obj_associationShortNameToString(gxAssociationShortName* object, char** buff)
+int obj_associationShortNameToString(gxAssociationShortName *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: [");
     obj_objectsToString(&ba, &object->objectList);
     bb_addString(&ba, "]\nIndex: 3 Value: ");
-    //TODO: Show access rights.
+    /*TODO: Show access rights. */
 #ifndef DLMS_IGNORE_SECURITY_SETUP
     bb_addString(&ba, "\nIndex: 4 Value: ");
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
-    bb_addLogicalName(&ba, obj_getLogicalName((gxObject*)object->securitySetup));
+    bb_addLogicalName(&ba, obj_getLogicalName((gxObject *)object->securitySetup));
 #else
     hlp_appendLogicalName(&ba, object->securitySetupReference);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
-#endif //DLMS_IGNORE_SECURITY_SETUP
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
+#endif /*DLMS_IGNORE_SECURITY_SETUP */
     bb_addString(&ba, "\n");
     *buff = bb_toString(&ba);
     bb_clear(&ba);
     return 0;
 }
 
-#endif //DLMS_IGNORE_ASSOCIATION_SHORT_NAME
+#endif /*DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
 #ifndef DLMS_IGNORE_PPP_SETUP
-int obj_pppSetupToString(gxPppSetup* object, char** buff)
+int obj_pppSetupToString(gxPppSetup *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: [");
-    //TODO: ipcpOptions
+    /*TODO: ipcpOptions */
     bb_addString(&ba, "]\nIndex: 3 Value: ");
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
     if (object->phy != NULL)
@@ -3182,9 +3301,9 @@ int obj_pppSetupToString(gxPppSetup* object, char** buff)
     }
 #else
     bb_addLogicalName(&ba, object->PHYReference);
-#endif //DLMS_IGNORE_OBJECT_POINTERS
+#endif /*DLMS_IGNORE_OBJECT_POINTERS */
     bb_addString(&ba, "\nIndex: 4 Value: [");
-    //TODO: lcpOptions
+    /*TODO: lcpOptions */
     bb_addString(&ba, "]\nIndex: 5 Value: ");
     bb_attachString(&ba, bb_toString(&object->userName));
     bb_addString(&ba, "\nIndex: 6 Value: ");
@@ -3196,11 +3315,11 @@ int obj_pppSetupToString(gxPppSetup* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_PPP_SETUP
+#endif /*DLMS_IGNORE_PPP_SETUP */
 
 #ifndef DLMS_IGNORE_PROFILE_GENERIC
 
-int obj_ProfileGenericToString(gxProfileGeneric* object, char** buff)
+int obj_ProfileGenericToString(gxProfileGeneric *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
@@ -3231,20 +3350,20 @@ int obj_ProfileGenericToString(gxProfileGeneric* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_PROFILE_GENERIC
+#endif /*DLMS_IGNORE_PROFILE_GENERIC */
 #ifndef DLMS_IGNORE_ACCOUNT
-int obj_appendReferences(gxByteBuffer* ba, gxArray* list)
+int obj_appendReferences(gxByteBuffer *ba, gxArray *list)
 {
     uint16_t pos;
     int ret = 0;
-    unsigned char* it;
+    unsigned char *it;
     for (pos = 0; pos != list->size; ++pos)
     {
 #ifdef DLMS_IGNORE_MALLOC
-        if ((ret = arr_getByIndex(list, pos, (void**)&it, 6)) != 0 ||
+        if ((ret = arr_getByIndex(list, pos, (void **)&it, 6)) != 0 ||
 #else
-        if ((ret = arr_getByIndex(list, pos, (void**)&it)) != 0 ||
-#endif //DLMS_IGNORE_MALLOC
+        if ((ret = arr_getByIndex(list, pos, (void **)&it)) != 0 ||
+#endif /*DLMS_IGNORE_MALLOC */
             (ret = hlp_appendLogicalName(ba, it)) != 0)
         {
             break;
@@ -3252,16 +3371,14 @@ int obj_appendReferences(gxByteBuffer* ba, gxArray* list)
     }
     return ret;
 }
-int obj_accountToString(gxAccount* object, char** buff)
+int obj_accountToString(gxAccount *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     if ((ret = bb_addString(&ba, "Index: 2 Value: [\n")) == 0 &&
-        (ret = bb_addIntAsString(&ba, object->paymentMode)) == 0 &&
-        (ret = bb_addString(&ba, "\n")) == 0 &&
-        (ret = bb_addIntAsString(&ba, object->accountStatus)) == 0 &&
-        (ret = bb_addString(&ba, "]")) == 0 &&
+        (ret = bb_addIntAsString(&ba, object->paymentMode)) == 0 && (ret = bb_addString(&ba, "\n")) == 0 &&
+        (ret = bb_addIntAsString(&ba, object->accountStatus)) == 0 && (ret = bb_addString(&ba, "]")) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 3 Value: ")) == 0 &&
         (ret = bb_addIntAsString(&ba, object->currentCreditInUse)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 4 Value: ")) == 0 &&
@@ -3279,9 +3396,9 @@ int obj_accountToString(gxAccount* object, char** buff)
         (ret = bb_addString(&ba, "\nIndex: 10 Value: ")) == 0 &&
         (ret = obj_appendReferences(&ba, &object->chargeReferences)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 11 Value: ")) == 0 &&
-        //bb_addIntAsString(&ba, &object->creditChargeConfigurations)) == 0 &&
+        /*bb_addIntAsString(&ba, &object->creditChargeConfigurations)) == 0 && */
         (ret = bb_addString(&ba, "\nIndex: 12 Value: ")) == 0 &&
-        //  bb_addIntAsString(&ba, object->tokenGatewayConfigurations)) == 0 &&
+        /*  bb_addIntAsString(&ba, object->tokenGatewayConfigurations)) == 0 && */
         (ret = bb_addString(&ba, "\nIndex: 13 Value: ")) == 0 &&
         (ret = time_toString(&object->accountActivationTime, &ba)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 14 Value: ")) == 0 &&
@@ -3297,17 +3414,16 @@ int obj_accountToString(gxAccount* object, char** buff)
         (ret = bb_addString(&ba, "\nIndex: 18 Value: ")) == 0 &&
         (ret = bb_addIntAsString(&ba, object->maxProvision)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 19 Value: ")) == 0 &&
-        (ret = bb_addIntAsString(&ba, object->maxProvisionPeriod)) == 0 &&
-        (ret = bb_addString(&ba, "\n")) == 0)
+        (ret = bb_addIntAsString(&ba, object->maxProvisionPeriod)) == 0 && (ret = bb_addString(&ba, "\n")) == 0)
     {
         *buff = bb_toString(&ba);
     }
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_ACCOUNT
+#endif /*DLMS_IGNORE_ACCOUNT */
 #ifndef DLMS_IGNORE_CREDIT
-int obj_creditToString(gxCredit* object, char** buff)
+int obj_creditToString(gxCredit *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -3322,7 +3438,7 @@ int obj_creditToString(gxCredit* object, char** buff)
     bb_addString(&ba, "\nIndex: 6 Value: ");
     bb_addIntAsString(&ba, object->limit);
     bb_addString(&ba, "\nIndex: 7 Value: ");
-    //    bb_addIntAsString(&ba, object->creditConfiguration);
+    /*    bb_addIntAsString(&ba, object->creditConfiguration); */
     bb_addString(&ba, "\nIndex: 8 Value: ");
     bb_addIntAsString(&ba, object->status);
     bb_addString(&ba, "\nIndex: 9 Value: ");
@@ -3336,9 +3452,9 @@ int obj_creditToString(gxCredit* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_CREDIT
+#endif /*DLMS_IGNORE_CREDIT */
 #ifndef DLMS_IGNORE_CHARGE
-int obj_chargeToString(gxCharge* object, char** buff)
+int obj_chargeToString(gxCharge *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -3349,16 +3465,16 @@ int obj_chargeToString(gxCharge* object, char** buff)
     bb_addString(&ba, "\nIndex: 4 Value: ");
     bb_addIntAsString(&ba, object->priority);
     bb_addString(&ba, "\nIndex: 5 Value: ");
-    //TODO:
-//    bb_addIntAsString(&ba, object->unitChargeActive);
+    /*TODO: */
+    /*    bb_addIntAsString(&ba, object->unitChargeActive); */
     bb_addString(&ba, "\nIndex: 6 Value: ");
-    //  bb_addIntAsString(&ba, object->unitChargePassive);
+    /*  bb_addIntAsString(&ba, object->unitChargePassive); */
     bb_addString(&ba, "\nIndex: 7 Value: ");
     time_toString(&object->unitChargeActivationTime, &ba);
     bb_addString(&ba, "\nIndex: 8 Value: ");
     bb_addIntAsString(&ba, object->period);
     bb_addString(&ba, "\nIndex: 9 Value: ");
-    //  bb_addIntAsString(&ba, object->chargeConfiguration);
+    /*  bb_addIntAsString(&ba, object->chargeConfiguration); */
     bb_addString(&ba, "\nIndex: 10 Value: ");
     time_toString(&object->lastCollectionTime, &ba);
     bb_addString(&ba, "\nIndex: 11 Value: ");
@@ -3372,13 +3488,11 @@ int obj_chargeToString(gxCharge* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_CHARGE
+#endif /*DLMS_IGNORE_CHARGE */
 #ifndef DLMS_IGNORE_TOKEN_GATEWAY
-int obj_tokenGatewayToString(
-    gxTokenGateway* object,
-    char** buff)
+int obj_tokenGatewayToString(gxTokenGateway *object, char **buff)
 {
-    char* tmp;
+    char *tmp;
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: ");
@@ -3396,13 +3510,13 @@ int obj_tokenGatewayToString(
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_TOKEN_GATEWAY
+#endif /*DLMS_IGNORE_TOKEN_GATEWAY */
 #ifndef DLMS_IGNORE_GSM_DIAGNOSTIC
-int obj_GsmDiagnosticToString(gxGsmDiagnostic* object, char** buff)
+int obj_GsmDiagnosticToString(gxGsmDiagnostic *object, char **buff)
 {
     int ret;
     uint16_t pos;
-    gxAdjacentCell* it;
+    gxAdjacentCell *it;
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: ");
@@ -3410,7 +3524,7 @@ int obj_GsmDiagnosticToString(gxGsmDiagnostic* object, char** buff)
     bb_set(&ba, object->operatorName.data, object->operatorName.size);
 #else
     bb_addString(&ba, object->operatorName);
-#endif //defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+#endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
     bb_addString(&ba, "\nIndex: 3 Value: ");
     bb_addIntAsString(&ba, object->status);
     bb_addString(&ba, "\nIndex: 4 Value: ");
@@ -3431,7 +3545,7 @@ int obj_GsmDiagnosticToString(gxGsmDiagnostic* object, char** buff)
     bb_addString(&ba, "\nIndex: 7 Value:[\n");
     for (pos = 0; pos != object->adjacentCells.size; ++pos)
     {
-        ret = arr_getByIndex(&object->adjacentCells, pos, (void**)&it);
+        ret = arr_getByIndex(&object->adjacentCells, pos, (void **)&it);
         if (ret != 0)
         {
             return ret;
@@ -3452,13 +3566,13 @@ int obj_GsmDiagnosticToString(gxGsmDiagnostic* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_GSM_DIAGNOSTIC
+#endif /*DLMS_IGNORE_GSM_DIAGNOSTIC */
 
 #ifndef DLMS_IGNORE_COMPACT_DATA
-int obj_CompactDataToString(gxCompactData* object, char** buff)
+int obj_CompactDataToString(gxCompactData *object, char **buff)
 {
     gxByteBuffer ba;
-    char* tmp;
+    char *tmp;
     BYTE_BUFFER_INIT(&ba);
     bb_addString(&ba, "Index: 2 Value: ");
     tmp = bb_toHexString(&object->buffer);
@@ -3478,10 +3592,10 @@ int obj_CompactDataToString(gxCompactData* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_COMPACT_DATA
+#endif /*DLMS_IGNORE_COMPACT_DATA */
 
 #ifndef DLMS_IGNORE_LLC_SSCS_SETUP
-int obj_LlcSscsSetupToString(gxLlcSscsSetup* object, char** buff)
+int obj_LlcSscsSetupToString(gxLlcSscsSetup *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
@@ -3496,67 +3610,85 @@ int obj_LlcSscsSetupToString(gxLlcSscsSetup* object, char** buff)
     bb_clear(&ba);
     return ret;
 }
-#endif //DLMS_IGNORE_LLC_SSCS_SETUP
+#endif /*DLMS_IGNORE_LLC_SSCS_SETUP */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS
-int obj_PrimeNbOfdmPlcPhysicalLayerCountersToString(gxPrimeNbOfdmPlcPhysicalLayerCounters* object, char** buff)
+int obj_PrimeNbOfdmPlcPhysicalLayerCountersToString(gxPrimeNbOfdmPlcPhysicalLayerCounters *object, char **buff)
 {
+    (void)object;
+    (void)buff;
     return 0;
 }
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP
-int  obj_PrimeNbOfdmPlcMacSetupToString(gxPrimeNbOfdmPlcMacSetup* object, char** buff)
+int obj_PrimeNbOfdmPlcMacSetupToString(gxPrimeNbOfdmPlcMacSetup *object, char **buff)
 {
+    (void)object;
+    (void)buff;
     return 0;
 }
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS
-int  obj_PrimeNbOfdmPlcMacFunctionalParametersToString(gxPrimeNbOfdmPlcMacFunctionalParameters* object, char** buff)
+int obj_PrimeNbOfdmPlcMacFunctionalParametersToString(gxPrimeNbOfdmPlcMacFunctionalParameters *object, char **buff)
 {
+    (void)object;
+    (void)buff;
     return 0;
 }
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS
-int  obj_PrimeNbOfdmPlcMacCountersToString(gxPrimeNbOfdmPlcMacCounters* object, char** buff)
+int obj_PrimeNbOfdmPlcMacCountersToString(gxPrimeNbOfdmPlcMacCounters *object, char **buff)
 {
+    (void)object;
+    (void)buff;
     return 0;
 }
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA
-int  obj_PrimeNbOfdmPlcMacNetworkAdministrationDataToString(gxPrimeNbOfdmPlcMacNetworkAdministrationData* object, char** buff)
+int obj_PrimeNbOfdmPlcMacNetworkAdministrationDataToString(gxPrimeNbOfdmPlcMacNetworkAdministrationData *object,
+                                                           char **buff)
 {
+    (void)object;
+    (void)buff;
     return 0;
 }
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION
-int  obj_PrimeNbOfdmPlcApplicationsIdentificationToString(gxPrimeNbOfdmPlcApplicationsIdentification* object, char** buff)
+int obj_PrimeNbOfdmPlcApplicationsIdentificationToString(gxPrimeNbOfdmPlcApplicationsIdentification *object,
+                                                         char **buff)
 {
+    (void)object;
+    (void)buff;
     return 0;
 }
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION */
 
 #ifndef DLMS_IGNORE_SCHEDULE
-int obj_scheduleToString(gxSchedule* object, char** buff)
+int obj_scheduleToString(gxSchedule *object, char **buff)
 {
+    (void)object;
+    (void)buff;
     return 0;
 }
-#endif //DLMS_IGNORE_SCHEDULE
+#endif /*DLMS_IGNORE_SCHEDULE */
 
 #ifndef DLMS_IGNORE_PARAMETER_MONITOR
 
-int obj_ParameterMonitorToString(gxParameterMonitor* object, char** buff)
+int obj_ParameterMonitorToString(gxParameterMonitor *object, char **buff)
 {
+    (void)object;
+    (void)buff;
     return 0;
 }
-#endif //DLMS_IGNORE_PARAMETER_MONITOR
+#endif /*DLMS_IGNORE_PARAMETER_MONITOR */
 
 #ifndef DLMS_IGNORE_ARBITRATOR
-int obj_ArbitratorToString(gxArbitrator* object, char** buff)
+int obj_ArbitratorToString(gxArbitrator *object, char **buff)
 {
     uint16_t pos;
     int ret = 0;
     gxByteBuffer bb;
-    gxActionItem* it;
-    bitArray* ba;
+    gxActionItem *it;
+    bitArray *ba;
     BYTE_BUFFER_INIT(&bb);
     bb_addString(&bb, "Index: 2 Value:{");
     for (pos = 0; pos != object->actions.size; ++pos)
@@ -3565,12 +3697,16 @@ int obj_ArbitratorToString(gxArbitrator* object, char** buff)
         {
             bb_addString(&bb, ", ");
         }
-        if ((ret = arr_getByIndex(&object->actions, pos, (void**)&it)) != 0)
+        if ((ret = arr_getByIndex(&object->actions, pos, (void **)&it)) != 0)
         {
             break;
         }
         bb_addString(&bb, "[");
-        hlp_appendLogicalName(&bb, it->script->base.logicalName);
+#ifdef DLMS_IGNORE_OBJECT_POINTERS
+        hlp_appendLogicalName(&bb, it->logicalName);
+#else
+        hlp_appendLogicalName(&bb, obj_getLogicalName((gxObject *)it->script));
+#endif
         bb_addString(&bb, ", ");
         bb_addIntAsString(&bb, it->scriptSelector);
         bb_addString(&bb, "]");
@@ -3583,7 +3719,7 @@ int obj_ArbitratorToString(gxArbitrator* object, char** buff)
         {
             bb_addString(&bb, ", ");
         }
-        if ((ret = arr_getByIndex(&object->permissionsTable, pos, (void**)&ba)) != 0 ||
+        if ((ret = arr_getByIndex(&object->permissionsTable, pos, (void **)&ba)) != 0 ||
             (ret = ba_toString2(&bb, ba)) != 0)
         {
             break;
@@ -3594,9 +3730,9 @@ int obj_ArbitratorToString(gxArbitrator* object, char** buff)
     bb_clear(&bb);
     return 0;
 }
-#endif //DLMS_IGNORE_ARBITRATOR
+#endif /*DLMS_IGNORE_ARBITRATOR */
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP
-int obj_Iec8802LlcType1SetupToString(gxIec8802LlcType1Setup* object, char** buff)
+int obj_Iec8802LlcType1SetupToString(gxIec8802LlcType1Setup *object, char **buff)
 {
     int ret;
     gxByteBuffer bb;
@@ -3609,9 +3745,9 @@ int obj_Iec8802LlcType1SetupToString(gxIec8802LlcType1Setup* object, char** buff
     bb_clear(&bb);
     return ret;
 }
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP */
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP
-int obj_Iec8802LlcType2SetupToString(gxIec8802LlcType2Setup* object, char** buff)
+int obj_Iec8802LlcType2SetupToString(gxIec8802LlcType2Setup *object, char **buff)
 {
     int ret;
     gxByteBuffer bb;
@@ -3626,8 +3762,7 @@ int obj_Iec8802LlcType2SetupToString(gxIec8802LlcType2Setup* object, char** buff
         (ret = bb_addIntAsString(&bb, object->maximumNumberTransmissions)) == 0 &&
         (ret = bb_addString(&bb, "\nIndex: 6 Value: ")) == 0 &&
         (ret = bb_addIntAsString(&bb, object->acknowledgementTimer)) == 0 &&
-        (ret = bb_addString(&bb, "\nIndex: 7 Value: ")) == 0 &&
-        (ret = bb_addIntAsString(&bb, object->bitTimer)) == 0 &&
+        (ret = bb_addString(&bb, "\nIndex: 7 Value: ")) == 0 && (ret = bb_addIntAsString(&bb, object->bitTimer)) == 0 &&
         (ret = bb_addString(&bb, "\nIndex: 8 Value: ")) == 0 &&
         (ret = bb_addIntAsString(&bb, object->rejectTimer)) == 0 &&
         (ret = bb_addString(&bb, "\nIndex: 9 Value: ")) == 0 &&
@@ -3638,9 +3773,9 @@ int obj_Iec8802LlcType2SetupToString(gxIec8802LlcType2Setup* object, char** buff
     bb_clear(&bb);
     return ret;
 }
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP */
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP
-int obj_Iec8802LlcType3SetupToString(gxIec8802LlcType3Setup* object, char** buff)
+int obj_Iec8802LlcType3SetupToString(gxIec8802LlcType3Setup *object, char **buff)
 {
     int ret;
     gxByteBuffer bb;
@@ -3661,9 +3796,9 @@ int obj_Iec8802LlcType3SetupToString(gxIec8802LlcType3Setup* object, char** buff
     bb_clear(&bb);
     return ret;
 }
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP */
 #ifndef DLMS_IGNORE_SFSK_ACTIVE_INITIATOR
-int obj_SFSKActiveInitiatorToString(gxSFSKActiveInitiator* object, char** buff)
+int obj_SFSKActiveInitiatorToString(gxSFSKActiveInitiator *object, char **buff)
 {
     int ret;
     gxByteBuffer bb;
@@ -3680,25 +3815,22 @@ int obj_SFSKActiveInitiatorToString(gxSFSKActiveInitiator* object, char** buff)
     bb_clear(&bb);
     return ret;
 }
-#endif //DLMS_IGNORE_SFSK_ACTIVE_INITIATOR
+#endif /*DLMS_IGNORE_SFSK_ACTIVE_INITIATOR */
 #ifndef DLMS_IGNORE_SFSK_MAC_COUNTERS
 
-
-int obj_getArrayAsString(gxByteBuffer* bb, gxArray* arr)
+int obj_getArrayAsString(gxByteBuffer *bb, gxArray *arr)
 {
     uint16_t pos;
     int ret = 0;
-    gxUint16PairUint32* it;
+    gxUint16PairUint32 *it;
     for (pos = 0; pos != arr->size; ++pos)
     {
         if (pos != 0)
         {
             bb_addString(bb, ", ");
         }
-        if ((ret = arr_getByIndex(arr, pos, (void**)&it)) != 0 ||
-            (ret = bb_addIntAsString(bb, it->first)) != 0 ||
-            (ret = bb_addString(bb, ": ")) != 0 ||
-            (ret = bb_addIntAsString(bb, it->second)) != 0)
+        if ((ret = arr_getByIndex(arr, pos, (void **)&it)) != 0 || (ret = bb_addIntAsString(bb, it->first)) != 0 ||
+            (ret = bb_addString(bb, ": ")) != 0 || (ret = bb_addIntAsString(bb, it->second)) != 0)
         {
             break;
         }
@@ -3706,7 +3838,7 @@ int obj_getArrayAsString(gxByteBuffer* bb, gxArray* arr)
     return ret;
 }
 
-int obj_FSKMacCountersToString(gxFSKMacCounters* object, char** buff)
+int obj_FSKMacCountersToString(gxFSKMacCounters *object, char **buff)
 {
     int ret;
     gxByteBuffer bb;
@@ -3739,9 +3871,9 @@ int obj_FSKMacCountersToString(gxFSKMacCounters* object, char** buff)
     bb_clear(&bb);
     return ret;
 }
-#endif //DLMS_IGNORE_SFSK_MAC_COUNTERS
+#endif /*DLMS_IGNORE_SFSK_MAC_COUNTERS */
 #ifndef DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS
-int obj_SFSKMacSynchronizationTimeoutsToString(gxSFSKMacSynchronizationTimeouts* object, char** buff)
+int obj_SFSKMacSynchronizationTimeoutsToString(gxSFSKMacSynchronizationTimeouts *object, char **buff)
 {
     int ret;
     gxByteBuffer bb;
@@ -3760,10 +3892,10 @@ int obj_SFSKMacSynchronizationTimeoutsToString(gxSFSKMacSynchronizationTimeouts*
     bb_clear(&bb);
     return ret;
 }
-#endif //DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS
+#endif /*DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS */
 #ifndef DLMS_IGNORE_SFSK_PHY_MAC_SETUP
 
-int obj_SFSKPhyMacSetUpToString(gxSFSKPhyMacSetUp* object, char** buff)
+int obj_SFSKPhyMacSetUpToString(gxSFSKPhyMacSetUp *object, char **buff)
 {
     int ret = 0;
     gxByteBuffer bb;
@@ -3779,8 +3911,7 @@ int obj_SFSKPhyMacSetUpToString(gxSFSKPhyMacSetUp* object, char** buff)
         (ret = bb_addString(&bb, "\nIndex: 6 Value: ")) == 0 &&
         (ret = bb_addIntAsString(&bb, object->searchInitiatorThreshold)) == 0 &&
         (ret = bb_addString(&bb, "\nIndex: 7 Value:[")) == 0 &&
-        (ret = bb_addIntAsString(&bb, object->markFrequency)) == 0 &&
-        (ret = bb_addString(&bb, ", ")) == 0 &&
+        (ret = bb_addIntAsString(&bb, object->markFrequency)) == 0 && (ret = bb_addString(&bb, ", ")) == 0 &&
         (ret = bb_addIntAsString(&bb, object->spaceFrequency)) == 0 &&
         (ret = bb_addString(&bb, "]\nIndex: 8 Value: ")) == 0 &&
         (ret = bb_addIntAsString(&bb, object->macAddress)) == 0 &&
@@ -3804,13 +3935,13 @@ int obj_SFSKPhyMacSetUpToString(gxSFSKPhyMacSetUp* object, char** buff)
     bb_clear(&bb);
     return ret;
 }
-#endif //DLMS_IGNORE_SFSK_PHY_MAC_SETUP
+#endif /*DLMS_IGNORE_SFSK_PHY_MAC_SETUP */
 #ifndef DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST
-int obj_SFSKReportingSystemListToString(gxSFSKReportingSystemList* object, char** buff)
+int obj_SFSKReportingSystemListToString(gxSFSKReportingSystemList *object, char **buff)
 {
     uint16_t pos;
     int ret = 0;
-    gxByteBuffer* it;
+    gxByteBuffer *it;
     gxByteBuffer bb;
     BYTE_BUFFER_INIT(&bb);
     if ((ret = bb_addString(&bb, "\nIndex: 2 Value:{")) == 0)
@@ -3821,7 +3952,7 @@ int obj_SFSKReportingSystemListToString(gxSFSKReportingSystemList* object, char*
             {
                 bb_addString(&bb, ", ");
             }
-            if ((ret = arr_getByIndex(&object->reportingSystemList, pos, (void**)&it)) != 0 ||
+            if ((ret = arr_getByIndex(&object->reportingSystemList, pos, (void **)&it)) != 0 ||
                 (ret = bb_attachString(&bb, bb_toHexString(it))) != 0)
             {
                 break;
@@ -3838,10 +3969,10 @@ int obj_SFSKReportingSystemListToString(gxSFSKReportingSystemList* object, char*
     bb_clear(&bb);
     return ret;
 }
-#endif //DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST
+#endif /*DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST */
 
 #ifndef DLMS_IGNORE_LTE_MONITORING
-int obj_lteMonitoringToString(gxLteMonitoring* object, char** buff)
+int obj_lteMonitoringToString(gxLteMonitoring *object, char **buff)
 {
     int ret = 0;
     gxByteBuffer bb;
@@ -3878,62 +4009,57 @@ int obj_lteMonitoringToString(gxLteMonitoring* object, char** buff)
     bb_clear(&bb);
     return ret;
 }
-#endif //DLMS_IGNORE_LTE_MONITORING
+#endif /*DLMS_IGNORE_LTE_MONITORING */
 
 #ifndef DLMS_IGNORE_NTP_SETUP
 
-int obj_getNtpKeys(gxByteBuffer* ba, gxArray* arr)
+int obj_getNtpKeys(gxByteBuffer *ba, gxArray *arr)
 {
     int ret = 0, pos;
 #ifdef DLMS_IGNORE_MALLOC
-    gxNtpKey* k;
+    gxNtpKey *k;
 #else
-    gxKey3* k;
-#endif //DLMS_IGNORE_MALLOC
+    gxKey3 *k;
+#endif /*DLMS_IGNORE_MALLOC */
     for (pos = 0; pos != arr->size; ++pos)
     {
         if (pos != 0)
         {
             bb_addString(ba, ", ");
         }
-        ret = arr_getByIndex(arr, pos, (void**)&k);
+        ret = arr_getByIndex(arr, pos, (void **)&k);
         if (ret != 0)
         {
             break;
         }
 #ifdef DLMS_IGNORE_MALLOC
-        if ((ret = bb_addIntAsString(ba, (uint32_t)k->id)) != 0 ||
-            (ret = bb_set2(ba, k->key, 0, k->size)) != 0)
+        if ((ret = bb_addIntAsString(ba, (uint32_t)k->id)) != 0 || (ret = bb_set2(ba, k->key, 0, k->size)) != 0)
         {
             break;
         }
 #else
-        if ((ret = bb_addIntAsString(ba, k->key)) != 0 ||
-            (ret = bb_addString(ba, ", ")) != 0 ||
-            (ret = bb_set(ba, ((gxByteBuffer*)k->value)->data, bb_size((gxByteBuffer*)k->value))) != 0)
+        if ((ret = bb_addIntAsString(ba, k->key)) != 0 || (ret = bb_addString(ba, ", ")) != 0 ||
+            (ret = bb_set(ba, ((gxByteBuffer *)k->value)->data, bb_size((gxByteBuffer *)k->value))) != 0)
         {
             break;
         }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
     return ret;
 }
 
-int obj_NtpSetupToString(gxNtpSetup* object, char** buff)
+int obj_NtpSetupToString(gxNtpSetup *object, char **buff)
 {
     int ret;
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
-    if ((ret = bb_addString(&ba, "Index: 2 Value: ")) == 0 &&
-        (ret = bb_addIntAsString(&ba, object->activated)) == 0 &&
+    if ((ret = bb_addString(&ba, "Index: 2 Value: ")) == 0 && (ret = bb_addIntAsString(&ba, object->activated)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 3 Value: ")) == 0 &&
         (ret = bb_set(&ba, object->serverAddress.data, object->serverAddress.size)) == 0 &&
-        (ret = bb_addString(&ba, "\nIndex: 4 Value: ")) == 0 &&
-        (ret = bb_addIntAsString(&ba, object->port)) == 0 &&
+        (ret = bb_addString(&ba, "\nIndex: 4 Value: ")) == 0 && (ret = bb_addIntAsString(&ba, object->port)) == 0 &&
         (ret = bb_addString(&ba, "\nIndex: 5 Value: ")) == 0 &&
         (ret = bb_addIntAsString(&ba, object->authentication)) == 0 &&
-        (ret = bb_addString(&ba, "\nIndex: 6 Value:[ ")) == 0 &&
-        (ret = obj_getNtpKeys(&ba, &object->keys)) == 0 &&
+        (ret = bb_addString(&ba, "\nIndex: 6 Value:[ ")) == 0 && (ret = obj_getNtpKeys(&ba, &object->keys)) == 0 &&
         (ret = bb_addString(&ba, "]\nIndex: 7 Value: ")) == 0 &&
         (ret = bb_set(&ba, object->clientKey.data, object->clientKey.size)) == 0 &&
         (ret = bb_addString(&ba, "\n")) == 0)
@@ -3943,10 +4069,10 @@ int obj_NtpSetupToString(gxNtpSetup* object, char** buff)
     bb_clear(&ba);
     return 0;
 }
-#endif //DLMS_IGNORE_NTP_SETUP
+#endif /*DLMS_IGNORE_NTP_SETUP */
 
 #ifdef DLMS_ITALIAN_STANDARD
-int obj_TariffPlanToString(gxTariffPlan* object, char** buff)
+int obj_TariffPlanToString(gxTariffPlan *object, char **buff)
 {
     gxByteBuffer ba;
     BYTE_BUFFER_INIT(&ba);
@@ -3961,436 +4087,2734 @@ int obj_TariffPlanToString(gxTariffPlan* object, char** buff)
     bb_clear(&ba);
     return DLMS_ERROR_CODE_OK;
 }
-#endif //DLMS_ITALIAN_STANDARD
+#endif /*DLMS_ITALIAN_STANDARD */
 
-int obj_toString(gxObject* object, char** buff)
+#include "../include/gxget.h"
+#ifndef DLMS_IGNORE_COAP_SETUP
+int obj_coAPSetupToString(gxCoAPSetup *object, char **buff)
+{
+    gxByteBuffer ba, encoded;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&ba);
+    BYTE_BUFFER_INIT(&encoded);
+    ve_init(&e);
+    e.target = (gxObject *)object;
+    e.byteArray = 1;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &encoded;
+    for (index = 2; index <= 13 && ret == 0; ++index)
+    {
+        e.index = index;
+        bb_clear(&encoded);
+        if ((ret = cosem_getCoAPSetup(&e)) == 0)
+        {
+            char *hex = bb_toHexString(&encoded);
+            if (hex == NULL)
+            {
+                ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            }
+            else
+            {
+                ret = bb_addString(&ba, hex);
+                gxfree(hex);
+                if (ret == 0)
+                {
+                    ret = bb_addString(&ba, "\n");
+                }
+            }
+        }
+    }
+    bb_clear(&encoded);
+    if (ret == 0)
+    {
+        *buff = bb_toString(&ba);
+    }
+    bb_clear(&ba);
+    return ret;
+}
+
+#endif
+#ifndef DLMS_IGNORE_COAP_DIAGNOSTIC
+int obj_coAPDiagnosticToString(gxCoAPDiagnostic *object, char **buff)
+{
+    gxByteBuffer ba, encoded;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&ba);
+    BYTE_BUFFER_INIT(&encoded);
+    ve_init(&e);
+    e.target = (gxObject *)object;
+    e.byteArray = 1;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &encoded;
+    for (index = 2; index <= 5 && ret == 0; ++index)
+    {
+        e.index = index;
+        bb_clear(&encoded);
+        if ((ret = cosem_getCoAPDiagnostic(&e)) == 0)
+        {
+            char *hex = bb_toHexString(&encoded);
+            if (hex == NULL)
+            {
+                ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            }
+            else
+            {
+                ret = bb_addString(&ba, hex);
+                gxfree(hex);
+                if (ret == 0)
+                {
+                    ret = bb_addString(&ba, "\n");
+                }
+            }
+        }
+    }
+    bb_clear(&encoded);
+    if (ret == 0)
+    {
+        *buff = bb_toString(&ba);
+    }
+    bb_clear(&ba);
+    return ret;
+}
+
+#endif
+#ifndef DLMS_IGNORE_SMTP_SETUP
+int obj_smtpSetupToString(gxSmtpSetup *object, char **buff)
+{
+    gxByteBuffer ba, encoded;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&ba);
+    BYTE_BUFFER_INIT(&encoded);
+    ve_init(&e);
+    e.target = (gxObject *)object;
+    e.byteArray = 1;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &encoded;
+    for (index = 2; index <= 6 && ret == 0; ++index)
+    {
+        e.index = index;
+        bb_clear(&encoded);
+        if ((ret = cosem_getSmtpSetup(&e)) == 0)
+        {
+            char *hex = bb_toHexString(&encoded);
+            if (hex == NULL)
+            {
+                ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            }
+            else
+            {
+                ret = bb_addString(&ba, hex);
+                gxfree(hex);
+                if (ret == 0)
+                {
+                    ret = bb_addString(&ba, "\n");
+                }
+            }
+        }
+    }
+    bb_clear(&encoded);
+    if (ret == 0)
+    {
+        *buff = bb_toString(&ba);
+    }
+    bb_clear(&ba);
+    return ret;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_MEASUREMENT_DATA_MONITORING
+static int obj_MeasurementDataMonitoringToString(gxMeasurementDataMonitoring *object, char **buff)
+{
+    gxValueEventArg e;
+    gxByteBuffer wire, text;
+    dlmsVARIANT value;
+    gxDataInfo info;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&wire);
+    BYTE_BUFFER_INIT(&text);
+    ve_init(&e);
+    e.target = (gxObject *)object;
+    for (index = 2; index <= 9; ++index)
+    {
+        bb_empty(&wire);
+        e.index = index;
+        e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+        e.value.byteArr = &wire;
+        var_init(&value);
+        di_init(&info);
+        if ((ret = cosem_getMeasurementDataMonitoring(&e)) == 0)
+        {
+            ret = dlms_getData(&wire, &info, &value);
+        }
+        if (ret == 0)
+        {
+            ret = bb_addString(&text, "Index: ");
+        }
+        if (ret == 0)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (ret == 0)
+        {
+            ret = bb_addString(&text, " Value: ");
+        }
+        if (ret == 0)
+        {
+            ret = var_toString(&value, &text);
+        }
+        if (ret == 0)
+        {
+            ret = bb_addString(&text, "\n");
+        }
+        var_clear(&value);
+        if (ret != 0)
+        {
+            break;
+        }
+    }
+    if (ret == 0)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&wire);
+    bb_clear(&text);
+    return ret;
+}
+
+#endif /*DLMS_IGNORE_MEASUREMENT_DATA_MONITORING */
+#ifndef DLMS_IGNORE_SENSOR_MANAGER
+static int obj_SensorManagerToString(gxSensorManager *object, char **buff)
+{
+    gxValueEventArg e;
+    gxByteBuffer wire, text;
+    dlmsVARIANT value;
+    gxDataInfo info;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&wire);
+    BYTE_BUFFER_INIT(&text);
+    ve_init(&e);
+    e.target = (gxObject *)object;
+    for (index = 2; index <= 15; ++index)
+    {
+        bb_empty(&wire);
+        e.index = index;
+        e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+        e.value.byteArr = &wire;
+        var_init(&value);
+        di_init(&info);
+        if ((ret = cosem_getSensorManager(&e)) == 0)
+        {
+            ret = dlms_getData(&wire, &info, &value);
+        }
+        if (ret == 0)
+        {
+            ret = bb_addString(&text, "Index: ");
+        }
+        if (ret == 0)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (ret == 0)
+        {
+            ret = bb_addString(&text, " Value: ");
+        }
+        if (ret == 0)
+        {
+            ret = var_toString(&value, &text);
+        }
+        if (ret == 0)
+        {
+            ret = bb_addString(&text, "\n");
+        }
+        var_clear(&value);
+        if (ret != 0)
+        {
+            break;
+        }
+    }
+    if (ret == 0)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&wire);
+    bb_clear(&text);
+    return ret;
+}
+
+#endif /*DLMS_IGNORE_SENSOR_MANAGER */
+#ifndef DLMS_IGNORE_IEC_62055_41_ATTRIBUTES
+static int obj_IEC6205541AttributesToString(gxIEC6205541Attributes *object, char **buff)
+{
+    gxValueEventArg e;
+    gxByteBuffer wire, text;
+    dlmsVARIANT value;
+    gxDataInfo info;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&wire);
+    BYTE_BUFFER_INIT(&text);
+    ve_init(&e);
+    e.target = (gxObject *)object;
+    for (index = 2; index <= 12; ++index)
+    {
+        bb_empty(&wire);
+        e.index = index;
+        e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+        e.value.byteArr = &wire;
+        var_init(&value);
+        di_init(&info);
+        if ((ret = cosem_getIEC6205541Attributes(&e)) == 0)
+        {
+            ret = dlms_getData(&wire, &info, &value);
+        }
+        if (ret == 0)
+        {
+            ret = bb_addString(&text, "Index: ");
+        }
+        if (ret == 0)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (ret == 0)
+        {
+            ret = bb_addString(&text, " Value: ");
+        }
+        if (ret == 0)
+        {
+            ret = var_toString(&value, &text);
+        }
+        if (ret == 0)
+        {
+            ret = bb_addString(&text, "\n");
+        }
+        var_clear(&value);
+        if (ret != 0)
+        {
+            break;
+        }
+    }
+    if (ret == 0)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&wire);
+    bb_clear(&text);
+    return ret;
+}
+
+#endif /*DLMS_IGNORE_IEC_62055_41_ATTRIBUTES */
+#ifndef DLMS_IGNORE_ATTESTATION
+static int obj_AttestationToString(gxAttestation *object, char **buff)
+{
+    gxValueEventArg e;
+    gxByteBuffer wire, text;
+    dlmsVARIANT value;
+    gxDataInfo info;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&wire);
+    BYTE_BUFFER_INIT(&text);
+    ve_init(&e);
+    e.target = (gxObject *)object;
+    for (index = 2; index <= 4; ++index)
+    {
+        bb_empty(&wire);
+        e.index = index;
+        e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+        e.value.byteArr = &wire;
+        var_init(&value);
+        di_init(&info);
+        if ((ret = cosem_getAttestation(&e)) == 0)
+        {
+            ret = dlms_getData(&wire, &info, &value);
+        }
+        if (ret == 0)
+        {
+            ret = bb_addString(&text, "Index: ");
+        }
+        if (ret == 0)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (ret == 0)
+        {
+            ret = bb_addString(&text, " Value: ");
+        }
+        if (ret == 0)
+        {
+            ret = var_toString(&value, &text);
+        }
+        if (ret == 0)
+        {
+            ret = bb_addString(&text, "\n");
+        }
+        var_clear(&value);
+        if (ret != 0)
+        {
+            break;
+        }
+    }
+    if (ret == 0)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&wire);
+    bb_clear(&text);
+    return ret;
+}
+
+#endif /*DLMS_IGNORE_ATTESTATION */
+
+#if !defined(DLMS_IGNORE_ISO_IEC_14908_IDENTIFICATION) || !defined(DLMS_IGNORE_ISO_IEC_14908_PROTOCOL_SETUP) ||        \
+    !defined(DLMS_IGNORE_ISO_IEC_14908_STATUS) || !defined(DLMS_IGNORE_ISO_IEC_14908_DIAGNOSTIC) ||                    \
+    !defined(DLMS_IGNORE_HS_PLC_MAC_SETUP) || !defined(DLMS_IGNORE_HS_PLC_CPAS_SETUP) ||                               \
+    !defined(DLMS_IGNORE_HS_PLC_IP_SSAS_SETUP) || !defined(DLMS_IGNORE_HS_PLC_HDLC_SSAS_SETUP) ||                      \
+    !defined(DLMS_IGNORE_G3_PLC_HYBRID_RF_MAC_LAYER_COUNTERS) || !defined(DLMS_IGNORE_G3_PLC_HYBRID_RF_MAC_SETUP) ||   \
+    !defined(DLMS_IGNORE_G3_PLC_HYBRID_6LOWPAN_ADAPTATION_LAYER_SETUP)
+#include "../include/gxget.h"
+static int plc_addHex(gxByteBuffer *bb, unsigned char *data, uint32_t count)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    uint32_t pos;
+    int ret = 0;
+    for (pos = 0; !ret && pos < count; ++pos)
+    {
+        ret = bb_setUInt8(bb, digits[data[pos] >> 4]);
+        if (!ret)
+        {
+            ret = bb_setUInt8(bb, digits[data[pos] & 15]);
+        }
+    }
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_IDENTIFICATION
+int obj_IsoIec14908IdentificationToString(gxIsoIec14908Identification *object, char **buff)
+{
+    gxByteBuffer text, value;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&value);
+    ve_init(&e);
+    e.target = &object->base;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &value;
+    for (index = 2; !ret && index <= (6); ++index)
+    {
+        e.index = index;
+        bb_empty(&value);
+        ret = cosem_getIsoIec14908Identification(&e);
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: "));
+        }
+        if (!ret)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM(" Value: "));
+        }
+        if (!ret)
+        {
+            ret = plc_addHex(&text, value.data, value.size);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+        }
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    e.value.vt = DLMS_DATA_TYPE_NONE;
+    ve_clear(&e);
+    bb_clear(&value);
+    bb_clear(&text);
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_PROTOCOL_SETUP
+int obj_IsoIec14908ProtocolSetupToString(gxIsoIec14908ProtocolSetup *object, char **buff)
+{
+    gxByteBuffer text, value;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&value);
+    ve_init(&e);
+    e.target = &object->base;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &value;
+    for (index = 2; !ret && index <= (2); ++index)
+    {
+        e.index = index;
+        bb_empty(&value);
+        ret = cosem_getIsoIec14908ProtocolSetup(&e);
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: "));
+        }
+        if (!ret)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM(" Value: "));
+        }
+        if (!ret)
+        {
+            ret = plc_addHex(&text, value.data, value.size);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+        }
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    e.value.vt = DLMS_DATA_TYPE_NONE;
+    ve_clear(&e);
+    bb_clear(&value);
+    bb_clear(&text);
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_STATUS
+int obj_IsoIec14908StatusToString(gxIsoIec14908Status *object, char **buff)
+{
+    gxByteBuffer text, value;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&value);
+    ve_init(&e);
+    e.target = &object->base;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &value;
+    for (index = 2; !ret && index <= (11); ++index)
+    {
+        e.index = index;
+        bb_empty(&value);
+        ret = cosem_getIsoIec14908Status(&e);
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: "));
+        }
+        if (!ret)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM(" Value: "));
+        }
+        if (!ret)
+        {
+            ret = plc_addHex(&text, value.data, value.size);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+        }
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    e.value.vt = DLMS_DATA_TYPE_NONE;
+    ve_clear(&e);
+    bb_clear(&value);
+    bb_clear(&text);
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_DIAGNOSTIC
+int obj_IsoIec14908DiagnosticToString(gxIsoIec14908Diagnostic *object, char **buff)
+{
+    gxByteBuffer text, value;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&value);
+    ve_init(&e);
+    e.target = &object->base;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &value;
+    for (index = 2; !ret && index <= (9); ++index)
+    {
+        e.index = index;
+        bb_empty(&value);
+        ret = cosem_getIsoIec14908Diagnostic(&e);
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: "));
+        }
+        if (!ret)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM(" Value: "));
+        }
+        if (!ret)
+        {
+            ret = plc_addHex(&text, value.data, value.size);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+        }
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    e.value.vt = DLMS_DATA_TYPE_NONE;
+    ve_clear(&e);
+    bb_clear(&value);
+    bb_clear(&text);
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_MAC_SETUP
+int obj_HsplcMacSetupToString(gxHsplcMacSetup *object, char **buff)
+{
+    gxByteBuffer text, value;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&value);
+    ve_init(&e);
+    e.target = &object->base;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &value;
+    for (index = 2; !ret && index <= (9); ++index)
+    {
+        e.index = index;
+        bb_empty(&value);
+        ret = cosem_getHsplcMacSetup(&e);
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: "));
+        }
+        if (!ret)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM(" Value: "));
+        }
+        if (!ret)
+        {
+            ret = plc_addHex(&text, value.data, value.size);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+        }
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    e.value.vt = DLMS_DATA_TYPE_NONE;
+    ve_clear(&e);
+    bb_clear(&value);
+    bb_clear(&text);
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_CPAS_SETUP
+int obj_HsplcCpasSetupToString(gxHsplcCpasSetup *object, char **buff)
+{
+    gxByteBuffer text, value;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&value);
+    ve_init(&e);
+    e.target = &object->base;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &value;
+    for (index = 2; !ret && index <= (4); ++index)
+    {
+        e.index = index;
+        bb_empty(&value);
+        ret = cosem_getHsplcCpasSetup(&e);
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: "));
+        }
+        if (!ret)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM(" Value: "));
+        }
+        if (!ret)
+        {
+            ret = plc_addHex(&text, value.data, value.size);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+        }
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    e.value.vt = DLMS_DATA_TYPE_NONE;
+    ve_clear(&e);
+    bb_clear(&value);
+    bb_clear(&text);
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_IP_SSAS_SETUP
+int obj_HsplcIpSsasSetupToString(gxHsplcIpSsasSetup *object, char **buff)
+{
+    gxByteBuffer text, value;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&value);
+    ve_init(&e);
+    e.target = &object->base;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &value;
+    for (index = 2; !ret && index <= (3); ++index)
+    {
+        e.index = index;
+        bb_empty(&value);
+        ret = cosem_getHsplcIpSsasSetup(&e);
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: "));
+        }
+        if (!ret)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM(" Value: "));
+        }
+        if (!ret)
+        {
+            ret = plc_addHex(&text, value.data, value.size);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+        }
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    e.value.vt = DLMS_DATA_TYPE_NONE;
+    ve_clear(&e);
+    bb_clear(&value);
+    bb_clear(&text);
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_HDLC_SSAS_SETUP
+int obj_HsplcHdlcSsasSetupToString(gxHsplcHdlcSsasSetup *object, char **buff)
+{
+    gxByteBuffer text, value;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&value);
+    ve_init(&e);
+    e.target = &object->base;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &value;
+    for (index = 2; !ret && index <= (2); ++index)
+    {
+        e.index = index;
+        bb_empty(&value);
+        ret = cosem_getHsplcHdlcSsasSetup(&e);
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: "));
+        }
+        if (!ret)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM(" Value: "));
+        }
+        if (!ret)
+        {
+            ret = plc_addHex(&text, value.data, value.size);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+        }
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    e.value.vt = DLMS_DATA_TYPE_NONE;
+    ve_clear(&e);
+    bb_clear(&value);
+    bb_clear(&text);
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_RF_MAC_LAYER_COUNTERS
+int obj_G3PlcHybridRfMacLayerCountersToString(gxG3PlcHybridRfMacLayerCounters *object, char **buff)
+{
+    gxByteBuffer text, value;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&value);
+    ve_init(&e);
+    e.target = &object->base;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &value;
+    for (index = 2; !ret && index <= (9); ++index)
+    {
+        e.index = index;
+        bb_empty(&value);
+        ret = cosem_getG3PlcHybridRfMacLayerCounters(&e);
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: "));
+        }
+        if (!ret)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM(" Value: "));
+        }
+        if (!ret)
+        {
+            ret = plc_addHex(&text, value.data, value.size);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+        }
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    e.value.vt = DLMS_DATA_TYPE_NONE;
+    ve_clear(&e);
+    bb_clear(&value);
+    bb_clear(&text);
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_RF_MAC_SETUP
+int obj_G3PlcHybridRfMacSetupToString(gxG3PlcHybridRfMacSetup *object, char **buff)
+{
+    gxByteBuffer text, value;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&value);
+    ve_init(&e);
+    e.target = &object->base;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &value;
+    for (index = 2; !ret && index <= (object->base.version == 0 ? 15 : 38); ++index)
+    {
+        e.index = index;
+        bb_empty(&value);
+        ret = cosem_getG3PlcHybridRfMacSetup(&e);
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: "));
+        }
+        if (!ret)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM(" Value: "));
+        }
+        if (!ret)
+        {
+            ret = plc_addHex(&text, value.data, value.size);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+        }
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    e.value.vt = DLMS_DATA_TYPE_NONE;
+    ve_clear(&e);
+    bb_clear(&value);
+    bb_clear(&text);
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_6LOWPAN_ADAPTATION_LAYER_SETUP
+int obj_G3PlcHybrid6LoWPANAdaptationLayerSetupToString(gxG3PlcHybrid6LoWPANAdaptationLayerSetup *object, char **buff)
+{
+    gxByteBuffer text, value;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&value);
+    ve_init(&e);
+    e.target = &object->base;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &value;
+    for (index = 2; !ret && index <= (object->base.version == 0 ? 7 : 19); ++index)
+    {
+        e.index = index;
+        bb_empty(&value);
+        ret = cosem_getG3PlcHybrid6LoWPANAdaptationLayerSetup(&e);
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: "));
+        }
+        if (!ret)
+        {
+            ret = bb_addIntAsString(&text, index);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM(" Value: "));
+        }
+        if (!ret)
+        {
+            ret = plc_addHex(&text, value.data, value.size);
+        }
+        if (!ret)
+        {
+            ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+        }
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    e.value.vt = DLMS_DATA_TYPE_NONE;
+    ve_clear(&e);
+    bb_clear(&value);
+    bb_clear(&text);
+    return ret;
+}
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+int gxnet_stringWiSunSetup(gxWiSunSetup *object, char **value)
+{
+    gxByteBuffer text, encoded;
+    unsigned char index;
+    int ret = 0;
+    char *hex;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&encoded);
+    *value = NULL;
+    for (index = 2; index <= 15; ++index)
+    {
+        bb_empty(&encoded);
+        if ((ret = gxnet_getWiSunSetup(object, index, &encoded)) != 0)
+        {
+            break;
+        }
+        if ((ret = bb_addString(&text, "Index: ")) != 0 || (ret = bb_addIntAsString(&text, index)) != 0 ||
+            (ret = bb_addString(&text, " Value (AXDR): ")) != 0)
+        {
+            break;
+        }
+        hex = bb_toHexString(&encoded);
+        if (hex == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            break;
+        }
+        ret = bb_addString(&text, hex);
+        gxfree(hex);
+        if (ret != 0 || (ret = bb_addString(&text, "\n")) != 0)
+        {
+            break;
+        }
+    }
+    if (ret == 0)
+    {
+        *value = bb_toString(&text);
+        if (*value == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&encoded);
+    bb_clear(&text);
+    return ret;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+int gxnet_stringWiSunDiagnostic(gxWiSunDiagnostic *object, char **value)
+{
+    gxByteBuffer text, encoded;
+    unsigned char index;
+    int ret = 0;
+    char *hex;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&encoded);
+    *value = NULL;
+    for (index = 2; index <= 6; ++index)
+    {
+        bb_empty(&encoded);
+        if ((ret = gxnet_getWiSunDiagnostic(object, index, &encoded)) != 0)
+        {
+            break;
+        }
+        if ((ret = bb_addString(&text, "Index: ")) != 0 || (ret = bb_addIntAsString(&text, index)) != 0 ||
+            (ret = bb_addString(&text, " Value (AXDR): ")) != 0)
+        {
+            break;
+        }
+        hex = bb_toHexString(&encoded);
+        if (hex == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            break;
+        }
+        ret = bb_addString(&text, hex);
+        gxfree(hex);
+        if (ret != 0 || (ret = bb_addString(&text, "\n")) != 0)
+        {
+            break;
+        }
+    }
+    if (ret == 0)
+    {
+        *value = bb_toString(&text);
+        if (*value == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&encoded);
+    bb_clear(&text);
+    return ret;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_RPL_DIAGNOSTIC
+int gxnet_stringRplDiagnostic(gxRplDiagnostic *object, char **value)
+{
+    gxByteBuffer text, encoded;
+    unsigned char index;
+    int ret = 0;
+    char *hex;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&encoded);
+    *value = NULL;
+    for (index = 2; index <= 9; ++index)
+    {
+        bb_empty(&encoded);
+        if ((ret = gxnet_getRplDiagnostic(object, index, &encoded)) != 0)
+        {
+            break;
+        }
+        if ((ret = bb_addString(&text, "Index: ")) != 0 || (ret = bb_addIntAsString(&text, index)) != 0 ||
+            (ret = bb_addString(&text, " Value (AXDR): ")) != 0)
+        {
+            break;
+        }
+        hex = bb_toHexString(&encoded);
+        if (hex == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            break;
+        }
+        ret = bb_addString(&text, hex);
+        gxfree(hex);
+        if (ret != 0 || (ret = bb_addString(&text, "\n")) != 0)
+        {
+            break;
+        }
+    }
+    if (ret == 0)
+    {
+        *value = bb_toString(&text);
+        if (*value == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&encoded);
+    bb_clear(&text);
+    return ret;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_MPL_DIAGNOSTIC
+int gxnet_stringMplDiagnostic(gxMplDiagnostic *object, char **value)
+{
+    gxByteBuffer text, encoded;
+    unsigned char index;
+    int ret = 0;
+    char *hex;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&encoded);
+    *value = NULL;
+    for (index = 2; index <= 13; ++index)
+    {
+        bb_empty(&encoded);
+        if ((ret = gxnet_getMplDiagnostic(object, index, &encoded)) != 0)
+        {
+            break;
+        }
+        if ((ret = bb_addString(&text, "Index: ")) != 0 || (ret = bb_addIntAsString(&text, index)) != 0 ||
+            (ret = bb_addString(&text, " Value (AXDR): ")) != 0)
+        {
+            break;
+        }
+        hex = bb_toHexString(&encoded);
+        if (hex == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            break;
+        }
+        ret = bb_addString(&text, hex);
+        gxfree(hex);
+        if (ret != 0 || (ret = bb_addString(&text, "\n")) != 0)
+        {
+            break;
+        }
+    }
+    if (ret == 0)
+    {
+        *value = bb_toString(&text);
+        if (*value == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&encoded);
+    bb_clear(&text);
+    return ret;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_ZIG_BEE_TUNNEL_SETUP
+int gxnet_stringZigBeeTunnelSetup(gxZigBeeTunnelSetup *object, char **value)
+{
+    gxByteBuffer text, encoded;
+    unsigned char index;
+    int ret = 0;
+    char *hex;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&encoded);
+    *value = NULL;
+    for (index = 2; index <= 5; ++index)
+    {
+        bb_empty(&encoded);
+        if ((ret = gxnet_getZigBeeTunnelSetup(object, index, &encoded)) != 0)
+        {
+            break;
+        }
+        if ((ret = bb_addString(&text, "Index: ")) != 0 || (ret = bb_addIntAsString(&text, index)) != 0 ||
+            (ret = bb_addString(&text, " Value (AXDR): ")) != 0)
+        {
+            break;
+        }
+        hex = bb_toHexString(&encoded);
+        if (hex == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            break;
+        }
+        ret = bb_addString(&text, hex);
+        gxfree(hex);
+        if (ret != 0 || (ret = bb_addString(&text, "\n")) != 0)
+        {
+            break;
+        }
+    }
+    if (ret == 0)
+    {
+        *value = bb_toString(&text);
+        if (*value == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&encoded);
+    bb_clear(&text);
+    return ret;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+int gxnet_stringSchcLpwanSetup(gxSchcLpwanSetup *object, char **value)
+{
+    gxByteBuffer text, encoded;
+    unsigned char index;
+    int ret = 0;
+    char *hex;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&encoded);
+    *value = NULL;
+    for (index = 2; index <= 4; ++index)
+    {
+        bb_empty(&encoded);
+        if ((ret = gxnet_getSchcLpwanSetup(object, index, &encoded)) != 0)
+        {
+            break;
+        }
+        if ((ret = bb_addString(&text, "Index: ")) != 0 || (ret = bb_addIntAsString(&text, index)) != 0 ||
+            (ret = bb_addString(&text, " Value (AXDR): ")) != 0)
+        {
+            break;
+        }
+        hex = bb_toHexString(&encoded);
+        if (hex == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            break;
+        }
+        ret = bb_addString(&text, hex);
+        gxfree(hex);
+        if (ret != 0 || (ret = bb_addString(&text, "\n")) != 0)
+        {
+            break;
+        }
+    }
+    if (ret == 0)
+    {
+        *value = bb_toString(&text);
+        if (*value == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&encoded);
+    bb_clear(&text);
+    return ret;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_DIAGNOSTIC
+int gxnet_stringSchcLpwanDiagnostic(gxSchcLpwanDiagnostic *object, char **value)
+{
+    gxByteBuffer text, encoded;
+    unsigned char index;
+    int ret = 0;
+    char *hex;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&encoded);
+    *value = NULL;
+    for (index = 2; index <= 7; ++index)
+    {
+        bb_empty(&encoded);
+        if ((ret = gxnet_getSchcLpwanDiagnostic(object, index, &encoded)) != 0)
+        {
+            break;
+        }
+        if ((ret = bb_addString(&text, "Index: ")) != 0 || (ret = bb_addIntAsString(&text, index)) != 0 ||
+            (ret = bb_addString(&text, " Value (AXDR): ")) != 0)
+        {
+            break;
+        }
+        hex = bb_toHexString(&encoded);
+        if (hex == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            break;
+        }
+        ret = bb_addString(&text, hex);
+        gxfree(hex);
+        if (ret != 0 || (ret = bb_addString(&text, "\n")) != 0)
+        {
+            break;
+        }
+    }
+    if (ret == 0)
+    {
+        *value = bb_toString(&text);
+        if (*value == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&encoded);
+    bb_clear(&text);
+    return ret;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_SETUP
+int gxnet_stringLoRaWanSetup(gxLoRaWanSetup *object, char **value)
+{
+    gxByteBuffer text, encoded;
+    unsigned char index;
+    int ret = 0;
+    char *hex;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&encoded);
+    *value = NULL;
+    for (index = 2; index <= 11; ++index)
+    {
+        bb_empty(&encoded);
+        if ((ret = gxnet_getLoRaWanSetup(object, index, &encoded)) != 0)
+        {
+            break;
+        }
+        if ((ret = bb_addString(&text, "Index: ")) != 0 || (ret = bb_addIntAsString(&text, index)) != 0 ||
+            (ret = bb_addString(&text, " Value (AXDR): ")) != 0)
+        {
+            break;
+        }
+        hex = bb_toHexString(&encoded);
+        if (hex == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            break;
+        }
+        ret = bb_addString(&text, hex);
+        gxfree(hex);
+        if (ret != 0 || (ret = bb_addString(&text, "\n")) != 0)
+        {
+            break;
+        }
+    }
+    if (ret == 0)
+    {
+        *value = bb_toString(&text);
+        if (*value == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&encoded);
+    bb_clear(&text);
+    return ret;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_DIAGNOSTIC
+int gxnet_stringLoRaWanDiagnostic(gxLoRaWanDiagnostic *object, char **value)
+{
+    gxByteBuffer text, encoded;
+    unsigned char index;
+    int ret = 0;
+    char *hex;
+    BYTE_BUFFER_INIT(&text);
+    BYTE_BUFFER_INIT(&encoded);
+    *value = NULL;
+    for (index = 2; index <= 14; ++index)
+    {
+        bb_empty(&encoded);
+        if ((ret = gxnet_getLoRaWanDiagnostic(object, index, &encoded)) != 0)
+        {
+            break;
+        }
+        if ((ret = bb_addString(&text, "Index: ")) != 0 || (ret = bb_addIntAsString(&text, index)) != 0 ||
+            (ret = bb_addString(&text, " Value (AXDR): ")) != 0)
+        {
+            break;
+        }
+        hex = bb_toHexString(&encoded);
+        if (hex == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            break;
+        }
+        ret = bb_addString(&text, hex);
+        gxfree(hex);
+        if (ret != 0 || (ret = bb_addString(&text, "\n")) != 0)
+        {
+            break;
+        }
+    }
+    if (ret == 0)
+    {
+        *value = bb_toString(&text);
+        if (*value == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&encoded);
+    bb_clear(&text);
+    return ret;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_ZIG_BEE_SAS_STARTUP
+int obj_ZigBeeSasStartupToString(gxZigBeeSasStartup *object, char **buff)
+{
+    gxByteBuffer text;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 2 ShortAddress: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->shortAddress);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 3 ExtendedPanId: "));
+    }
+    {
+        uint32_t pos;
+        static const char digits[] = "0123456789ABCDEF";
+        for (pos = 0; !ret && pos < object->extendedPanId.size; ++pos)
+        {
+            unsigned char ch = object->extendedPanId.data[pos];
+            ret = bb_setUInt8(&text, digits[ch >> 4]);
+            if (!ret)
+            {
+                ret = bb_setUInt8(&text, digits[ch & 15]);
+            }
+        }
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 4 PanId: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->panId);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 5 ChannelMask: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->channelMask);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 6 ProtocolVersion: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->protocolVersion);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 7 StackProfile: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->stackProfile);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 8 StartUpControl: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->startUpControl);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 9 TrustCenterAddress: "));
+    }
+    {
+        uint32_t pos;
+        static const char digits[] = "0123456789ABCDEF";
+        for (pos = 0; !ret && pos < object->trustCenterAddress.size; ++pos)
+        {
+            unsigned char ch = object->trustCenterAddress.data[pos];
+            ret = bb_setUInt8(&text, digits[ch >> 4]);
+            if (!ret)
+            {
+                ret = bb_setUInt8(&text, digits[ch & 15]);
+            }
+        }
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 10 LinkKey: "));
+    }
+    {
+        uint32_t pos;
+        static const char digits[] = "0123456789ABCDEF";
+        for (pos = 0; !ret && pos < object->linkKey.size; ++pos)
+        {
+            unsigned char ch = object->linkKey.data[pos];
+            ret = bb_setUInt8(&text, digits[ch >> 4]);
+            if (!ret)
+            {
+                ret = bb_setUInt8(&text, digits[ch & 15]);
+            }
+        }
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 11 NetworkKey: "));
+    }
+    {
+        uint32_t pos;
+        static const char digits[] = "0123456789ABCDEF";
+        for (pos = 0; !ret && pos < object->networkKey.size; ++pos)
+        {
+            unsigned char ch = object->networkKey.data[pos];
+            ret = bb_setUInt8(&text, digits[ch >> 4]);
+            if (!ret)
+            {
+                ret = bb_setUInt8(&text, digits[ch & 15]);
+            }
+        }
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 12 UseInsecureJoin: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->useInsecureJoin);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&text);
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_ZIG_BEE_SAS_JOIN
+int obj_ZigBeeSasJoinToString(gxZigBeeSasJoin *object, char **buff)
+{
+    gxByteBuffer text;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 2 ScanAttempts: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->scanAttempts);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 3 TimeBetweenScans: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->timeBetweenScans);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 4 RejoinInterval: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->rejoinInterval);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 5 RejoinRetryInterval: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->rejoinRetryInterval);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&text);
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_ZIG_BEE_SAS_APS_FRAGMENTATION
+int obj_ZigBeeSasApsFragmentationToString(gxZigBeeSasApsFragmentation *object, char **buff)
+{
+    gxByteBuffer text;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 2 ApsInterframeDelay: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->apsInterframeDelay);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 3 ApsMaxWindowSize: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->apsMaxWindowSize);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&text);
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_WIRELESS_MODE_Q_CHANNEL
+int obj_WirelessModeQChannelToString(gxWirelessModeQChannel *object, char **buff)
+{
+    gxByteBuffer text;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&text);
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 2 AddressState: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->addressState);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 3 DeviceAddress: "));
+    }
+    {
+        uint32_t pos;
+        static const char digits[] = "0123456789ABCDEF";
+        for (pos = 0; !ret && pos < object->deviceAddress.size; ++pos)
+        {
+            unsigned char ch = object->deviceAddress.data[pos];
+            ret = bb_setUInt8(&text, digits[ch >> 4]);
+            if (!ret)
+            {
+                ret = bb_setUInt8(&text, digits[ch & 15]);
+            }
+        }
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("Index: 4 AddressMask: "));
+    }
+    {
+        uint32_t pos;
+        static const char digits[] = "0123456789ABCDEF";
+        for (pos = 0; !ret && pos < object->addressMask.size; ++pos)
+        {
+            unsigned char ch = object->addressMask.data[pos];
+            ret = bb_setUInt8(&text, digits[ch >> 4]);
+            if (!ret)
+            {
+                ret = bb_setUInt8(&text, digits[ch & 15]);
+            }
+        }
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM("\n"));
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&text);
+    return ret;
+}
+#endif
+#ifndef DLMS_IGNORE_ZIG_BEE_NETWORK_CONTROL
+int obj_ZigBeeNetworkControlToString(gxZigBeeNetworkControl *object, char **buff)
+{
+    gxByteBuffer text;
+    int ret;
+    BYTE_BUFFER_INIT(&text);
+    ret = bb_addString(&text, GET_STR_FROM_EEPROM("Joining: "));
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->enableDisableJoining);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM(" Timeout: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->joinTimeout);
+    }
+    if (!ret)
+    {
+        ret = bb_addString(&text, GET_STR_FROM_EEPROM(" Active devices: "));
+    }
+    if (!ret)
+    {
+        ret = bb_addIntAsString(&text, object->activeDevices.size);
+    }
+    if (!ret)
+    {
+        *buff = bb_toString(&text);
+        if (*buff == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&text);
+    return ret;
+}
+#endif
+
+#ifndef DLMS_IGNORE_REGISTER_TABLE
+int legacy_RegisterTableToString(gxRegisterTable *object, char **buff)
+{
+    gxByteBuffer out, wire;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&out);
+    BYTE_BUFFER_INIT(&wire);
+    ve_init(&e);
+    e.target = (gxObject *)object;
+    e.byteArray = 1;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &wire;
+    for (index = 2; index <= 4 && ret == 0; ++index)
+    {
+        char *text;
+        e.index = index;
+        bb_empty(&wire);
+        ret = cosem_getRegisterTable(&e);
+        if (ret != 0)
+        {
+            break;
+        }
+        text = bb_toHexString(&wire);
+        if (text == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            break;
+        }
+        ret = bb_addString(&out, text);
+        gxfree(text);
+        if (ret == 0)
+        {
+            ret = bb_addString(&out, "\n");
+        }
+    }
+    if (ret == 0)
+    {
+        *buff = bb_toString(&out);
+    }
+    bb_clear(&wire);
+    bb_clear(&out);
+    return ret;
+}
+
+#endif /*DLMS_IGNORE_REGISTER_TABLE */
+#ifndef DLMS_IGNORE_STATUS_MAPPING
+int legacy_StatusMappingToString(gxStatusMapping *object, char **buff)
+{
+    gxByteBuffer out, wire;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&out);
+    BYTE_BUFFER_INIT(&wire);
+    ve_init(&e);
+    e.target = (gxObject *)object;
+    e.byteArray = 1;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &wire;
+    for (index = 2; index <= 3 && ret == 0; ++index)
+    {
+        char *text;
+        e.index = index;
+        bb_empty(&wire);
+        ret = cosem_getStatusMapping(&e);
+        if (ret != 0)
+        {
+            break;
+        }
+        text = bb_toHexString(&wire);
+        if (text == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            break;
+        }
+        ret = bb_addString(&out, text);
+        gxfree(text);
+        if (ret == 0)
+        {
+            ret = bb_addString(&out, "\n");
+        }
+    }
+    if (ret == 0)
+    {
+        *buff = bb_toString(&out);
+    }
+    bb_clear(&wire);
+    bb_clear(&out);
+    return ret;
+}
+
+#endif /*DLMS_IGNORE_STATUS_MAPPING */
+#ifndef DLMS_IGNORE_DATA_PROTECTION
+int legacy_DataProtectionToString(gxDataProtection *object, char **buff)
+{
+    gxByteBuffer out, wire;
+    gxValueEventArg e;
+    unsigned char index;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&out);
+    BYTE_BUFFER_INIT(&wire);
+    ve_init(&e);
+    e.target = (gxObject *)object;
+    e.byteArray = 1;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+    e.value.byteArr = &wire;
+    for (index = 2; index <= 6 && ret == 0; ++index)
+    {
+        char *text;
+        e.index = index;
+        bb_empty(&wire);
+        ret = cosem_getDataProtection(&e);
+        if (ret != 0)
+        {
+            break;
+        }
+        text = bb_toHexString(&wire);
+        if (text == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            break;
+        }
+        ret = bb_addString(&out, text);
+        gxfree(text);
+        if (ret == 0)
+        {
+            ret = bb_addString(&out, "\n");
+        }
+    }
+    if (ret == 0)
+    {
+        *buff = bb_toString(&out);
+    }
+    bb_clear(&wire);
+    bb_clear(&out);
+    return ret;
+}
+
+#endif /*DLMS_IGNORE_DATA_PROTECTION */
+
+#ifndef DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION
+static int obj_appendProtectionCounter(gxByteBuffer *value, uint32_t counter)
+{
+    char text[11];
+    int count = hlp_uint64ToString(text, sizeof(text), counter, 0);
+    if (count < 0)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    return bb_set(value, (const unsigned char *)text, count);
+}
+
+static int obj_CommunicationPortProtectionToString(gxCommunicationPortProtection *object, char **value)
+{
+    gxByteBuffer data;
+    int ret = 0;
+    BYTE_BUFFER_INIT(&data);
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "Index: 2 Value: ");
+    }
+    if (ret == 0)
+    {
+        ret = bb_addIntAsString(&data, object->protectionMode);
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "\n");
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "Index: 3 Value: ");
+    }
+    if (ret == 0)
+    {
+        ret = bb_addIntAsString(&data, object->allowedFailedAttempts);
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "\n");
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "Index: 4 Value: ");
+    }
+    if (ret == 0)
+    {
+        ret = obj_appendProtectionCounter(&data, object->initialLockoutTime);
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "\n");
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "Index: 5 Value: ");
+    }
+    if (ret == 0)
+    {
+        ret = bb_addIntAsString(&data, object->steepnessFactor);
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "\n");
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "Index: 6 Value: ");
+    }
+    if (ret == 0)
+    {
+        ret = obj_appendProtectionCounter(&data, object->maxLockoutTime);
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "\n");
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "Index: 7 Value: ");
+    }
+    if (ret == 0)
+    {
+        ret = hlp_appendLogicalName(&data, object->port.size == 6 ? object->port.data : EMPTY_LN);
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "\n");
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "Index: 8 Value: ");
+    }
+    if (ret == 0)
+    {
+        ret = bb_addIntAsString(&data, object->protectionStatus);
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "\n");
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "Index: 9 Value: ");
+    }
+    if (ret == 0)
+    {
+        ret = obj_appendProtectionCounter(&data, object->failedAttempts);
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "\n");
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "Index: 10 Value: ");
+    }
+    if (ret == 0)
+    {
+        ret = obj_appendProtectionCounter(&data, object->cumulativeFailedAttempts);
+    }
+    if (ret == 0)
+    {
+        ret = bb_addString(&data, "\n");
+    }
+    if (ret == 0)
+    {
+        *value = bb_toString(&data);
+        if (*value == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+    }
+    bb_clear(&data);
+    return ret;
+}
+
+#endif /*DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION */
+
+int obj_toString(gxObject *object, char **buff)
 {
     int ret = 0;
     switch (object->objectType)
     {
+#ifndef DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION
+    case DLMS_OBJECT_TYPE_COMMUNICATION_PORT_PROTECTION:
+        ret = obj_CommunicationPortProtectionToString((gxCommunicationPortProtection *)object, buff);
+        break;
+#endif /*DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION */
+
+#ifndef DLMS_IGNORE_WIRELESS_MODE_Q_CHANNEL
+    case DLMS_OBJECT_TYPE_WIRELESS_MODE_Q_CHANNEL:
+        ret = obj_WirelessModeQChannelToString((gxWirelessModeQChannel *)object, buff);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_SETUP
+    case DLMS_OBJECT_TYPE_WI_SUN_SETUP:
+        ret = gxnet_stringWiSunSetup((gxWiSunSetup *)object, buff);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_WI_SUN_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_WI_SUN_DIAGNOSTIC:
+        ret = gxnet_stringWiSunDiagnostic((gxWiSunDiagnostic *)object, buff);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_RPL_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_RPL_DIAGNOSTIC:
+        ret = gxnet_stringRplDiagnostic((gxRplDiagnostic *)object, buff);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_MPL_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_MPL_DIAGNOSTIC:
+        ret = gxnet_stringMplDiagnostic((gxMplDiagnostic *)object, buff);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_ZIG_BEE_TUNNEL_SETUP
+    case DLMS_OBJECT_TYPE_ZIG_BEE_TUNNEL_SETUP:
+        ret = gxnet_stringZigBeeTunnelSetup((gxZigBeeTunnelSetup *)object, buff);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_SETUP
+    case DLMS_OBJECT_TYPE_SCHC_LPWAN_SETUP:
+        ret = gxnet_stringSchcLpwanSetup((gxSchcLpwanSetup *)object, buff);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_SCHC_LPWAN_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_SCHC_LPWAN_DIAGNOSTIC:
+        ret = gxnet_stringSchcLpwanDiagnostic((gxSchcLpwanDiagnostic *)object, buff);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_SETUP
+    case DLMS_OBJECT_TYPE_LORA_WAN_SETUP:
+        ret = gxnet_stringLoRaWanSetup((gxLoRaWanSetup *)object, buff);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_LORA_WAN_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_LORA_WAN_DIAGNOSTIC:
+        ret = gxnet_stringLoRaWanDiagnostic((gxLoRaWanDiagnostic *)object, buff);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_ISO_IEC_14908_IDENTIFICATION
+    case DLMS_OBJECT_TYPE_ISO_IEC_14908_IDENTIFICATION:
+        ret = obj_IsoIec14908IdentificationToString((gxIsoIec14908Identification *)object, buff);
+        break;
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_PROTOCOL_SETUP
+    case DLMS_OBJECT_TYPE_ISO_IEC_14908_PROTOCOL_SETUP:
+        ret = obj_IsoIec14908ProtocolSetupToString((gxIsoIec14908ProtocolSetup *)object, buff);
+        break;
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_STATUS
+    case DLMS_OBJECT_TYPE_ISO_IEC_14908_STATUS:
+        ret = obj_IsoIec14908StatusToString((gxIsoIec14908Status *)object, buff);
+        break;
+#endif
+#ifndef DLMS_IGNORE_ISO_IEC_14908_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_ISO_IEC_14908_DIAGNOSTIC:
+        ret = obj_IsoIec14908DiagnosticToString((gxIsoIec14908Diagnostic *)object, buff);
+        break;
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_MAC_SETUP
+    case DLMS_OBJECT_TYPE_HS_PLC_MAC_SETUP:
+        ret = obj_HsplcMacSetupToString((gxHsplcMacSetup *)object, buff);
+        break;
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_CPAS_SETUP
+    case DLMS_OBJECT_TYPE_HS_PLC_CPAS_SETUP:
+        ret = obj_HsplcCpasSetupToString((gxHsplcCpasSetup *)object, buff);
+        break;
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_IP_SSAS_SETUP
+    case DLMS_OBJECT_TYPE_HS_PLC_IP_SSAS_SETUP:
+        ret = obj_HsplcIpSsasSetupToString((gxHsplcIpSsasSetup *)object, buff);
+        break;
+#endif
+#ifndef DLMS_IGNORE_HS_PLC_HDLC_SSAS_SETUP
+    case DLMS_OBJECT_TYPE_HS_PLC_HDLC_SSAS_SETUP:
+        ret = obj_HsplcHdlcSsasSetupToString((gxHsplcHdlcSsasSetup *)object, buff);
+        break;
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_RF_MAC_LAYER_COUNTERS
+    case DLMS_OBJECT_TYPE_G3_PLC_HYBRID_RF_MAC_LAYER_COUNTERS:
+        ret = obj_G3PlcHybridRfMacLayerCountersToString((gxG3PlcHybridRfMacLayerCounters *)object, buff);
+        break;
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_RF_MAC_SETUP
+    case DLMS_OBJECT_TYPE_G3_PLC_HYBRID_RF_MAC_SETUP:
+        ret = obj_G3PlcHybridRfMacSetupToString((gxG3PlcHybridRfMacSetup *)object, buff);
+        break;
+#endif
+#ifndef DLMS_IGNORE_G3_PLC_HYBRID_6LOWPAN_ADAPTATION_LAYER_SETUP
+    case DLMS_OBJECT_TYPE_G3_PLC_HYBRID_6LOWPAN_ADAPTATION_LAYER_SETUP:
+        ret = obj_G3PlcHybrid6LoWPANAdaptationLayerSetupToString((gxG3PlcHybrid6LoWPANAdaptationLayerSetup *)object,
+                                                                 buff);
+        break;
+#endif
+
+#ifndef DLMS_IGNORE_MEASUREMENT_DATA_MONITORING
+    case DLMS_OBJECT_TYPE_MEASUREMENT_DATA_MONITORING:
+        ret = obj_MeasurementDataMonitoringToString((gxMeasurementDataMonitoring *)object, buff);
+        break;
+#endif /*DLMS_IGNORE_MEASUREMENT_DATA_MONITORING */
+#ifndef DLMS_IGNORE_SENSOR_MANAGER
+    case DLMS_OBJECT_TYPE_SENSOR_MANAGER:
+        ret = obj_SensorManagerToString((gxSensorManager *)object, buff);
+        break;
+#endif /*DLMS_IGNORE_SENSOR_MANAGER */
+#ifndef DLMS_IGNORE_IEC_62055_41_ATTRIBUTES
+    case DLMS_OBJECT_TYPE_IEC_62055_41_ATTRIBUTES:
+        ret = obj_IEC6205541AttributesToString((gxIEC6205541Attributes *)object, buff);
+        break;
+#endif /*DLMS_IGNORE_IEC_62055_41_ATTRIBUTES */
+#ifndef DLMS_IGNORE_ATTESTATION
+    case DLMS_OBJECT_TYPE_ATTESTATION:
+        ret = obj_AttestationToString((gxAttestation *)object, buff);
+        break;
+#endif /*DLMS_IGNORE_ATTESTATION */
+
+#ifndef DLMS_IGNORE_COAP_SETUP
+    case DLMS_OBJECT_TYPE_COAP_SETUP:
+        ret = obj_coAPSetupToString((gxCoAPSetup *)object, buff);
+        break;
+#endif
+#ifndef DLMS_IGNORE_COAP_DIAGNOSTIC
+    case DLMS_OBJECT_TYPE_COAP_DIAGNOSTIC:
+        ret = obj_coAPDiagnosticToString((gxCoAPDiagnostic *)object, buff);
+        break;
+#endif
+
 #ifndef DLMS_IGNORE_DATA
     case DLMS_OBJECT_TYPE_DATA:
-        ret = obj_DataToString((gxData*)object, buff);
+        ret = obj_DataToString((gxData *)object, buff);
         break;
-#endif //DLMS_IGNORE_DATA
+#endif /*DLMS_IGNORE_DATA */
 #ifndef DLMS_IGNORE_REGISTER
     case DLMS_OBJECT_TYPE_REGISTER:
-        ret = obj_RegisterToString((gxRegister*)object, buff);
+        ret = obj_RegisterToString((gxRegister *)object, buff);
         break;
-#endif //DLMS_IGNORE_REGISTER
+#endif /*DLMS_IGNORE_REGISTER */
 #ifndef DLMS_IGNORE_CLOCK
     case DLMS_OBJECT_TYPE_CLOCK:
-        ret = obj_clockToString((gxClock*)object, buff);
+        ret = obj_clockToString((gxClock *)object, buff);
         break;
-#endif //DLMS_IGNORE_CLOCK
+#endif /*DLMS_IGNORE_CLOCK */
 #ifndef DLMS_IGNORE_ACTION_SCHEDULE
     case DLMS_OBJECT_TYPE_ACTION_SCHEDULE:
-        ret = obj_actionScheduleToString((gxActionSchedule*)object, buff);
+        ret = obj_actionScheduleToString((gxActionSchedule *)object, buff);
         break;
-#endif //DLMS_IGNORE_ACTION_SCHEDULE
+#endif /*DLMS_IGNORE_ACTION_SCHEDULE */
 #ifndef DLMS_IGNORE_ACTIVITY_CALENDAR
     case DLMS_OBJECT_TYPE_ACTIVITY_CALENDAR:
-        ret = obj_activityCalendarToString((gxActivityCalendar*)object, buff);
+        ret = obj_activityCalendarToString((gxActivityCalendar *)object, buff);
         break;
-#endif //DLMS_IGNORE_ACTIVITY_CALENDAR
+#endif /*DLMS_IGNORE_ACTIVITY_CALENDAR */
 #ifndef DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
     case DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME:
-        ret = obj_associationLogicalNameToString((gxAssociationLogicalName*)object, buff);
+        ret = obj_associationLogicalNameToString((gxAssociationLogicalName *)object, buff);
         break;
-#endif //DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
+#endif /*DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME */
 #ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
     case DLMS_OBJECT_TYPE_ASSOCIATION_SHORT_NAME:
 #ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
-        ret = obj_associationShortNameToString((gxAssociationShortName*)object, buff);
+        ret = obj_associationShortNameToString((gxAssociationShortName *)object, buff);
 #else
         ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
-#endif //DLMS_IGNORE_ASSOCIATION_SHORT_NAME
+#endif /*DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
         break;
-#endif //DLMS_IGNORE_ASSOCIATION_SHORT_NAME
+#endif /*DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
 #ifndef DLMS_IGNORE_AUTO_ANSWER
     case DLMS_OBJECT_TYPE_AUTO_ANSWER:
-        ret = obj_autoAnswerToString((gxAutoAnswer*)object, buff);
+        ret = obj_autoAnswerToString((gxAutoAnswer *)object, buff);
         break;
-#endif //DLMS_IGNORE_AUTO_ANSWER
+#endif /*DLMS_IGNORE_AUTO_ANSWER */
 #ifndef DLMS_IGNORE_AUTO_CONNECT
     case DLMS_OBJECT_TYPE_AUTO_CONNECT:
-        ret = obj_autoConnectToString((gxAutoConnect*)object, buff);
+        ret = obj_autoConnectToString((gxAutoConnect *)object, buff);
         break;
-#endif //DLMS_IGNORE_AUTO_CONNECT
+#endif /*DLMS_IGNORE_AUTO_CONNECT */
 #ifndef DLMS_IGNORE_DEMAND_REGISTER
     case DLMS_OBJECT_TYPE_DEMAND_REGISTER:
-        ret = obj_demandRegisterToString((gxDemandRegister*)object, buff);
+        ret = obj_demandRegisterToString((gxDemandRegister *)object, buff);
         break;
-#endif //DLMS_IGNORE_DEMAND_REGISTER
+#endif /*DLMS_IGNORE_DEMAND_REGISTER */
 #ifndef DLMS_IGNORE_MAC_ADDRESS_SETUP
     case DLMS_OBJECT_TYPE_MAC_ADDRESS_SETUP:
-        ret = obj_macAddressSetupToString((gxMacAddressSetup*)object, buff);
+        ret = obj_macAddressSetupToString((gxMacAddressSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_MAC_ADDRESS_SETUP
+#endif /*DLMS_IGNORE_MAC_ADDRESS_SETUP */
 #ifndef DLMS_IGNORE_EXTENDED_REGISTER
     case DLMS_OBJECT_TYPE_EXTENDED_REGISTER:
-        ret = obj_extendedRegisterToString((gxExtendedRegister*)object, buff);
+        ret = obj_extendedRegisterToString((gxExtendedRegister *)object, buff);
         break;
-#endif //DLMS_IGNORE_EXTENDED_REGISTER
+#endif /*DLMS_IGNORE_EXTENDED_REGISTER */
 #ifndef DLMS_IGNORE_GPRS_SETUP
     case DLMS_OBJECT_TYPE_GPRS_SETUP:
 #ifndef DLMS_IGNORE_GPRS_SETUP
-        ret = obj_GPRSSetupToString((gxGPRSSetup*)object, buff);
-#endif //DLMS_IGNORE_GPRS_SETUP
+        ret = obj_GPRSSetupToString((gxGPRSSetup *)object, buff);
+#endif /*DLMS_IGNORE_GPRS_SETUP */
         break;
-#endif //DLMS_IGNORE_GPRS_SETUP
+#endif /*DLMS_IGNORE_GPRS_SETUP */
 #ifndef DLMS_IGNORE_SECURITY_SETUP
     case DLMS_OBJECT_TYPE_SECURITY_SETUP:
-        ret = obj_securitySetupToString((gxSecuritySetup*)object, buff);
+        ret = obj_securitySetupToString((gxSecuritySetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_SECURITY_SETUP
+#endif /*DLMS_IGNORE_SECURITY_SETUP */
 #ifndef DLMS_IGNORE_IEC_HDLC_SETUP
     case DLMS_OBJECT_TYPE_IEC_HDLC_SETUP:
-        ret = obj_hdlcSetupToString((gxIecHdlcSetup*)object, buff);
+        ret = obj_hdlcSetupToString((gxIecHdlcSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_IEC_HDLC_SETUP
+#endif /*DLMS_IGNORE_IEC_HDLC_SETUP */
 #ifndef DLMS_IGNORE_IEC_LOCAL_PORT_SETUP
     case DLMS_OBJECT_TYPE_IEC_LOCAL_PORT_SETUP:
-        ret = obj_localPortSetupToString((gxLocalPortSetup*)object, buff);
+        ret = obj_localPortSetupToString((gxLocalPortSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_IEC_LOCAL_PORT_SETUP
+#endif /*DLMS_IGNORE_IEC_LOCAL_PORT_SETUP */
 #ifndef DLMS_IGNORE_IEC_TWISTED_PAIR_SETUP
     case DLMS_OBJECT_TYPE_IEC_TWISTED_PAIR_SETUP:
-        ret = obj_IecTwistedPairSetupToString((gxIecTwistedPairSetup*)object, buff);
+        ret = obj_IecTwistedPairSetupToString((gxIecTwistedPairSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_IEC_TWISTED_PAIR_SETUP
+#endif /*DLMS_IGNORE_IEC_TWISTED_PAIR_SETUP */
 #ifndef DLMS_IGNORE_IP4_SETUP
     case DLMS_OBJECT_TYPE_IP4_SETUP:
-        ret = obj_ip4SetupToString((gxIp4Setup*)object, buff);
+        ret = obj_ip4SetupToString((gxIp4Setup *)object, buff);
         break;
-#endif //DLMS_IGNORE_IP4_SETUP
+#endif /*DLMS_IGNORE_IP4_SETUP */
 #ifndef DLMS_IGNORE_IP6_SETUP
     case DLMS_OBJECT_TYPE_IP6_SETUP:
-        ret = obj_ip6SetupToString((gxIp6Setup*)object, buff);
+        ret = obj_ip6SetupToString((gxIp6Setup *)object, buff);
         break;
-#endif //DLMS_IGNORE_IP4_SETUP
+#endif /*DLMS_IGNORE_IP4_SETUP */
 #ifndef DLMS_IGNORE_MBUS_SLAVE_PORT_SETUP
     case DLMS_OBJECT_TYPE_MBUS_SLAVE_PORT_SETUP:
-        ret = obj_mbusSlavePortSetupToString((gxMbusSlavePortSetup*)object, buff);
+        ret = obj_mbusSlavePortSetupToString((gxMbusSlavePortSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_MBUS_SLAVE_PORT_SETUP
+#endif /*DLMS_IGNORE_MBUS_SLAVE_PORT_SETUP */
 #ifndef DLMS_IGNORE_IMAGE_TRANSFER
     case DLMS_OBJECT_TYPE_IMAGE_TRANSFER:
-        ret = obj_imageTransferToString((gxImageTransfer*)object, buff);
+        ret = obj_imageTransferToString((gxImageTransfer *)object, buff);
         break;
-#endif //DLMS_IGNORE_IMAGE_TRANSFER
+#endif /*DLMS_IGNORE_IMAGE_TRANSFER */
 #ifndef DLMS_IGNORE_DISCONNECT_CONTROL
     case DLMS_OBJECT_TYPE_DISCONNECT_CONTROL:
-        ret = obj_disconnectControlToString((gxDisconnectControl*)object, buff);
+        ret = obj_disconnectControlToString((gxDisconnectControl *)object, buff);
         break;
-#endif //DLMS_IGNORE_DISCONNECT_CONTROL
+#endif /*DLMS_IGNORE_DISCONNECT_CONTROL */
 #ifndef DLMS_IGNORE_LIMITER
     case DLMS_OBJECT_TYPE_LIMITER:
-        ret = obj_limiterToString((gxLimiter*)object, buff);
+        ret = obj_limiterToString((gxLimiter *)object, buff);
         break;
-#endif //DLMS_IGNORE_LIMITER
+#endif /*DLMS_IGNORE_LIMITER */
 #ifndef DLMS_IGNORE_MBUS_CLIENT
     case DLMS_OBJECT_TYPE_MBUS_CLIENT:
-        ret = obj_mBusClientToString((gxMBusClient*)object, buff);
+        ret = obj_mBusClientToString((gxMBusClient *)object, buff);
         break;
-#endif //DLMS_IGNORE_MBUS_CLIENT
+#endif /*DLMS_IGNORE_MBUS_CLIENT */
 #ifndef DLMS_IGNORE_MODEM_CONFIGURATION
     case DLMS_OBJECT_TYPE_MODEM_CONFIGURATION:
-        ret = obj_modemConfigurationToString((gxModemConfiguration*)object, buff);
+        ret = obj_modemConfigurationToString((gxModemConfiguration *)object, buff);
         break;
-#endif //DLMS_IGNORE_MODEM_CONFIGURATION
+#endif /*DLMS_IGNORE_MODEM_CONFIGURATION */
 #ifndef DLMS_IGNORE_PPP_SETUP
     case DLMS_OBJECT_TYPE_PPP_SETUP:
-        ret = obj_pppSetupToString((gxPppSetup*)object, buff);
+        ret = obj_pppSetupToString((gxPppSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_PPP_SETUP
+#endif /*DLMS_IGNORE_PPP_SETUP */
 #ifndef DLMS_IGNORE_PROFILE_GENERIC
     case DLMS_OBJECT_TYPE_PROFILE_GENERIC:
-        ret = obj_ProfileGenericToString((gxProfileGeneric*)object, buff);
+        ret = obj_ProfileGenericToString((gxProfileGeneric *)object, buff);
         break;
-#endif //DLMS_IGNORE_PROFILE_GENERIC
+#endif /*DLMS_IGNORE_PROFILE_GENERIC */
 #ifndef DLMS_IGNORE_REGISTER_ACTIVATION
     case DLMS_OBJECT_TYPE_REGISTER_ACTIVATION:
-        ret = obj_registerActivationToString((gxRegisterActivation*)object, buff);
+        ret = obj_registerActivationToString((gxRegisterActivation *)object, buff);
         break;
-#endif //DLMS_IGNORE_REGISTER_ACTIVATION
+#endif /*DLMS_IGNORE_REGISTER_ACTIVATION */
 #ifndef DLMS_IGNORE_REGISTER_MONITOR
     case DLMS_OBJECT_TYPE_REGISTER_MONITOR:
-        ret = obj_registerMonitorToString((gxRegisterMonitor*)object, buff);
+        ret = obj_registerMonitorToString((gxRegisterMonitor *)object, buff);
         break;
-#endif //DLMS_IGNORE_REGISTER_MONITOR
+#endif /*DLMS_IGNORE_REGISTER_MONITOR */
 #ifndef DLMS_IGNORE_REGISTER_TABLE
     case DLMS_OBJECT_TYPE_REGISTER_TABLE:
-#if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-        assert(0);
-#endif
+        ret = legacy_RegisterTableToString((gxRegisterTable *)object, buff);
         break;
-#endif //DLMS_IGNORE_REGISTER_TABLE
+#endif /*DLMS_IGNORE_REGISTER_TABLE */
 #ifndef DLMS_IGNORE_ZIG_BEE_SAS_STARTUP
     case DLMS_OBJECT_TYPE_ZIG_BEE_SAS_STARTUP:
-#if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-        assert(0);
-#endif
+        ret = obj_ZigBeeSasStartupToString((gxZigBeeSasStartup *)object, buff);
         break;
-#endif //DLMS_IGNORE_ZIG_BEE_SAS_STARTUP
+#endif
 #ifndef DLMS_IGNORE_ZIG_BEE_SAS_JOIN
     case DLMS_OBJECT_TYPE_ZIG_BEE_SAS_JOIN:
-#if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-        assert(0);
-#endif
+        ret = obj_ZigBeeSasJoinToString((gxZigBeeSasJoin *)object, buff);
         break;
-#endif //DLMS_IGNORE_ZIG_BEE_SAS_JOIN
+#endif
 #ifndef DLMS_IGNORE_ZIG_BEE_SAS_APS_FRAGMENTATION
     case DLMS_OBJECT_TYPE_ZIG_BEE_SAS_APS_FRAGMENTATION:
-#if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-        assert(0);
-#endif
+        ret = obj_ZigBeeSasApsFragmentationToString((gxZigBeeSasApsFragmentation *)object, buff);
         break;
-#endif //DLMS_IGNORE_ZIG_BEE_SAS_APS_FRAGMENTATION
+#endif
 #ifndef DLMS_IGNORE_ZIG_BEE_NETWORK_CONTROL
     case DLMS_OBJECT_TYPE_ZIG_BEE_NETWORK_CONTROL:
-#if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-        assert(0);
-#endif
+        ret = obj_ZigBeeNetworkControlToString((gxZigBeeNetworkControl *)object, buff);
         break;
-#endif //DLMS_IGNORE_ZIG_BEE_NETWORK_CONTROL
+#endif
 #ifndef DLMS_IGNORE_SAP_ASSIGNMENT
     case DLMS_OBJECT_TYPE_SAP_ASSIGNMENT:
-        ret = obj_sapAssignmentToString((gxSapAssignment*)object, buff);
+        ret = obj_sapAssignmentToString((gxSapAssignment *)object, buff);
         break;
-#endif //DLMS_IGNORE_SAP_ASSIGNMENT
+#endif /*DLMS_IGNORE_SAP_ASSIGNMENT */
 #ifndef DLMS_IGNORE_SCHEDULE
     case DLMS_OBJECT_TYPE_SCHEDULE:
-        ret = obj_scheduleToString((gxSchedule*)object, buff);
+        ret = obj_scheduleToString((gxSchedule *)object, buff);
         break;
-#endif //DLMS_IGNORE_SCHEDULE
+#endif /*DLMS_IGNORE_SCHEDULE */
 #ifndef DLMS_IGNORE_SCRIPT_TABLE
     case DLMS_OBJECT_TYPE_SCRIPT_TABLE:
-        ret = obj_ScriptTableToString((gxScriptTable*)object, buff);
+        ret = obj_ScriptTableToString((gxScriptTable *)object, buff);
         break;
-#endif //DLMS_IGNORE_SCRIPT_TABLE
+#endif /*DLMS_IGNORE_SCRIPT_TABLE */
 #ifndef DLMS_IGNORE_SMTP_SETUP
     case DLMS_OBJECT_TYPE_SMTP_SETUP:
-#if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-        assert(0);
-#endif
+        ret = obj_smtpSetupToString((gxSmtpSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_SMTP_SETUP
+#endif
 #ifndef DLMS_IGNORE_SPECIAL_DAYS_TABLE
     case DLMS_OBJECT_TYPE_SPECIAL_DAYS_TABLE:
-        ret = obj_specialDaysTableToString((gxSpecialDaysTable*)object, buff);
+        ret = obj_specialDaysTableToString((gxSpecialDaysTable *)object, buff);
         break;
-#endif //DLMS_IGNORE_SPECIAL_DAYS_TABLE
+#endif /*DLMS_IGNORE_SPECIAL_DAYS_TABLE */
 #ifndef DLMS_IGNORE_STATUS_MAPPING
     case DLMS_OBJECT_TYPE_STATUS_MAPPING:
-#if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-        assert(0);
-#endif
+        ret = legacy_StatusMappingToString((gxStatusMapping *)object, buff);
         break;
-#endif //DLMS_IGNORE_STATUS_MAPPING
+#endif /*DLMS_IGNORE_STATUS_MAPPING */
 #ifndef DLMS_IGNORE_TCP_UDP_SETUP
     case DLMS_OBJECT_TYPE_TCP_UDP_SETUP:
-        ret = obj_TcpUdpSetupToString((gxTcpUdpSetup*)object, buff);
+        ret = obj_TcpUdpSetupToString((gxTcpUdpSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_TCP_UDP_SETUP
+#endif /*DLMS_IGNORE_TCP_UDP_SETUP */
 #ifndef DLMS_IGNORE_MBUS_DIAGNOSTIC
     case DLMS_OBJECT_TYPE_MBUS_DIAGNOSTIC:
-        ret = obj_MBusDiagnosticToString((gxMbusDiagnostic*)object, buff);
+        ret = obj_MBusDiagnosticToString((gxMbusDiagnostic *)object, buff);
         break;
-#endif //DLMS_IGNORE_MBUS_DIAGNOSTIC
+#endif /*DLMS_IGNORE_MBUS_DIAGNOSTIC */
 #ifndef DLMS_IGNORE_MBUS_PORT_SETUP
     case DLMS_OBJECT_TYPE_MBUS_PORT_SETUP:
-        ret = obj_MBusPortSetupToString((gxMBusPortSetup*)object, buff);
+        ret = obj_MBusPortSetupToString((gxMBusPortSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_MBUS_PORT_SETUP
+#endif /*DLMS_IGNORE_MBUS_PORT_SETUP */
 #ifndef DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS
     case DLMS_OBJECT_TYPE_G3_PLC_MAC_LAYER_COUNTERS:
-        ret = obj_G3PlcMacLayerCounters((gxG3PlcMacLayerCounters*)object, buff);
+        ret = obj_G3PlcMacLayerCounters((gxG3PlcMacLayerCounters *)object, buff);
         break;
-#endif //DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS
+#endif /*DLMS_IGNORE_G3_PLC_MAC_LAYER_COUNTERS */
 #ifndef DLMS_IGNORE_G3_PLC_MAC_SETUP
     case DLMS_OBJECT_TYPE_G3_PLC_MAC_SETUP:
-        ret = obj_G3PlcMacSetupToString((gxG3PlcMacSetup*)object, buff);
+        ret = obj_G3PlcMacSetupToString((gxG3PlcMacSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_G3_PLC_MAC_SETUP
+#endif /*DLMS_IGNORE_G3_PLC_MAC_SETUP */
 #ifndef DLMS_IGNORE_G3_PLC_6LO_WPAN
     case DLMS_OBJECT_TYPE_G3_PLC_6LO_WPAN:
-        ret = obj_G3Plc6LoWPANToString((gxG3Plc6LoWPAN*)object, buff);
+        ret = obj_G3Plc6LoWPANToString((gxG3Plc6LoWPAN *)object, buff);
         break;
-#endif //DLMS_IGNORE_G3_PLC_6LO_WPAN
+#endif /*DLMS_IGNORE_G3_PLC_6LO_WPAN */
 #ifndef DLMS_IGNORE_FUNCTION_CONTROL
     case DLMS_OBJECT_TYPE_FUNCTION_CONTROL:
-        ret = obj_FunctionControlToString((gxFunctionControl*)object, buff);
+        ret = obj_FunctionControlToString((gxFunctionControl *)object, buff);
         break;
-#endif //DLMS_IGNORE_FUNCTION_CONTROL
+#endif /*DLMS_IGNORE_FUNCTION_CONTROL */
 #ifndef DLMS_IGNORE_ARRAY_MANAGER
     case DLMS_OBJECT_TYPE_ARRAY_MANAGER:
-        ret = obj_ArrayManagerToString((gxArrayManager*)object, buff);
+        ret = obj_ArrayManagerToString((gxArrayManager *)object, buff);
         break;
-#endif //DLMS_IGNORE_ARRAY_MANAGER
+#endif /*DLMS_IGNORE_ARRAY_MANAGER */
 #ifndef DLMS_IGNORE_UTILITY_TABLES
     case DLMS_OBJECT_TYPE_UTILITY_TABLES:
-        ret = obj_UtilityTablesToString((gxUtilityTables*)object, buff);
+        ret = obj_UtilityTablesToString((gxUtilityTables *)object, buff);
         break;
-#endif //DLMS_IGNORE_UTILITY_TABLES
+#endif /*DLMS_IGNORE_UTILITY_TABLES */
 #ifndef DLMS_IGNORE_MBUS_MASTER_PORT_SETUP
     case DLMS_OBJECT_TYPE_MBUS_MASTER_PORT_SETUP:
-        ret = obj_mBusMasterPortSetupToString((gxMBusMasterPortSetup*)object, buff);
+        ret = obj_mBusMasterPortSetupToString((gxMBusMasterPortSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_MBUS_MASTER_PORT_SETUP
+#endif /*DLMS_IGNORE_MBUS_MASTER_PORT_SETUP */
 #ifndef DLMS_IGNORE_PUSH_SETUP
     case DLMS_OBJECT_TYPE_PUSH_SETUP:
-        ret = obj_pushSetupToString((gxPushSetup*)object, buff);
+        ret = obj_pushSetupToString((gxPushSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_PUSH_SETUP
+#endif /*DLMS_IGNORE_PUSH_SETUP */
 #ifndef DLMS_IGNORE_DATA_PROTECTION
     case DLMS_OBJECT_TYPE_DATA_PROTECTION:
-#if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
-        assert(0);
-#endif
+        ret = legacy_DataProtectionToString((gxDataProtection *)object, buff);
         break;
-#endif //DLMS_IGNORE_DATA_PROTECTION
+#endif /*DLMS_IGNORE_DATA_PROTECTION */
 #ifndef DLMS_IGNORE_ACCOUNT
     case DLMS_OBJECT_TYPE_ACCOUNT:
-        ret = obj_accountToString((gxAccount*)object, buff);
+        ret = obj_accountToString((gxAccount *)object, buff);
         break;
-#endif //DLMS_IGNORE_ACCOUNT
+#endif /*DLMS_IGNORE_ACCOUNT */
 #ifndef DLMS_IGNORE_CREDIT
     case DLMS_OBJECT_TYPE_CREDIT:
-        ret = obj_creditToString((gxCredit*)object, buff);
+        ret = obj_creditToString((gxCredit *)object, buff);
         break;
-#endif //DLMS_IGNORE_CREDIT
+#endif /*DLMS_IGNORE_CREDIT */
 #ifndef DLMS_IGNORE_CHARGE
     case DLMS_OBJECT_TYPE_CHARGE:
-        ret = obj_chargeToString((gxCharge*)object, buff);
+        ret = obj_chargeToString((gxCharge *)object, buff);
         break;
-#endif //DLMS_IGNORE_CHARGE
+#endif /*DLMS_IGNORE_CHARGE */
 #ifndef DLMS_IGNORE_TOKEN_GATEWAY
     case DLMS_OBJECT_TYPE_TOKEN_GATEWAY:
-        ret = obj_tokenGatewayToString((gxTokenGateway*)object, buff);
+        ret = obj_tokenGatewayToString((gxTokenGateway *)object, buff);
         break;
-#endif //DLMS_IGNORE_TOKEN_GATEWAY
+#endif /*DLMS_IGNORE_TOKEN_GATEWAY */
 #ifndef DLMS_IGNORE_GSM_DIAGNOSTIC
     case DLMS_OBJECT_TYPE_GSM_DIAGNOSTIC:
-        ret = obj_GsmDiagnosticToString((gxGsmDiagnostic*)object, buff);
+        ret = obj_GsmDiagnosticToString((gxGsmDiagnostic *)object, buff);
         break;
-#endif //DLMS_IGNORE_GSM_DIAGNOSTIC
+#endif /*DLMS_IGNORE_GSM_DIAGNOSTIC */
 #ifndef DLMS_IGNORE_COMPACT_DATA
     case DLMS_OBJECT_TYPE_COMPACT_DATA:
-        ret = obj_CompactDataToString((gxCompactData*)object, buff);
+        ret = obj_CompactDataToString((gxCompactData *)object, buff);
         break;
-#endif //DLMS_IGNORE_COMPACT_DATA
+#endif /*DLMS_IGNORE_COMPACT_DATA */
 #ifndef DLMS_IGNORE_LLC_SSCS_SETUP
     case DLMS_OBJECT_TYPE_LLC_SSCS_SETUP:
-        ret = obj_LlcSscsSetupToString((gxLlcSscsSetup*)object, buff);
+        ret = obj_LlcSscsSetupToString((gxLlcSscsSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_LLC_SSCS_SETUP
+#endif /*DLMS_IGNORE_LLC_SSCS_SETUP */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS
     case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS:
-        ret = obj_PrimeNbOfdmPlcPhysicalLayerCountersToString((gxPrimeNbOfdmPlcPhysicalLayerCounters*)object, buff);
+        ret = obj_PrimeNbOfdmPlcPhysicalLayerCountersToString((gxPrimeNbOfdmPlcPhysicalLayerCounters *)object, buff);
         break;
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP
     case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_SETUP:
-        ret = obj_PrimeNbOfdmPlcMacSetupToString((gxPrimeNbOfdmPlcMacSetup*)object, buff);
+        ret = obj_PrimeNbOfdmPlcMacSetupToString((gxPrimeNbOfdmPlcMacSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS
     case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS:
-        ret = obj_PrimeNbOfdmPlcMacFunctionalParametersToString((gxPrimeNbOfdmPlcMacFunctionalParameters*)object, buff);
+        ret =
+            obj_PrimeNbOfdmPlcMacFunctionalParametersToString((gxPrimeNbOfdmPlcMacFunctionalParameters *)object, buff);
         break;
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS
     case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_COUNTERS:
-        ret = obj_PrimeNbOfdmPlcMacCountersToString((gxPrimeNbOfdmPlcMacCounters*)object, buff);
+        ret = obj_PrimeNbOfdmPlcMacCountersToString((gxPrimeNbOfdmPlcMacCounters *)object, buff);
         break;
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA
     case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA:
-        ret = obj_PrimeNbOfdmPlcMacNetworkAdministrationDataToString((gxPrimeNbOfdmPlcMacNetworkAdministrationData*)object, buff);
+        ret = obj_PrimeNbOfdmPlcMacNetworkAdministrationDataToString(
+            (gxPrimeNbOfdmPlcMacNetworkAdministrationData *)object, buff);
         break;
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA */
 #ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION
     case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION:
-        ret = obj_PrimeNbOfdmPlcApplicationsIdentificationToString((gxPrimeNbOfdmPlcApplicationsIdentification*)object, buff);
+        ret = obj_PrimeNbOfdmPlcApplicationsIdentificationToString((gxPrimeNbOfdmPlcApplicationsIdentification *)object,
+                                                                   buff);
         break;
-#endif //DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION */
 #ifndef DLMS_IGNORE_PARAMETER_MONITOR
     case DLMS_OBJECT_TYPE_PARAMETER_MONITOR:
-        ret = obj_ParameterMonitorToString((gxParameterMonitor*)object, buff);
+        ret = obj_ParameterMonitorToString((gxParameterMonitor *)object, buff);
         break;
-#endif //DLMS_IGNORE_PARAMETER_MONITOR
+#endif /*DLMS_IGNORE_PARAMETER_MONITOR */
 #ifndef DLMS_IGNORE_ARBITRATOR
     case DLMS_OBJECT_TYPE_ARBITRATOR:
-        ret = obj_ArbitratorToString((gxArbitrator*)object, buff);
+        ret = obj_ArbitratorToString((gxArbitrator *)object, buff);
         break;
-#endif //DLMS_IGNORE_ARBITRATOR
+#endif /*DLMS_IGNORE_ARBITRATOR */
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP
     case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE1_SETUP:
-        ret = obj_Iec8802LlcType1SetupToString((gxIec8802LlcType1Setup*)object, buff);
+        ret = obj_Iec8802LlcType1SetupToString((gxIec8802LlcType1Setup *)object, buff);
         break;
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP */
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP
     case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE2_SETUP:
-        ret = obj_Iec8802LlcType2SetupToString((gxIec8802LlcType2Setup*)object, buff);
+        ret = obj_Iec8802LlcType2SetupToString((gxIec8802LlcType2Setup *)object, buff);
         break;
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP */
 #ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP
     case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE3_SETUP:
-        ret = obj_Iec8802LlcType3SetupToString((gxIec8802LlcType3Setup*)object, buff);
+        ret = obj_Iec8802LlcType3SetupToString((gxIec8802LlcType3Setup *)object, buff);
         break;
-#endif //DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP */
 #ifndef DLMS_IGNORE_SFSK_ACTIVE_INITIATOR
     case DLMS_OBJECT_TYPE_SFSK_ACTIVE_INITIATOR:
-        ret = obj_SFSKActiveInitiatorToString((gxSFSKActiveInitiator*)object, buff);
+        ret = obj_SFSKActiveInitiatorToString((gxSFSKActiveInitiator *)object, buff);
         break;
-#endif //DLMS_IGNORE_SFSK_ACTIVE_INITIATOR
+#endif /*DLMS_IGNORE_SFSK_ACTIVE_INITIATOR */
 #ifndef DLMS_IGNORE_SFSK_MAC_COUNTERS
     case DLMS_OBJECT_TYPE_SFSK_MAC_COUNTERS:
-        ret = obj_FSKMacCountersToString((gxFSKMacCounters*)object, buff);
+        ret = obj_FSKMacCountersToString((gxFSKMacCounters *)object, buff);
         break;
-#endif //DLMS_IGNORE_SFSK_MAC_COUNTERS
+#endif /*DLMS_IGNORE_SFSK_MAC_COUNTERS */
 #ifndef DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS
     case DLMS_OBJECT_TYPE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS:
-        ret = obj_SFSKMacSynchronizationTimeoutsToString((gxSFSKMacSynchronizationTimeouts*)object, buff);
+        ret = obj_SFSKMacSynchronizationTimeoutsToString((gxSFSKMacSynchronizationTimeouts *)object, buff);
         break;
-#endif //DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS
+#endif /*DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS */
 #ifndef DLMS_IGNORE_SFSK_PHY_MAC_SETUP
     case DLMS_OBJECT_TYPE_SFSK_PHY_MAC_SETUP:
-        ret = obj_SFSKPhyMacSetUpToString((gxSFSKPhyMacSetUp*)object, buff);
+        ret = obj_SFSKPhyMacSetUpToString((gxSFSKPhyMacSetUp *)object, buff);
         break;
-#endif //DLMS_IGNORE_SFSK_PHY_MAC_SETUP
+#endif /*DLMS_IGNORE_SFSK_PHY_MAC_SETUP */
 #ifndef DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST
     case DLMS_OBJECT_TYPE_SFSK_REPORTING_SYSTEM_LIST:
-        ret = obj_SFSKReportingSystemListToString((gxSFSKReportingSystemList*)object, buff);
+        ret = obj_SFSKReportingSystemListToString((gxSFSKReportingSystemList *)object, buff);
         break;
-#endif //DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST
+#endif /*DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST */
 #ifndef DLMS_IGNORE_LTE_MONITORING
     case DLMS_OBJECT_TYPE_LTE_MONITORING:
-        ret = obj_lteMonitoringToString((gxLteMonitoring*)object, buff);
+        ret = obj_lteMonitoringToString((gxLteMonitoring *)object, buff);
         break;
-#endif //DLMS_IGNORE_LTE_MONITORING
+#endif /*DLMS_IGNORE_LTE_MONITORING */
 #ifndef DLMS_IGNORE_NTP_SETUP
     case DLMS_OBJECT_TYPE_NTP_SETUP:
-        ret = obj_NtpSetupToString((gxNtpSetup*)object, buff);
+        ret = obj_NtpSetupToString((gxNtpSetup *)object, buff);
         break;
-#endif //DLMS_IGNORE_NTP_SETUP
+#endif /*DLMS_IGNORE_NTP_SETUP */
 
 #ifdef DLMS_ITALIAN_STANDARD
     case DLMS_OBJECT_TYPE_TARIFF_PLAN:
-        ret = obj_TariffPlanToString((gxTariffPlan*)object, buff);
+        ret = obj_TariffPlanToString((gxTariffPlan *)object, buff);
         break;
-#endif //DLMS_ITALIAN_STANDARD
-    default: //Unknown type.
+#endif       /*DLMS_ITALIAN_STANDARD */
+    default: /*Unknown type. */
         ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
     return ret;
 }
 
-#endif //DLMS_IGNORE_STRING_CONVERTER
+#endif /*DLMS_IGNORE_STRING_CONVERTER */
 
-const char* err_toString(int err)
+const char *err_toString(int err)
 {
     return hlp_getErrorMessage(err);
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */

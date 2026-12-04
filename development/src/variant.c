@@ -1,34 +1,31 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
 
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
 #include <assert.h>
@@ -36,19 +33,23 @@
 
 #include "../include/gxmem.h"
 #ifndef DLMS_IGNORE_STRING_CONVERTER
-#include <stdio.h> //printf needs this or error is generated.
+#include <stdio.h> /*printf needs this or error is generated. */
 #if _MSC_VER > 1400
 #include <crtdbg.h>
 #endif
-#endif //DLMS_IGNORE_STRING_CONVERTER
+#endif /*DLMS_IGNORE_STRING_CONVERTER */
 
 #include <string.h> /* memset */
+#include <float.h>
+#include <errno.h>
+#include <stdlib.h>
+#include <locale.h>
 
 #include "../include/variant.h"
 #include "../include/errorcodes.h"
 #include "../include/helpers.h"
 
-int var_setEnum(dlmsVARIANT* data, unsigned char value)
+int var_setEnum(dlmsVARIANT *data, unsigned char value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_ENUM;
@@ -56,7 +57,7 @@ int var_setEnum(dlmsVARIANT* data, unsigned char value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_setUInt8(dlmsVARIANT* data, unsigned char value)
+int var_setUInt8(dlmsVARIANT *data, unsigned char value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_UINT8;
@@ -64,7 +65,7 @@ int var_setUInt8(dlmsVARIANT* data, unsigned char value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_setUInt16(dlmsVARIANT* data, uint16_t value)
+int var_setUInt16(dlmsVARIANT *data, uint16_t value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_UINT16;
@@ -72,7 +73,7 @@ int var_setUInt16(dlmsVARIANT* data, uint16_t value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_setUInt32(dlmsVARIANT* data, uint32_t value)
+int var_setUInt32(dlmsVARIANT *data, uint32_t value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_UINT32;
@@ -80,7 +81,7 @@ int var_setUInt32(dlmsVARIANT* data, uint32_t value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_setUInt64(dlmsVARIANT* data, uint64_t value)
+int var_setUInt64(dlmsVARIANT *data, uint64_t value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_UINT64;
@@ -88,7 +89,7 @@ int var_setUInt64(dlmsVARIANT* data, uint64_t value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_setInt8(dlmsVARIANT* data, char value)
+int var_setInt8(dlmsVARIANT *data, char value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_INT8;
@@ -96,7 +97,7 @@ int var_setInt8(dlmsVARIANT* data, char value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_setInt16(dlmsVARIANT* data, short value)
+int var_setInt16(dlmsVARIANT *data, short value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_INT16;
@@ -104,7 +105,7 @@ int var_setInt16(dlmsVARIANT* data, short value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_setInt32(dlmsVARIANT* data, int32_t value)
+int var_setInt32(dlmsVARIANT *data, int32_t value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_INT32;
@@ -112,7 +113,7 @@ int var_setInt32(dlmsVARIANT* data, int32_t value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_setInt64(dlmsVARIANT* data, int64_t value)
+int var_setInt64(dlmsVARIANT *data, int64_t value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_INT64;
@@ -121,16 +122,16 @@ int var_setInt64(dlmsVARIANT* data, int64_t value)
 }
 
 #ifndef DLMS_IGNORE_FLOAT64
-int var_setDouble(dlmsVARIANT* data, double value)
+int var_setDouble(dlmsVARIANT *data, double value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_FLOAT64;
     data->dblVal = value;
     return DLMS_ERROR_CODE_OK;
 }
-#endif //DLMS_IGNORE_FLOAT64
+#endif /*DLMS_IGNORE_FLOAT64 */
 
-int var_getUInt8(dlmsVARIANT* data, unsigned char* value)
+int var_getUInt8(dlmsVARIANT *data, unsigned char *value)
 {
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
@@ -143,7 +144,7 @@ int var_getUInt8(dlmsVARIANT* data, unsigned char* value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getUInt16(dlmsVARIANT* data, uint16_t* value)
+int var_getUInt16(dlmsVARIANT *data, uint16_t *value)
 {
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
@@ -156,7 +157,7 @@ int var_getUInt16(dlmsVARIANT* data, uint16_t* value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getUInt32(dlmsVARIANT* data, uint32_t* value)
+int var_getUInt32(dlmsVARIANT *data, uint32_t *value)
 {
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
@@ -169,7 +170,7 @@ int var_getUInt32(dlmsVARIANT* data, uint32_t* value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getUInt64(dlmsVARIANT* data, uint64_t* value)
+int var_getUInt64(dlmsVARIANT *data, uint64_t *value)
 {
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
@@ -182,7 +183,7 @@ int var_getUInt64(dlmsVARIANT* data, uint64_t* value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getInt8(dlmsVARIANT* data, char* value)
+int var_getInt8(dlmsVARIANT *data, char *value)
 {
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
@@ -195,7 +196,7 @@ int var_getInt8(dlmsVARIANT* data, char* value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getInt16(dlmsVARIANT* data, short* value)
+int var_getInt16(dlmsVARIANT *data, short *value)
 {
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
@@ -208,7 +209,7 @@ int var_getInt16(dlmsVARIANT* data, short* value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getInt32(dlmsVARIANT* data, int32_t* value)
+int var_getInt32(dlmsVARIANT *data, int32_t *value)
 {
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
@@ -221,7 +222,7 @@ int var_getInt32(dlmsVARIANT* data, int32_t* value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getInt64(dlmsVARIANT* data, int64_t* value)
+int var_getInt64(dlmsVARIANT *data, int64_t *value)
 {
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
@@ -234,7 +235,7 @@ int var_getInt64(dlmsVARIANT* data, int64_t* value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_addBytes(dlmsVARIANT* data, const unsigned char* value, uint16_t count)
+int var_addBytes(dlmsVARIANT *data, const unsigned char *value, uint16_t count)
 {
     if (data->vt != DLMS_DATA_TYPE_OCTET_STRING)
     {
@@ -242,59 +243,53 @@ int var_addBytes(dlmsVARIANT* data, const unsigned char* value, uint16_t count)
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
 #else
         var_clear(data);
-        data->byteArr = (gxByteBuffer*)gxmalloc(sizeof(gxByteBuffer));
+        data->byteArr = (gxByteBuffer *)gxmalloc(sizeof(gxByteBuffer));
         if (data->byteArr == NULL)
         {
             return DLMS_ERROR_CODE_OUTOFMEMORY;
         }
         BYTE_BUFFER_INIT(data->byteArr);
         data->vt = DLMS_DATA_TYPE_OCTET_STRING;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
 #ifndef DLMS_IGNORE_MALLOC
     else
     {
         bb_clear(data->byteArr);
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     return bb_set(data->byteArr, value, count);
 }
 
 #ifndef DLMS_IGNORE_MALLOC
-int var_setString(dlmsVARIANT* data, const char* value, uint16_t count)
+int var_setString(dlmsVARIANT *data, const char *value, uint16_t count)
 {
     var_clear(data);
     if (data->vt != DLMS_DATA_TYPE_STRING)
     {
         var_clear(data);
-        data->strVal = (gxByteBuffer*)gxmalloc(sizeof(gxByteBuffer));
+        data->strVal = (gxByteBuffer *)gxmalloc(sizeof(gxByteBuffer));
         BYTE_BUFFER_INIT(data->strVal);
         data->vt = DLMS_DATA_TYPE_STRING;
     }
-    bb_set(data->strVal, (const unsigned char*)value, count);
+    bb_set(data->strVal, (const unsigned char *)value, count);
     return DLMS_ERROR_CODE_OK;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
-int var_addOctetString(
-    dlmsVARIANT* data,
-    gxByteBuffer* ba)
+int var_addOctetString(dlmsVARIANT *data, gxByteBuffer *ba)
 {
     var_clear(data);
     return var_addBytes(data, ba->data + ba->position, (uint16_t)(ba->size - ba->position));
 }
 
-int var_addByteArray(
-    dlmsVARIANT* data,
-    gxByteBuffer* ba,
-    uint16_t index,
-    uint16_t count)
+int var_addByteArray(dlmsVARIANT *data, gxByteBuffer *ba, uint16_t index, uint16_t count)
 {
     return var_addBytes(data, ba->data + index, count);
 }
 
-//Initialize variant.
-int var_init(dlmsVARIANT* data)
+/*Initialize variant. */
+int var_init(dlmsVARIANT *data)
 {
     data->vt = DLMS_DATA_TYPE_NONE;
     data->byteArr = NULL;
@@ -302,36 +297,32 @@ int var_init(dlmsVARIANT* data)
 }
 
 #ifndef DLMS_IGNORE_MALLOC
-void var_attachArray(dlmsVARIANT* data,
-    const variantArray* arr,
-    const uint16_t count)
+void var_attachArray(dlmsVARIANT *data, const variantArray *arr, const uint16_t count)
 {
-    data->Arr = (variantArray*)gxmalloc(sizeof(variantArray));
+    data->Arr = (variantArray *)gxmalloc(sizeof(variantArray));
     data->vt = DLMS_DATA_TYPE_ARRAY;
     data->Arr->capacity = 0x8000 + count;
     data->Arr->size = count;
-    data->Arr->data = (void**)arr->data;
+    data->Arr->data = (void **)arr->data;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
 #ifndef DLMS_IGNORE_MALLOC
-void var_attachStructure(dlmsVARIANT* data,
-    const dlmsVARIANT** arr,
-    const uint16_t count)
+void var_attachStructure(dlmsVARIANT *data, const dlmsVARIANT **arr, const uint16_t count)
 {
-    data->Arr = (variantArray*)gxmalloc(sizeof(variantArray));
+    data->Arr = (variantArray *)gxmalloc(sizeof(variantArray));
     data->vt = DLMS_DATA_TYPE_STRUCTURE;
     data->Arr->capacity = 0x8000 + count;
     data->Arr->size = count;
-    data->Arr->data = (void**)arr;
+    data->Arr->data = (void **)arr;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
-//Clear variant.
-int var_clear(dlmsVARIANT* data)
+/*Clear variant. */
+int var_clear(dlmsVARIANT *data)
 {
 #ifdef DLMS_IGNORE_MALLOC
-    //Referenced values are not cleared. User must do it.
+    /*Referenced values are not cleared. User must do it. */
     if ((data->vt & DLMS_DATA_TYPE_BYREF) == 0)
     {
         data->llVal = 0;
@@ -339,7 +330,7 @@ int var_clear(dlmsVARIANT* data)
     }
     data->size = 0;
 #else
-    //Referenced values are not cleared. User must do it.
+    /*Referenced values are not cleared. User must do it. */
     if ((data->vt & DLMS_DATA_TYPE_BYREF) != 0)
     {
         return 0;
@@ -406,25 +397,26 @@ int var_clear(dlmsVARIANT* data)
         break;
     }
     data->vt = DLMS_DATA_TYPE_NONE;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getDateTime2(
-    gxtime* dateTime,
-    gxByteBuffer* ba)
+int var_getDateTime2(gxtime *dateTime, gxByteBuffer *ba)
 {
     uint16_t year = 0xFFFF;
     unsigned char month = 0xFF, day = 0xFF, hour = 0xFF, minute = 0xFF, second = 0xFF, dayOfWeek = 0xFF;
 #ifdef DLMS_USE_EPOCH_TIME
-    time_fromUnixTime2(dateTime->value, &year, &month,
-        &day, &hour, &minute, &second, &dayOfWeek);
-    //Add year.
+    time_fromUnixTime2(dateTime->value, &year, &month, &day, &hour, &minute, &second, &dayOfWeek);
+    if ((dateTime->skip & DATETIME_SKIPS_DAY) != 0 && (dateTime->skip & DATETIME_SKIPS_DAYOFWEEK) == 0)
+    {
+        dayOfWeek = dateTime->weekday;
+    }
+    /*Add year. */
     if ((dateTime->skip & DATETIME_SKIPS_YEAR) != 0)
     {
         year = 0xFFFF;
     }
-    if ((dateTime->skip & (DATETIME_SKIPS_YEAR | DATETIME_SKIPS_MONTH | DATETIME_SKIPS_DAY)) != 0)
+    if ((dateTime->skip & DATETIME_SKIPS_DAYOFWEEK) != 0)
     {
         dayOfWeek = 0xFF;
     }
@@ -433,7 +425,7 @@ int var_getDateTime2(
     {
         time_addMinutes(dateTime, -60);
     }
-    //Add year.
+    /*Add year. */
     if (dateTime->value.tm_year != -1 && (dateTime->skip & DATETIME_SKIPS_YEAR) == 0)
     {
         year = (uint16_t)(1900 + dateTime->value.tm_year);
@@ -468,30 +460,30 @@ int var_getDateTime2(
             day = (unsigned char)dateTime->value.tm_mday;
         }
     }
-    //Add week day
+    /*Add week day */
     if ((dateTime->value.tm_wday != -1 && dateTime->skip & DATETIME_SKIPS_DAYOFWEEK) == 0)
     {
         dayOfWeek = (unsigned char)dateTime->value.tm_wday;
     }
-    //Add Hours
+    /*Add Hours */
     if (dateTime->value.tm_hour != -1 && (dateTime->skip & DATETIME_SKIPS_HOUR) == 0)
     {
         hour = (unsigned char)dateTime->value.tm_hour;
     }
-    //Add Minutes
+    /*Add Minutes */
     if (dateTime->value.tm_min != -1 && (dateTime->skip & DATETIME_SKIPS_MINUTE) == 0)
     {
         minute = (unsigned char)dateTime->value.tm_min;
     }
-    //Add seconds.
+    /*Add seconds. */
     if (dateTime->value.tm_sec != -1 && (dateTime->skip & DATETIME_SKIPS_SECOND) == 0)
     {
         second = (unsigned char)dateTime->value.tm_sec;
     }
-#endif // DLMS_USE_EPOCH_TIME
-    //Add year.
+#endif /* DLMS_USE_EPOCH_TIME */
+    /*Add year. */
     bb_setUInt16(ba, year);
-    //Add month
+    /*Add month */
     if ((dateTime->extraInfo & DLMS_DATE_TIME_EXTRA_INFO_DST_BEGIN) != 0)
     {
         bb_setUInt8(ba, 0xFE);
@@ -508,7 +500,7 @@ int var_getDateTime2(
     {
         bb_setUInt8(ba, 0xFF);
     }
-    //Add day
+    /*Add day */
     if ((dateTime->extraInfo & DLMS_DATE_TIME_EXTRA_INFO_LAST_DAY) != 0)
     {
         bb_setUInt8(ba, 0xFE);
@@ -525,10 +517,10 @@ int var_getDateTime2(
     {
         bb_setUInt8(ba, 0xFF);
     }
-    //Add week day
+    /*Add week day */
     if ((dateTime->skip & DATETIME_SKIPS_DAYOFWEEK) == 0)
     {
-        //If Sunday.
+        /*If Sunday. */
         if (dayOfWeek == 0)
         {
             dayOfWeek = 7;
@@ -540,7 +532,7 @@ int var_getDateTime2(
         bb_setUInt8(ba, 0xFF);
     }
 
-    //Add Hours
+    /*Add Hours */
     if ((dateTime->skip & DATETIME_SKIPS_HOUR) == 0)
     {
         bb_setUInt8(ba, hour);
@@ -549,7 +541,7 @@ int var_getDateTime2(
     {
         bb_setUInt8(ba, 0xFF);
     }
-    //Add Minutes
+    /*Add Minutes */
     if ((dateTime->skip & DATETIME_SKIPS_MINUTE) == 0)
     {
         bb_setUInt8(ba, minute);
@@ -558,7 +550,7 @@ int var_getDateTime2(
     {
         bb_setUInt8(ba, 0xFF);
     }
-    //Add seconds.
+    /*Add seconds. */
     if ((dateTime->skip & DATETIME_SKIPS_SECOND) == 0)
     {
         bb_setUInt8(ba, second);
@@ -567,9 +559,9 @@ int var_getDateTime2(
     {
         bb_setUInt8(ba, 0xFF);
     }
-    //Add ms.
+    /*Add ms. */
 #ifdef DLMS_ITALIAN_STANDARD
-    //Italian standard uses 0 for ms.
+    /*Italian standard uses 0 for ms. */
     bb_setUInt8(ba, 0x00);
 #else
     if ((dateTime->skip & DATETIME_SKIPS_MS) == 0)
@@ -580,17 +572,17 @@ int var_getDateTime2(
     {
         bb_setUInt8(ba, 0xFF);
     }
-#endif //DLMS_ITALIAN_STANDARD
-    //Add Deviation
+#endif /*DLMS_ITALIAN_STANDARD */
+    /*Add Deviation */
     if (year == 0xFFFF || (dateTime->skip & DATETIME_SKIPS_DEVITATION) != 0)
     {
-        bb_setInt16(ba, 0x8000);//(not specified)
+        bb_setInt16(ba, GX_DATETIME_DEVIATION_UNSPECIFIED); /* Not specified. */
     }
     else
     {
         bb_setInt16(ba, dateTime->deviation);
     }
-    //Add clock status
+    /*Add clock status */
     if ((dateTime->skip & DATETIME_SKIPS_STATUS) != 0)
     {
         bb_setUInt8(ba, 0xFF);
@@ -602,22 +594,23 @@ int var_getDateTime2(
     return 0;
 }
 
-int var_getDate(
-    gxtime* dateTime,
-    gxByteBuffer* ba)
+int var_getDate(gxtime *dateTime, gxByteBuffer *ba)
 {
     uint16_t year = 0xFFFF;
     unsigned char month = 0xFF, day = 0xFF, dayOfWeek = 0xFF;
 #ifdef DLMS_USE_EPOCH_TIME
-    time_fromUnixTime2(dateTime->value, &year, &month,
-        &day, NULL, NULL, NULL, &dayOfWeek);
-    //Add year.
+    time_fromUnixTime2(dateTime->value, &year, &month, &day, NULL, NULL, NULL, &dayOfWeek);
+    if ((dateTime->skip & DATETIME_SKIPS_DAY) != 0 && (dateTime->skip & DATETIME_SKIPS_DAYOFWEEK) == 0)
+    {
+        dayOfWeek = dateTime->weekday;
+    }
+    /*Add year. */
     if ((dateTime->skip & DATETIME_SKIPS_YEAR) != 0)
     {
         year = 0xFFFF;
     }
 #else
-    //Add year.
+    /*Add year. */
     if (dateTime->value.tm_year != -1 && (dateTime->skip & DATETIME_SKIPS_YEAR) == 0)
     {
         year = (uint16_t)(1900 + dateTime->value.tm_year);
@@ -630,15 +623,15 @@ int var_getDate(
     {
         day = (unsigned char)dateTime->value.tm_mday;
     }
-    //Add week day
+    /*Add week day */
     if ((dateTime->value.tm_wday != -1 && dateTime->skip & DATETIME_SKIPS_DAYOFWEEK) == 0)
     {
         dayOfWeek = (unsigned char)dateTime->value.tm_wday;
     }
-#endif // DLMS_USE_EPOCH_TIME
-    //Add year.
+#endif /* DLMS_USE_EPOCH_TIME */
+    /*Add year. */
     bb_setUInt16(ba, year);
-    //Add month
+    /*Add month */
     if ((dateTime->skip & DATETIME_SKIPS_MONTH) == 0)
     {
         if ((dateTime->extraInfo & DLMS_DATE_TIME_EXTRA_INFO_DST_BEGIN) != 0)
@@ -655,7 +648,7 @@ int var_getDate(
     {
         bb_setUInt8(ba, 0xFF);
     }
-    //Add day
+    /*Add day */
     if ((dateTime->skip & DATETIME_SKIPS_DAY) == 0)
     {
         if ((dateTime->extraInfo & DLMS_DATE_TIME_EXTRA_INFO_LAST_DAY) != 0)
@@ -672,10 +665,10 @@ int var_getDate(
     {
         bb_setUInt8(ba, 0xFF);
     }
-    //Add week day
+    /*Add week day */
     if ((dateTime->skip & DATETIME_SKIPS_DAYOFWEEK) == 0)
     {
-        //If Sunday.
+        /*If Sunday. */
         if (dayOfWeek == 0)
         {
             dayOfWeek = 7;
@@ -689,36 +682,33 @@ int var_getDate(
     return 0;
 }
 
-int var_getTime(
-    gxtime* dateTime,
-    gxByteBuffer* ba)
+int var_getTime(gxtime *dateTime, gxByteBuffer *ba)
 {
     unsigned char hour = 0xFF, minute = 0xFF, second = 0xFF;
 #ifdef DLMS_USE_EPOCH_TIME
-    int ret = time_fromUnixTime2(dateTime->value, NULL, NULL,
-        NULL, &hour, &minute, &second, NULL);
+    int ret = time_fromUnixTime2(dateTime->value, NULL, NULL, NULL, &hour, &minute, &second, NULL);
     if (ret != 0)
     {
         return ret;
     }
 #else
-    //Add Hours
+    /*Add Hours */
     if (dateTime->value.tm_hour != -1 && (dateTime->skip & DATETIME_SKIPS_HOUR) == 0)
     {
         hour = (unsigned char)dateTime->value.tm_hour;
     }
-    //Add Minutes
+    /*Add Minutes */
     if (dateTime->value.tm_min != -1 && (dateTime->skip & DATETIME_SKIPS_MINUTE) == 0)
     {
         minute = (unsigned char)dateTime->value.tm_min;
     }
-    //Add seconds.
+    /*Add seconds. */
     if (dateTime->value.tm_sec != -1 && (dateTime->skip & DATETIME_SKIPS_SECOND) == 0)
     {
         second = (unsigned char)dateTime->value.tm_sec;
     }
-#endif // DLMS_USE_EPOCH_TIME
-    //Add Hours
+#endif /* DLMS_USE_EPOCH_TIME */
+    /*Add Hours */
     if ((dateTime->skip & DATETIME_SKIPS_HOUR) == 0)
     {
         bb_setUInt8(ba, hour);
@@ -727,7 +717,7 @@ int var_getTime(
     {
         bb_setUInt8(ba, 0xFF);
     }
-    //Add Minutes
+    /*Add Minutes */
     if ((dateTime->skip & DATETIME_SKIPS_MINUTE) == 0)
     {
         bb_setUInt8(ba, minute);
@@ -736,7 +726,7 @@ int var_getTime(
     {
         bb_setUInt8(ba, 0xFF);
     }
-    //Add seconds.
+    /*Add seconds. */
     if ((dateTime->skip & DATETIME_SKIPS_SECOND) == 0)
     {
         bb_setUInt8(ba, second);
@@ -745,9 +735,9 @@ int var_getTime(
     {
         bb_setUInt8(ba, 0xFF);
     }
-    //Add ms.
+    /*Add ms. */
 #ifdef DLMS_ITALIAN_STANDARD
-    //Italian standard uses 0 for ms.
+    /*Italian standard uses 0 for ms. */
     bb_setUInt8(ba, 0x00);
 #else
     if ((dateTime->skip & DATETIME_SKIPS_MS) == 0)
@@ -758,14 +748,12 @@ int var_getTime(
     {
         bb_setUInt8(ba, 0xFF);
     }
-#endif //DLMS_ITALIAN_STANDARD
+#endif /*DLMS_ITALIAN_STANDARD */
     return 0;
 }
 
-//Get bytes from variant value.
-int var_getBytes(
-    dlmsVARIANT* data,
-    gxByteBuffer* ba)
+/*Get bytes from variant value. */
+int var_getBytes(dlmsVARIANT *data, gxByteBuffer *ba)
 {
     return var_getBytes2(data, data->vt, ba);
 }
@@ -779,13 +767,13 @@ int var_getBytes(
 * value
 *            Added value.
 */
-int var_setOctetString(gxByteBuffer* buff, dlmsVARIANT* value)
+int var_setOctetString(gxByteBuffer *buff, dlmsVARIANT *value)
 {
     if (value->vt == DLMS_DATA_TYPE_STRING)
     {
         gxByteBuffer bb;
         BYTE_BUFFER_INIT(&bb);
-        bb_addHexString(&bb, (char*)value->strVal->data);
+        bb_addHexString(&bb, (char *)value->strVal->data);
         hlp_setObjectCount(bb.size, buff);
         bb_set2(buff, &bb, 0, bb.size);
     }
@@ -807,49 +795,35 @@ int var_setOctetString(gxByteBuffer* buff, dlmsVARIANT* value)
     }
     else
     {
-        // Invalid data type.
+        /* Invalid data type. */
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
     return 0;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
-
-//Get bytes from variant value.
-int var_getBytes2(
-    dlmsVARIANT* data,
-    DLMS_DATA_TYPE type,
-    gxByteBuffer* ba)
+/*Get bytes from variant value. */
+int var_getBytes2(dlmsVARIANT *data, DLMS_DATA_TYPE type, gxByteBuffer *ba)
 {
     return var_getBytes3(data, type, ba, 1);
 }
 
-int var_getBytes3(
-    dlmsVARIANT* data,
-    DLMS_DATA_TYPE type,
-    gxByteBuffer* ba,
-    unsigned char addType)
+int var_getBytes3(dlmsVARIANT *data, DLMS_DATA_TYPE type, gxByteBuffer *ba, unsigned char addType)
 {
     return var_getBytes4(data, type, ba, addType, 1, 1);
 }
 
-int var_getBytes4(
-    dlmsVARIANT* data,
-    DLMS_DATA_TYPE type,
-    gxByteBuffer* ba,
-    unsigned char addType,
-    unsigned char addArraySize,
-    unsigned char addStructureSize)
+int var_getBytes4(dlmsVARIANT *data, DLMS_DATA_TYPE type, gxByteBuffer *ba, unsigned char addType,
+                  unsigned char addArraySize, unsigned char addStructureSize)
 {
     int ret = 0, pos;
     if ((type & DLMS_DATA_TYPE_BYREF) != 0)
     {
         return var_getBytes3(data, type & ~DLMS_DATA_TYPE_BYREF, ba, addType);
     }
-    if (type == DLMS_DATA_TYPE_STRUCTURE ||
-        type == DLMS_DATA_TYPE_ARRAY)
+    if (type == DLMS_DATA_TYPE_STRUCTURE || type == DLMS_DATA_TYPE_ARRAY)
     {
-        dlmsVARIANT* tmp;
+        dlmsVARIANT *tmp;
         if (addType)
         {
             if ((ret = bb_setUInt8(ba, type)) != 0)
@@ -857,8 +831,7 @@ int var_getBytes4(
                 return ret;
             }
         }
-        if ((type == DLMS_DATA_TYPE_ARRAY && addArraySize) ||
-            (type == DLMS_DATA_TYPE_STRUCTURE && addStructureSize))
+        if ((type == DLMS_DATA_TYPE_ARRAY && addArraySize) || (type == DLMS_DATA_TYPE_STRUCTURE && addStructureSize))
         {
             ret = hlp_setObjectCount(data->Arr != NULL ? data->Arr->size : 0, ba);
         }
@@ -869,7 +842,8 @@ int var_getBytes4(
                 for (pos = 0; pos != data->Arr->size; ++pos)
                 {
                     if ((ret = va_getByIndex(data->Arr, pos, &tmp)) != DLMS_ERROR_CODE_OK ||
-                        (ret = var_getBytes4(tmp, tmp->vt, ba, addType, addArraySize, addStructureSize)) != DLMS_ERROR_CODE_OK)
+                        (ret = var_getBytes4(tmp, tmp->vt, ba, addType, addArraySize, addStructureSize)) !=
+                            DLMS_ERROR_CODE_OK)
                     {
                         break;
                     }
@@ -929,15 +903,16 @@ int var_getBytes4(
         ret = bb_setFloat(ba, (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->pfltVal : data->fltVal);
 #else
         ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
-#endif //DLMS_IGNORE_FLOAT32
+#endif /*DLMS_IGNORE_FLOAT32 */
         break;
     case DLMS_DATA_TYPE_FLOAT64:
 #ifndef DLMS_IGNORE_FLOAT64
         ret = bb_setDouble(ba, (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->pdblVal : data->dblVal);
 #else
         ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
-#endif //DLMS_IGNORE_FLOAT64
+#endif /*DLMS_IGNORE_FLOAT64 */
         break;
+    case DLMS_DATA_TYPE_STRING_UTF8: /* GX_GENERATOR_STATIC_UTF8 */
     case DLMS_DATA_TYPE_STRING:
 #ifndef DLMS_IGNORE_MALLOC
         if (data->strVal == NULL)
@@ -952,19 +927,19 @@ int var_getBytes4(
             }
         }
 #else
-        if (data->vt == (DLMS_DATA_TYPE_BYREF | DLMS_DATA_TYPE_STRING))
+        if (data->vt == (DLMS_DATA_TYPE_BYREF | DLMS_DATA_TYPE_STRING) ||
+            data->vt == (DLMS_DATA_TYPE_BYREF | DLMS_DATA_TYPE_STRING_UTF8))
         {
-            if ((ret = hlp_setObjectCount(data->size, ba)) != 0 ||
-                (ret = bb_set(ba, data->pbVal, data->size)) != 0)
+            if ((ret = hlp_setObjectCount(data->size, ba)) != 0 || (ret = bb_set(ba, data->pbVal, data->size)) != 0)
             {
-                //Error code is returned at the end of the function.
+                /*Error code is returned at the end of the function. */
             }
         }
         else
         {
             ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
         break;
     case DLMS_DATA_TYPE_OCTET_STRING:
 #ifndef DLMS_IGNORE_MALLOC
@@ -1017,10 +992,9 @@ int var_getBytes4(
         }
         else if (data->vt == (DLMS_DATA_TYPE_BYREF | DLMS_DATA_TYPE_OCTET_STRING))
         {
-            if ((ret = hlp_setObjectCount(data->size, ba)) != 0 ||
-                (ret = bb_set(ba, data->pbVal, data->size)) != 0)
+            if ((ret = hlp_setObjectCount(data->size, ba)) != 0 || (ret = bb_set(ba, data->pbVal, data->size)) != 0)
             {
-                //Error code is returned at the end of the function.
+                /*Error code is returned at the end of the function. */
             }
         }
         else
@@ -1028,10 +1002,10 @@ int var_getBytes4(
             if ((ret = hlp_setObjectCount(data->byteArr->size, ba)) != 0 ||
                 (ret = bb_set(ba, data->byteArr->data, data->byteArr->size)) != 0)
             {
-                //Error code is returned at the end of the function.
+                /*Error code is returned at the end of the function. */
             }
         }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
         break;
     case DLMS_DATA_TYPE_DATETIME:
     {
@@ -1039,7 +1013,7 @@ int var_getBytes4(
         ret = var_getDateTime2(data->pVal, ba);
 #else
         ret = var_getDateTime2(data->dateTime, ba);
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
         break;
     }
     case DLMS_DATA_TYPE_DATE:
@@ -1048,7 +1022,7 @@ int var_getBytes4(
         ret = var_getDate(data->pVal, ba);
 #else
         ret = var_getDate(data->dateTime, ba);
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
         break;
     }
@@ -1058,7 +1032,7 @@ int var_getBytes4(
         ret = var_getTime(data->pVal, ba);
 #else
         ret = var_getTime(data->dateTime, ba);
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
         break;
     }
@@ -1070,26 +1044,26 @@ int var_getBytes4(
         }
         break;
     }
-#ifndef DLMS_IGNORE_DELTA
+#ifndef DLMS_IGNORE_DELTA_VALUE
     case DLMS_DATA_TYPE_DELTA_INT8:
         ret = bb_setInt8(ba, (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->pcVal : data->cVal);
         break;
     case DLMS_DATA_TYPE_DELTA_INT16:
-        ret = bb_setInt16(ba, (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->puiVal : data->uiVal);
+        ret = bb_setInt16(ba, (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->piVal : data->iVal);
         break;
     case DLMS_DATA_TYPE_DELTA_INT32:
         ret = bb_setUInt32(ba, (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->plVal : data->lVal);
         break;
     case DLMS_DATA_TYPE_DELTA_UINT8:
-        ret = bb_setInt8(ba, (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->pcVal : data->cVal);
+        ret = bb_setUInt8(ba, (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->pbVal : data->bVal);
         break;
     case DLMS_DATA_TYPE_DELTA_UINT16:
-        ret = bb_setInt16(ba, (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->puiVal : data->uiVal);
+        ret = bb_setUInt16(ba, (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->puiVal : data->uiVal);
         break;
     case DLMS_DATA_TYPE_DELTA_UINT32:
-        ret = bb_setUInt32(ba, (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->plVal : data->lVal);
+        ret = bb_setUInt32(ba, (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->pulVal : data->ulVal);
         break;
-#endif //DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_DELTA_VALUE */
 
     default:
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
@@ -1100,7 +1074,7 @@ int var_getBytes4(
     return ret;
 }
 
-//Get size in bytes.
+/*Get size in bytes. */
 int var_getSize(DLMS_DATA_TYPE vt)
 {
     int nSize = -1;
@@ -1146,7 +1120,7 @@ int var_getSize(DLMS_DATA_TYPE vt)
     case DLMS_DATA_TYPE_TIME:
         nSize = 4;
         break;
-#ifndef DLMS_IGNORE_DELTA
+#ifndef DLMS_IGNORE_DELTA_VALUE
     case DLMS_DATA_TYPE_DELTA_INT8:
     case DLMS_DATA_TYPE_DELTA_UINT8:
         nSize = 1;
@@ -1157,16 +1131,17 @@ int var_getSize(DLMS_DATA_TYPE vt)
         break;
     case DLMS_DATA_TYPE_DELTA_INT32:
     case DLMS_DATA_TYPE_DELTA_UINT32:
+        nSize = 4;
         break;
-#endif //DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_DELTA_VALUE */
     default:
         break;
     }
     return nSize;
 }
 
-//Convert variant value to integer.
-int var_toInteger(dlmsVARIANT* data)
+/*Convert variant value to integer. */
+int var_toInteger(dlmsVARIANT *data)
 {
     int ret;
     if ((data->vt & DLMS_DATA_TYPE_BYREF) != 0)
@@ -1236,15 +1211,15 @@ int var_toInteger(dlmsVARIANT* data)
     case DLMS_DATA_TYPE_FLOAT32:
         ret = (int)data->fltVal;
         break;
-#endif //DLMS_IGNORE_FLOAT32
+#endif /*DLMS_IGNORE_FLOAT32 */
 #ifndef DLMS_IGNORE_FLOAT64
     case DLMS_DATA_TYPE_FLOAT64:
         ret = (int)data->dblVal;
         break;
-#endif //DLMS_IGNORE_FLOAT64
+#endif /*DLMS_IGNORE_FLOAT64 */
 #ifndef DLMS_IGNORE_MALLOC
     case DLMS_DATA_TYPE_STRING:
-        ret = hlp_stringToInt((const char*)data->strVal);
+        ret = hlp_stringToInt((const char *)data->strVal);
         break;
     case DLMS_DATA_TYPE_BIT_STRING:
     {
@@ -1253,8 +1228,8 @@ int var_toInteger(dlmsVARIANT* data)
         ret = (int)value;
     }
     break;
-#endif //DLMS_IGNORE_MALLOC
-#ifndef DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_MALLOC */
+#ifndef DLMS_IGNORE_DELTA_VALUE
     case DLMS_DATA_TYPE_DELTA_INT8:
         ret = data->cVal;
         break;
@@ -1273,7 +1248,7 @@ int var_toInteger(dlmsVARIANT* data)
     case DLMS_DATA_TYPE_DELTA_UINT32:
         ret = data->ulVal;
         break;
-#endif //DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_DELTA_VALUE */
     default:
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
         assert(0);
@@ -1284,31 +1259,31 @@ int var_toInteger(dlmsVARIANT* data)
     return ret;
 }
 
-char va_isAttached(variantArray* arr)
+char va_isAttached(variantArray *arr)
 {
     return (arr->capacity & 0x8000) == 0x8000;
 }
 
-uint16_t va_size(variantArray* arr)
+uint16_t va_size(variantArray *arr)
 {
     return arr == NULL ? 0 : arr->size;
 }
 
-uint16_t va_getCapacity(variantArray* arr)
+uint16_t va_getCapacity(variantArray *arr)
 {
     return arr == NULL ? 0 : arr->capacity & 0x7FFF;
 }
 
-//Initialize variantArray.
-void va_init(variantArray* arr)
+/*Initialize variantArray. */
+void va_init(variantArray *arr)
 {
     arr->capacity = 0;
     arr->data = NULL;
     arr->size = 0;
 }
 
-//Allocate new size for the array in bytes.
-int va_capacity(variantArray* arr, uint16_t capacity)
+/*Allocate new size for the array in bytes. */
+int va_capacity(variantArray *arr, uint16_t capacity)
 {
 #ifndef DLMS_IGNORE_MALLOC
     if (!va_isAttached(arr))
@@ -1325,7 +1300,7 @@ int va_capacity(variantArray* arr, uint16_t capacity)
         {
             if (arr->capacity == 0)
             {
-                arr->data = (void**)gxmalloc(capacity * sizeof(dlmsVARIANT*));
+                arr->data = (void **)gxmalloc(capacity * sizeof(dlmsVARIANT *));
                 if (arr->data == NULL)
                 {
                     return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -1334,31 +1309,31 @@ int va_capacity(variantArray* arr, uint16_t capacity)
             else
             {
 #ifdef gxrealloc
-                //If compiler supports realloc.
-                void** tmp = (void**)gxrealloc(arr->data, capacity * sizeof(dlmsVARIANT*));
+                /*If compiler supports realloc. */
+                void **tmp = (void **)gxrealloc(arr->data, capacity * sizeof(dlmsVARIANT *));
                 if (tmp == NULL)
                 {
                     return DLMS_ERROR_CODE_OUTOFMEMORY;
                 }
                 arr->data = tmp;
 #else
-                //If compiler doesn't support realloc.
-                void** old = arr->data;
-                arr->data = (void**)gxmalloc(capacity * sizeof(dlmsVARIANT*));
-                //If not enought memory available.
+                /*If compiler doesn't support realloc. */
+                void **old = arr->data;
+                arr->data = (void **)gxmalloc(capacity * sizeof(dlmsVARIANT *));
+                /*If not enought memory available. */
                 if (arr->data == NULL)
                 {
                     arr->data = old;
                     return DLMS_ERROR_CODE_OUTOFMEMORY;
                 }
-                memcpy(arr->data, old, sizeof(dlmsVARIANT*) * arr->size);
+                memcpy(arr->data, old, sizeof(dlmsVARIANT *) * arr->size);
                 gxfree(old);
-#endif // gxrealloc  
+#endif /* gxrealloc   */
             }
         }
         arr->capacity = capacity;
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     if (va_getCapacity(arr) < capacity)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -1366,10 +1341,10 @@ int va_capacity(variantArray* arr, uint16_t capacity)
     return 0;
 }
 
-//Push new data to the variantArray.
-int va_push(variantArray* arr, dlmsVARIANT* item)
+/*Push new data to the variantArray. */
+int va_push(variantArray *arr, dlmsVARIANT *item)
 {
-    dlmsVARIANT** p;
+    dlmsVARIANT **p;
 #ifndef DLMS_IGNORE_MALLOC
     if (!va_isAttached(arr))
     {
@@ -1382,19 +1357,18 @@ int va_push(variantArray* arr, dlmsVARIANT* item)
             }
         }
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     if (va_getCapacity(arr) <= arr->size)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    p = (dlmsVARIANT**)arr->data;
+    p = (dlmsVARIANT **)arr->data;
     p[arr->size] = item;
     ++arr->size;
     return 0;
 }
 
-void va_clear(
-    variantArray* arr)
+void va_clear(variantArray *arr)
 {
 #ifndef DLMS_IGNORE_MALLOC
     int pos;
@@ -1403,7 +1377,7 @@ void va_clear(
     {
         for (pos = 0; pos != arr->size; ++pos)
         {
-            var_clear((dlmsVARIANT*)arr->data[pos]);
+            var_clear((dlmsVARIANT *)arr->data[pos]);
             gxfree(arr->data[pos]);
         }
         gxfree(arr->data);
@@ -1413,26 +1387,20 @@ void va_clear(
     {
         arr->capacity = 0;
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     arr->size = 0;
 }
 
 #ifdef DLMS_IGNORE_MALLOC
-void va_attach(
-    variantArray* trg,
-    dlmsVARIANT* src,
-    uint16_t size,
-    uint16_t capacity)
+void va_attach(variantArray *trg, dlmsVARIANT *src, uint16_t size, uint16_t capacity)
 {
     trg->data = src;
     trg->capacity = (uint16_t)(0x8000 | capacity);
     trg->size = size;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
-void va_attach2(
-    variantArray* trg,
-    variantArray* src)
+void va_attach2(variantArray *trg, variantArray *src)
 {
     trg->capacity = src->capacity;
     trg->data = src->data;
@@ -1441,32 +1409,36 @@ void va_attach2(
     src->size = src->capacity = 0;
 }
 
-//Get item from variant array by index.
-int va_getByIndex(variantArray* arr, int index, dlmsVARIANT_PTR* item)
+/*Get item from variant array by index. */
+int va_getByIndex(variantArray *arr, int index, dlmsVARIANT_PTR *item)
 {
+#ifdef DLMS_IGNORE_MALLOC
+    dlmsVARIANT_PTR p;
+#else
+    dlmsVARIANT **p;
+#endif
+
     if (arr == NULL || index >= arr->size)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
 
 #ifdef DLMS_IGNORE_MALLOC
-    dlmsVARIANT_PTR p = (dlmsVARIANT_PTR)arr->data;
+    p = (dlmsVARIANT_PTR)arr->data;
     *item = &p[index];
     return DLMS_ERROR_CODE_OK;
 #else
-    dlmsVARIANT** p = (dlmsVARIANT**)arr->data;
+    p = (dlmsVARIANT **)arr->data;
     *item = p[index];
     return DLMS_ERROR_CODE_OK;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 }
 
 #ifndef DLMS_IGNORE_MALLOC
-int va_copyArray(
-    variantArray* target,
-    variantArray* source)
+int va_copyArray(variantArray *target, variantArray *source)
 {
     int ret = DLMS_ERROR_CODE_OK;
-    dlmsVARIANT* tmp, * tmp2;
+    dlmsVARIANT *tmp, *tmp2;
     int pos;
     va_clear(target);
     for (pos = 0; pos != source->size; ++pos)
@@ -1476,7 +1448,7 @@ int va_copyArray(
         {
             return ret;
         }
-        tmp2 = (dlmsVARIANT*)gxmalloc(sizeof(dlmsVARIANT));
+        tmp2 = (dlmsVARIANT *)gxmalloc(sizeof(dlmsVARIANT));
         var_init(tmp2);
         ret = var_copy(tmp2, tmp);
         if (ret != DLMS_ERROR_CODE_OK)
@@ -1488,24 +1460,19 @@ int va_copyArray(
     return ret;
 }
 
-int va_addValue(
-    variantArray* target,
-    dlmsVARIANT* value,
-    uint16_t count)
+int va_addValue(variantArray *target, dlmsVARIANT *value, uint16_t count)
 {
     int pos, ret = DLMS_ERROR_CODE_OK;
-    dlmsVARIANT* tmp;
+    dlmsVARIANT *tmp;
     for (pos = 0; pos != count; ++pos)
     {
-        tmp = (dlmsVARIANT*)gxmalloc(sizeof(dlmsVARIANT));
+        tmp = (dlmsVARIANT *)gxmalloc(sizeof(dlmsVARIANT));
         if (tmp == NULL)
         {
             ret = DLMS_ERROR_CODE_OUTOFMEMORY;
             break;
         }
-        if ((ret = var_init(tmp)) != 0 ||
-            (ret = var_copy(tmp, value)) != 0 ||
-            (ret = va_push(target, tmp)) != 0)
+        if ((ret = var_init(tmp)) != 0 || (ret = var_copy(tmp, value)) != 0 || (ret = va_push(target, tmp)) != 0)
         {
             break;
         }
@@ -1513,17 +1480,17 @@ int va_addValue(
     return ret;
 }
 
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
 #ifndef DLMS_IGNORE_MALLOC
-//Note! var_toString do not clear existing bytearray.
-int var_toString(dlmsVARIANT* item, gxByteBuffer* value)
+/*Note! var_toString do not clear existing bytearray. */
+int var_toString(dlmsVARIANT *item, gxByteBuffer *value)
 {
     int ret = DLMS_ERROR_CODE_OK;
     uint16_t pos;
     if (item->vt == DLMS_DATA_TYPE_ARRAY || item->vt == DLMS_DATA_TYPE_STRUCTURE)
     {
-        dlmsVARIANT* it;
+        dlmsVARIANT *it;
         bb_setInt8(value, item->vt == DLMS_DATA_TYPE_ARRAY ? '{' : '[');
         for (pos = 0; pos != item->Arr->size; ++pos)
         {
@@ -1532,8 +1499,7 @@ int var_toString(dlmsVARIANT* item, gxByteBuffer* value)
                 bb_setInt8(value, ',');
                 bb_setInt8(value, ' ');
             }
-            if ((ret = va_getByIndex(item->Arr, pos, &it)) != 0 ||
-                (ret = var_toString(it, value)) != 0)
+            if ((ret = va_getByIndex(item->Arr, pos, &it)) != 0 || (ret = var_toString(it, value)) != 0)
             {
                 break;
             }
@@ -1558,13 +1524,10 @@ int var_toString(dlmsVARIANT* item, gxByteBuffer* value)
     return ret;
 }
 
-
-//Note! va_toString do not clear existing bytearray.
-int va_toString(
-    variantArray* items,
-    gxByteBuffer* ba)
+/*Note! va_toString do not clear existing bytearray. */
+int va_toString(variantArray *items, gxByteBuffer *ba)
 {
-    dlmsVARIANT* it;
+    dlmsVARIANT *it;
     int pos, ret = DLMS_ERROR_CODE_OK;
     for (pos = 0; pos != items->size; ++pos)
     {
@@ -1583,13 +1546,14 @@ int va_toString(
     }
     return ret;
 }
-static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
+static int convert(dlmsVARIANT *item, DLMS_DATA_TYPE type)
 {
     int ret, fromSize, toSize;
     uint16_t pos;
-    char buff[250];
+    /* Includes the maximum double integer digits and a bounded decimal point. */
+    char buff[DBL_MAX_10_EXP + 32];
     dlmsVARIANT tmp, tmp3;
-    dlmsVARIANT* it;
+    dlmsVARIANT *it;
     if (item->vt == type)
     {
         return DLMS_ERROR_CODE_OK;
@@ -1604,8 +1568,15 @@ static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
     var_clear(item);
     if (type == DLMS_DATA_TYPE_STRING)
     {
-        item->strVal = (gxByteBuffer*)gxmalloc(sizeof(gxByteBuffer));
+        item->strVal = (gxByteBuffer *)gxmalloc(sizeof(gxByteBuffer));
+        if (item->strVal == NULL)
+        {
+            var_clear(&tmp);
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
         BYTE_BUFFER_INIT(item->strVal);
+        /* Keep the owned buffer clearable even when formatting fails. */
+        item->vt = type;
         switch (tmp.vt)
         {
         case DLMS_DATA_TYPE_ARRAY:
@@ -1659,9 +1630,9 @@ static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
             return DLMS_ERROR_CODE_OK;
         }
         case DLMS_DATA_TYPE_INT32:
-#ifndef DLMS_IGNORE_DELTA
+#ifndef DLMS_IGNORE_DELTA_VALUE
         case DLMS_DATA_TYPE_DELTA_INT32:
-#endif //DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_DELTA_VALUE */
         {
             hlp_intToString(buff, 250, tmp.lVal, 1, 0);
             bb_addString(item->strVal, buff);
@@ -1670,9 +1641,9 @@ static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
             return DLMS_ERROR_CODE_OK;
         }
         case DLMS_DATA_TYPE_UINT32:
-#ifndef DLMS_IGNORE_DELTA
+#ifndef DLMS_IGNORE_DELTA_VALUE
         case DLMS_DATA_TYPE_DELTA_UINT32:
-#endif //DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_DELTA_VALUE */
         {
             hlp_uint64ToString(buff, 250, tmp.ulVal, 0);
             if ((ret = bb_addString(item->strVal, buff)) == 0)
@@ -1683,9 +1654,9 @@ static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
             return ret;
         }
         case DLMS_DATA_TYPE_INT8:
-#ifndef DLMS_IGNORE_DELTA
+#ifndef DLMS_IGNORE_DELTA_VALUE
         case DLMS_DATA_TYPE_DELTA_INT8:
-#endif //DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_DELTA_VALUE */
         {
             hlp_intToString(buff, 250, tmp.cVal, 1, 0);
             bb_addString(item->strVal, buff);
@@ -1694,9 +1665,9 @@ static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
             return DLMS_ERROR_CODE_OK;
         }
         case DLMS_DATA_TYPE_INT16:
-#ifndef DLMS_IGNORE_DELTA
+#ifndef DLMS_IGNORE_DELTA_VALUE
         case DLMS_DATA_TYPE_DELTA_INT16:
-#endif //DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_DELTA_VALUE */
         {
             hlp_intToString(buff, 250, tmp.iVal, 1, 0);
             bb_addString(item->strVal, buff);
@@ -1705,9 +1676,9 @@ static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
             return DLMS_ERROR_CODE_OK;
         }
         case DLMS_DATA_TYPE_UINT8:
-#ifndef DLMS_IGNORE_DELTA
+#ifndef DLMS_IGNORE_DELTA_VALUE
         case DLMS_DATA_TYPE_DELTA_UINT8:
-#endif //DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_DELTA_VALUE */
         {
             hlp_intToString(buff, 250, tmp.bVal, 0, 0);
             bb_addString(item->strVal, buff);
@@ -1716,9 +1687,9 @@ static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
             return DLMS_ERROR_CODE_OK;
         }
         case DLMS_DATA_TYPE_UINT16:
-#ifndef DLMS_IGNORE_DELTA
+#ifndef DLMS_IGNORE_DELTA_VALUE
         case DLMS_DATA_TYPE_DELTA_UINT16:
-#endif //DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_DELTA_VALUE */
         {
             hlp_intToString(buff, 250, tmp.uiVal, 0, 0);
             bb_addString(item->strVal, buff);
@@ -1753,34 +1724,54 @@ static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
 #if !defined(DLMS_IGNORE_STRING_CONVERTER) && !defined(DLMS_IGNORE_FLOAT32)
         case DLMS_DATA_TYPE_FLOAT32:
         {
+            if (strlen(localeconv()->decimal_point) > 16)
+            {
+                var_clear(&tmp);
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
 #if _MSC_VER > 1000
-            sprintf_s(buff, 250, "%f", tmp.fltVal);
+            ret = sprintf_s(buff, sizeof(buff), "%f", tmp.fltVal);
 #else
-            sprintf(buff, "%f", tmp.fltVal);
+            ret = sprintf(buff, "%f", tmp.fltVal);
 #endif
-            bb_addString(item->strVal, buff);
+            if (ret < 0 || (size_t)ret >= sizeof(buff))
+            {
+                var_clear(&tmp);
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            ret = bb_addString(item->strVal, buff);
             item->vt = type;
             var_clear(&tmp);
-            return DLMS_ERROR_CODE_OK;
+            return ret;
         }
-#endif //!defined(DLMS_IGNORE_STRING_CONVERTER) && !defined(DLMS_IGNORE_FLOAT32)
+#endif /*!defined(DLMS_IGNORE_STRING_CONVERTER) && !defined(DLMS_IGNORE_FLOAT32) */
 #if !defined(DLMS_IGNORE_STRING_CONVERTER) && !defined(DLMS_IGNORE_FLOAT64)
         case DLMS_DATA_TYPE_FLOAT64:
         {
+            if (strlen(localeconv()->decimal_point) > 16)
+            {
+                var_clear(&tmp);
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
 #if _MSC_VER > 1000
-            sprintf_s(buff, 250, "%lf", tmp.dblVal);
+            ret = sprintf_s(buff, sizeof(buff), "%f", tmp.dblVal);
 #else
-            sprintf(buff, "%lf", tmp.dblVal);
+            ret = sprintf(buff, "%f", tmp.dblVal);
 #endif
-            bb_addString(item->strVal, buff);
+            if (ret < 0 || (size_t)ret >= sizeof(buff))
+            {
+                var_clear(&tmp);
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            ret = bb_addString(item->strVal, buff);
             item->vt = type;
             var_clear(&tmp);
-            return DLMS_ERROR_CODE_OK;
+            return ret;
         }
-#endif //!defined(DLMS_IGNORE_STRING_CONVERTER) && !defined(DLMS_IGNORE_FLOAT64)
+#endif /*!defined(DLMS_IGNORE_STRING_CONVERTER) && !defined(DLMS_IGNORE_FLOAT64) */
         case DLMS_DATA_TYPE_BIT_STRING:
         {
-            char* str = ba_toString(tmp.bitArr);
+            char *str = ba_toString(tmp.bitArr);
             bb_attachString(item->strVal, str);
             item->vt = type;
             var_clear(&tmp);
@@ -1796,13 +1787,13 @@ static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
             var_clear(&tmp);
             return DLMS_ERROR_CODE_OK;
         }
-#endif //DLMS_IGNORE_STRING_CONVERTER
+#endif /*DLMS_IGNORE_STRING_CONVERTER */
         case DLMS_DATA_TYPE_OCTET_STRING:
         {
 #ifndef DLMS_IGNORE_STRING_CONVERTER
             if (tmp.byteArr != NULL)
             {
-                char* str = bb_toHexString(tmp.byteArr);
+                char *str = bb_toHexString(tmp.byteArr);
                 bb_addString(item->strVal, str);
                 gxfree(str);
             }
@@ -1811,7 +1802,7 @@ static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
             return DLMS_ERROR_CODE_OK;
 #else
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
-#endif //DLMS_IGNORE_STRING_CONVERTER
+#endif /*DLMS_IGNORE_STRING_CONVERTER */
         }
         case DLMS_DATA_TYPE_NONE:
         {
@@ -1823,98 +1814,106 @@ static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
             return DLMS_ERROR_CODE_NOT_IMPLEMENTED;
         }
     }
-    else if (item->vt == DLMS_DATA_TYPE_STRING)
+    else if (tmp.vt == DLMS_DATA_TYPE_STRING)
     {
+        /* Text buffers carry lengths; libc parsers require a trailing NUL. */
+        ret = bb_setUInt8(tmp.strVal, 0);
+        if (ret != 0)
+        {
+            var_clear(&tmp);
+            return ret;
+        }
+        --tmp.strVal->size;
         if (type == DLMS_DATA_TYPE_BOOLEAN)
         {
-            item->boolVal = strcmp((char*)tmp.strVal->data, "False") == 0 ? 0 : 1;
+            item->boolVal = strcmp((char *)tmp.strVal->data, "False") == 0 ? 0 : 1;
             item->vt = type;
             var_clear(&tmp);
             return DLMS_ERROR_CODE_OK;
         }
         else if (type == DLMS_DATA_TYPE_INT32
-#ifndef DLMS_IGNORE_DELTA
-            || type == DLMS_DATA_TYPE_DELTA_INT32
-#endif //DLMS_IGNORE_DELTA
-            )
+#ifndef DLMS_IGNORE_DELTA_VALUE
+                 || type == DLMS_DATA_TYPE_DELTA_INT32
+#endif /*DLMS_IGNORE_DELTA_VALUE */
+        )
         {
-            item->lVal = hlp_stringToInt((char*)tmp.strVal->data);
+            item->lVal = hlp_stringToInt((char *)tmp.strVal->data);
             item->vt = type;
             var_clear(&tmp);
             return DLMS_ERROR_CODE_OK;
         }
         else if (type == DLMS_DATA_TYPE_UINT32
-#ifndef DLMS_IGNORE_DELTA
-            || type == DLMS_DATA_TYPE_DELTA_UINT32
-#endif //DLMS_IGNORE_DELTA
-            )
+#ifndef DLMS_IGNORE_DELTA_VALUE
+                 || type == DLMS_DATA_TYPE_DELTA_UINT32
+#endif /*DLMS_IGNORE_DELTA_VALUE */
+        )
         {
-            item->ulVal = hlp_stringToInt((char*)tmp.strVal->data) & 0xFFFFFFFF;
+            item->ulVal = hlp_stringToInt((char *)tmp.strVal->data) & 0xFFFFFFFF;
             item->vt = type;
             var_clear(&tmp);
             return DLMS_ERROR_CODE_OK;
         }
         else if (type == DLMS_DATA_TYPE_INT8
-#ifndef DLMS_IGNORE_DELTA
-            || type == DLMS_DATA_TYPE_DELTA_INT8
-#endif //DLMS_IGNORE_DELTA
-            )
+#ifndef DLMS_IGNORE_DELTA_VALUE
+                 || type == DLMS_DATA_TYPE_DELTA_INT8
+#endif /*DLMS_IGNORE_DELTA_VALUE */
+        )
         {
-            item->cVal = (char)hlp_stringToInt((char*)tmp.strVal->data);
+            item->cVal = (char)hlp_stringToInt((char *)tmp.strVal->data);
             item->vt = type;
             var_clear(&tmp);
             return DLMS_ERROR_CODE_OK;
         }
         else if (type == DLMS_DATA_TYPE_INT16
-#ifndef DLMS_IGNORE_DELTA
-            || type == DLMS_DATA_TYPE_DELTA_INT16
-#endif //DLMS_IGNORE_DELTA
-            )
+#ifndef DLMS_IGNORE_DELTA_VALUE
+                 || type == DLMS_DATA_TYPE_DELTA_INT16
+#endif /*DLMS_IGNORE_DELTA_VALUE */
+        )
         {
-            item->iVal = (short)hlp_stringToInt((char*)tmp.strVal->data);
+            item->iVal = (short)hlp_stringToInt((char *)tmp.strVal->data);
             item->vt = type;
             var_clear(&tmp);
             return DLMS_ERROR_CODE_OK;
         }
         else if (type == DLMS_DATA_TYPE_UINT8
-#ifndef DLMS_IGNORE_DELTA
-            || type == DLMS_DATA_TYPE_DELTA_UINT8
-#endif //DLMS_IGNORE_DELTA
-            )
+#ifndef DLMS_IGNORE_DELTA_VALUE
+                 || type == DLMS_DATA_TYPE_DELTA_UINT8
+#endif /*DLMS_IGNORE_DELTA_VALUE */
+        )
         {
-            item->bVal = (unsigned char)hlp_stringToInt((char*)tmp.strVal->data);
+            item->bVal = (unsigned char)hlp_stringToInt((char *)tmp.strVal->data);
             item->vt = type;
             var_clear(&tmp);
             return DLMS_ERROR_CODE_OK;
         }
         else if (type == DLMS_DATA_TYPE_UINT16
-#ifndef DLMS_IGNORE_DELTA
-            || type == DLMS_DATA_TYPE_DELTA_UINT16
-#endif //DLMS_IGNORE_DELTA
-            )
+#ifndef DLMS_IGNORE_DELTA_VALUE
+                 || type == DLMS_DATA_TYPE_DELTA_UINT16
+#endif /*DLMS_IGNORE_DELTA_VALUE */
+        )
         {
-            item->uiVal = (uint16_t)hlp_stringToInt((char*)tmp.strVal->data);
+            item->uiVal = (uint16_t)hlp_stringToInt((char *)tmp.strVal->data);
             item->vt = type;
             var_clear(&tmp);
             return DLMS_ERROR_CODE_OK;
         }
         else if (type == DLMS_DATA_TYPE_INT64)
         {
-            item->llVal = hlp_stringToInt64((char*)tmp.strVal->data);
+            item->llVal = hlp_stringToInt64((char *)tmp.strVal->data);
             item->vt = type;
             var_clear(&tmp);
             return DLMS_ERROR_CODE_OK;
         }
         else if (type == DLMS_DATA_TYPE_UINT64)
         {
-            item->ullVal = (uint64_t)hlp_stringToInt64((char*)tmp.strVal->data);
+            item->ullVal = (uint64_t)hlp_stringToInt64((char *)tmp.strVal->data);
             item->vt = type;
             var_clear(&tmp);
             return DLMS_ERROR_CODE_OK;
         }
         else if (type == DLMS_DATA_TYPE_ENUM)
         {
-            item->bVal = (unsigned char)hlp_stringToInt((char*)tmp.strVal->data);
+            item->bVal = (unsigned char)hlp_stringToInt((char *)tmp.strVal->data);
             item->vt = type;
             var_clear(&tmp);
             return DLMS_ERROR_CODE_OK;
@@ -1922,33 +1921,43 @@ static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
 #if !defined(DLMS_IGNORE_FLOAT32) && !defined(DLMS_IGNORE_STRING_CONVERTER)
         else if (type == DLMS_DATA_TYPE_FLOAT32)
         {
-#if _MSC_VER > 1000
-            sscanf_s((char*)tmp.strVal->data, "%f", &item->fltVal);
-#else
-            sscanf((char*)tmp.strVal->data, "%f", &item->fltVal);
-#endif
+            char *end;
+            double parsed;
+            errno = 0;
+            parsed = strtod((char *)tmp.strVal->data, &end);
+            if (end == (char *)tmp.strVal->data || errno == ERANGE || parsed < -FLT_MAX || parsed > FLT_MAX)
+            {
+                var_clear(&tmp);
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            item->fltVal = (float)parsed;
             item->vt = type;
             var_clear(&tmp);
             return DLMS_ERROR_CODE_OK;
         }
-#endif //DLMS_IGNORE_FLOAT32
+#endif /*DLMS_IGNORE_FLOAT32 */
 #if !defined(DLMS_IGNORE_FLOAT64) && !defined(DLMS_IGNORE_STRING_CONVERTER)
         else if (type == DLMS_DATA_TYPE_FLOAT64)
         {
-#if _MSC_VER > 1000
-            sscanf_s((char*)tmp.strVal->data, "%lf", &item->dblVal);
-#else
-            sscanf((char*)tmp.strVal->data, "%lf", &item->dblVal);
-#endif
+            char *end;
+            double parsed;
+            errno = 0;
+            parsed = strtod((char *)tmp.strVal->data, &end);
+            if (end == (char *)tmp.strVal->data || errno == ERANGE)
+            {
+                var_clear(&tmp);
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            item->dblVal = (double)parsed;
             item->vt = type;
             var_clear(&tmp);
             return DLMS_ERROR_CODE_OK;
         }
-#endif //DLMS_IGNORE_FLOAT64
+#endif /*DLMS_IGNORE_FLOAT64 */
         else if (type == DLMS_DATA_TYPE_OCTET_STRING)
         {
-            char* pBuff = (char*)tmp.strVal->data;
-            item->byteArr = (gxByteBuffer*)gxmalloc(sizeof(gxByteBuffer));
+            char *pBuff = (char *)tmp.strVal->data;
+            item->byteArr = (gxByteBuffer *)gxmalloc(sizeof(gxByteBuffer));
             BYTE_BUFFER_INIT(item->byteArr);
             bb_addHexString(item->byteArr, pBuff);
             item->vt = type;
@@ -1960,11 +1969,11 @@ static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
     }
     fromSize = var_getSize(tmp.vt);
     toSize = var_getSize(item->vt);
-    //If we try to change bigger valut to smaller check that value is not too big.
-    //Example Int16 to Int8.
+    /*If we try to change bigger valut to smaller check that value is not too big. */
+    /*Example Int16 to Int8. */
     if (fromSize > toSize)
     {
-        unsigned char* pValue = &tmp.bVal;
+        unsigned char *pValue = &tmp.bVal;
         for (pos = (unsigned char)toSize; pos != (unsigned char)fromSize; ++pos)
         {
             if (pValue[pos] != 0)
@@ -1987,7 +1996,7 @@ static int convert(dlmsVARIANT* item, DLMS_DATA_TYPE type)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_changeType(dlmsVARIANT* value, DLMS_DATA_TYPE newType)
+int var_changeType(dlmsVARIANT *value, DLMS_DATA_TYPE newType)
 {
     if (newType == value->vt)
     {
@@ -2020,21 +2029,21 @@ int var_changeType(dlmsVARIANT* value, DLMS_DATA_TYPE newType)
     case DLMS_DATA_TYPE_ENUM:
 #ifndef DLMS_IGNORE_FLOAT32
     case DLMS_DATA_TYPE_FLOAT32:
-#endif //DLMS_IGNORE_FLOAT32
+#endif /*DLMS_IGNORE_FLOAT32 */
 #ifndef DLMS_IGNORE_FLOAT64
     case DLMS_DATA_TYPE_FLOAT64:
-#endif //DLMS_IGNORE_FLOAT64
-#ifndef DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_FLOAT64 */
+#ifndef DLMS_IGNORE_DELTA_VALUE
     case DLMS_DATA_TYPE_DELTA_INT8:
     case DLMS_DATA_TYPE_DELTA_INT16:
     case DLMS_DATA_TYPE_DELTA_INT32:
     case DLMS_DATA_TYPE_DELTA_UINT8:
     case DLMS_DATA_TYPE_DELTA_UINT16:
     case DLMS_DATA_TYPE_DELTA_UINT32:
-#endif //DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_DELTA_VALUE */
         return convert(value, newType);
     default:
-        //Handled later.
+        /*Handled later. */
         break;
     }
     switch (value->vt)
@@ -2100,7 +2109,7 @@ int var_changeType(dlmsVARIANT* value, DLMS_DATA_TYPE newType)
             break;
         case DLMS_DATA_TYPE_FLOAT64:
             break;
-#ifndef DLMS_IGNORE_DELTA
+#ifndef DLMS_IGNORE_DELTA_VALUE
         case DLMS_DATA_TYPE_DELTA_INT8:
         case DLMS_DATA_TYPE_DELTA_INT16:
         case DLMS_DATA_TYPE_DELTA_INT32:
@@ -2108,7 +2117,7 @@ int var_changeType(dlmsVARIANT* value, DLMS_DATA_TYPE newType)
         case DLMS_DATA_TYPE_DELTA_UINT16:
         case DLMS_DATA_TYPE_DELTA_UINT32:
             break;
-#endif //DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_DELTA_VALUE */
         default:
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
@@ -2242,15 +2251,19 @@ int var_changeType(dlmsVARIANT* value, DLMS_DATA_TYPE newType)
     }
     return DLMS_ERROR_CODE_OK;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
-//copy variant.
-int var_copy(dlmsVARIANT* target, dlmsVARIANT* source)
+/*copy variant. */
+int var_copy(dlmsVARIANT *target, dlmsVARIANT *source)
 {
+#if !defined(DLMS_IGNORE_MALLOC)
+    unsigned char attaced;
+#endif
+
 #ifndef DLMS_IGNORE_MALLOC
-    dlmsVARIANT* it;
-    dlmsVARIANT* item;
-#endif //DLMS_IGNORE_MALLOC
+    dlmsVARIANT *it;
+    dlmsVARIANT *item;
+#endif /*DLMS_IGNORE_MALLOC */
     int ret = DLMS_ERROR_CODE_OK;
     if ((source->vt & DLMS_DATA_TYPE_BYREF) != 0)
     {
@@ -2270,8 +2283,24 @@ int var_copy(dlmsVARIANT* target, dlmsVARIANT* source)
         {
             return var_getBytes2(source, source->vt, target->byteArr);
         }
+        ret = hlp_getDataTypeSize(source->vt & ~DLMS_DATA_TYPE_BYREF);
+        if (ret == -1 || source->pVal == NULL)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+
+#ifndef DLMS_IGNORE_DELTA_VALUE
+        if ((source->vt & ~DLMS_DATA_TYPE_BYREF) >= DLMS_DATA_TYPE_DELTA_INT8 &&
+            (source->vt & ~DLMS_DATA_TYPE_BYREF) <= DLMS_DATA_TYPE_DELTA_UINT32)
+        {
+            target->vt = source->vt & ~DLMS_DATA_TYPE_BYREF;
+            target->ullVal = 0;
+            memcpy(&target->bVal, source->pVal, ret);
+            return 0;
+        }
+#endif /*DLMS_IGNORE_DELTA_VALUE */
+        memcpy(&target->bVal, source->pVal, ret);
         target->vt = source->vt & ~DLMS_DATA_TYPE_BYREF;
-        target->ullVal = *source->pullVal;
         return 0;
     }
     if ((target->vt & DLMS_DATA_TYPE_BYREF) != 0)
@@ -2289,7 +2318,7 @@ int var_copy(dlmsVARIANT* target, dlmsVARIANT* source)
                 return DLMS_ERROR_CODE_INVALID_PARAMETER;
             }
             target->size = count;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
             memcpy(target->pVal, source->byteArr + source->byteArr->position, count);
         }
         else
@@ -2304,13 +2333,13 @@ int var_copy(dlmsVARIANT* target, dlmsVARIANT* source)
         return 0;
     }
 #ifndef DLMS_IGNORE_MALLOC
-    unsigned char attaced = 0;
+    attaced = 0;
     if ((target->vt == DLMS_DATA_TYPE_ARRAY || target->vt == DLMS_DATA_TYPE_STRUCTURE) && va_isAttached(target->Arr))
     {
         attaced = 1;
     }
     else
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     {
         ret = var_clear(target);
         if (ret != DLMS_ERROR_CODE_OK)
@@ -2324,29 +2353,28 @@ int var_copy(dlmsVARIANT* target, dlmsVARIANT* source)
 #ifndef DLMS_IGNORE_MALLOC
         if (source->strVal != NULL)
         {
-            target->strVal = (gxByteBuffer*)gxmalloc(sizeof(gxByteBuffer));
+            target->strVal = (gxByteBuffer *)gxmalloc(sizeof(gxByteBuffer));
             BYTE_BUFFER_INIT(target->strVal);
             bb_set(target->strVal, source->strVal->data, source->strVal->size);
         }
 #else
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
     else if (source->vt == DLMS_DATA_TYPE_OCTET_STRING)
     {
 #ifndef DLMS_IGNORE_MALLOC
         if (source->byteArr != 0)
         {
-            target->byteArr = (gxByteBuffer*)gxmalloc(sizeof(gxByteBuffer));
+            target->byteArr = (gxByteBuffer *)gxmalloc(sizeof(gxByteBuffer));
             BYTE_BUFFER_INIT(target->byteArr);
             bb_set(target->byteArr, source->byteArr->data, source->byteArr->size);
         }
 #else
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
-    else if (source->vt == DLMS_DATA_TYPE_ARRAY ||
-        source->vt == DLMS_DATA_TYPE_STRUCTURE)
+    else if (source->vt == DLMS_DATA_TYPE_ARRAY || source->vt == DLMS_DATA_TYPE_STRUCTURE)
     {
 #ifndef DLMS_IGNORE_MALLOC
         int pos;
@@ -2354,7 +2382,7 @@ int var_copy(dlmsVARIANT* target, dlmsVARIANT* source)
         {
             if (target->Arr == NULL)
             {
-                target->Arr = (variantArray*)gxmalloc(sizeof(variantArray));
+                target->Arr = (variantArray *)gxmalloc(sizeof(variantArray));
                 va_init(target->Arr);
             }
             va_capacity(target->Arr, source->Arr->size);
@@ -2374,7 +2402,7 @@ int var_copy(dlmsVARIANT* target, dlmsVARIANT* source)
                 }
                 else
                 {
-                    item = (dlmsVARIANT*)gxmalloc(sizeof(dlmsVARIANT));
+                    item = (dlmsVARIANT *)gxmalloc(sizeof(dlmsVARIANT));
                     ret = var_init(item);
                     if (ret != DLMS_ERROR_CODE_OK)
                     {
@@ -2391,7 +2419,7 @@ int var_copy(dlmsVARIANT* target, dlmsVARIANT* source)
         }
 #else
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
 #ifndef DLMS_IGNORE_MALLOC
     else if (source->vt == DLMS_DATA_TYPE_DATETIME)
@@ -2406,16 +2434,16 @@ int var_copy(dlmsVARIANT* target, dlmsVARIANT* source)
     {
         ret = var_setTime(target, source->dateTime);
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     else if (source->vt == DLMS_DATA_TYPE_BIT_STRING)
     {
 #ifndef DLMS_IGNORE_MALLOC
-        target->bitArr = (bitArray*)gxmalloc(sizeof(bitArray));
+        target->bitArr = (bitArray *)gxmalloc(sizeof(bitArray));
         ba_init(target->bitArr);
         ret = ba_copy(target->bitArr, source->bitArr->data, (uint16_t)source->bitArr->size);
 #else
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     }
     else
     {
@@ -2430,53 +2458,50 @@ int var_copy(dlmsVARIANT* target, dlmsVARIANT* source)
 }
 
 #ifndef DLMS_IGNORE_MALLOC
-int var_setDateTime(dlmsVARIANT* target, gxtime* value)
+int var_setDateTime(dlmsVARIANT *target, gxtime *value)
 {
     int ret;
     if ((ret = var_clear(target)) == DLMS_ERROR_CODE_OK)
     {
-        target->dateTime = (gxtime*)gxmalloc(sizeof(gxtime));
+        target->dateTime = (gxtime *)gxmalloc(sizeof(gxtime));
         time_copy(target->dateTime, value);
         target->vt = DLMS_DATA_TYPE_DATETIME;
     }
     return ret;
 }
 
-int var_setDate(dlmsVARIANT* target, gxtime* value)
+int var_setDate(dlmsVARIANT *target, gxtime *value)
 {
     int ret;
     if ((ret = var_clear(target)) == DLMS_ERROR_CODE_OK)
     {
-        target->dateTime = (gxtime*)gxmalloc(sizeof(gxtime));
+        target->dateTime = (gxtime *)gxmalloc(sizeof(gxtime));
         time_copy(target->dateTime, value);
         target->vt = DLMS_DATA_TYPE_DATE;
     }
     return ret;
 }
 
-int var_setTime(dlmsVARIANT* target, gxtime* value)
+int var_setTime(dlmsVARIANT *target, gxtime *value)
 {
     int ret;
     if ((ret = var_clear(target)) == DLMS_ERROR_CODE_OK)
     {
-        target->dateTime = (gxtime*)gxmalloc(sizeof(gxtime));
+        target->dateTime = (gxtime *)gxmalloc(sizeof(gxtime));
         time_copy(target->dateTime, value);
         target->vt = DLMS_DATA_TYPE_TIME;
     }
     return ret;
 }
 
-int var_setDateTimeAsOctetString(
-    dlmsVARIANT* target,
-    gxtime* value)
+int var_setDateTimeAsOctetString(dlmsVARIANT *target, gxtime *value)
 {
     int ret;
     if ((ret = var_clear(target)) == DLMS_ERROR_CODE_OK)
     {
-        target->byteArr = (gxByteBuffer*)gxmalloc(sizeof(gxByteBuffer));
+        target->byteArr = (gxByteBuffer *)gxmalloc(sizeof(gxByteBuffer));
         BYTE_BUFFER_INIT(target->byteArr);
-        if ((ret = bb_capacity(target->byteArr, 12)) == 0 &&
-            (ret = var_getDateTime2(value, target->byteArr)) == 0)
+        if ((ret = bb_capacity(target->byteArr, 12)) == 0 && (ret = var_getDateTime2(value, target->byteArr)) == 0)
         {
             target->vt = DLMS_DATA_TYPE_OCTET_STRING;
         }
@@ -2484,17 +2509,14 @@ int var_setDateTimeAsOctetString(
     return ret;
 }
 
-int var_setDateAsOctetString(
-    dlmsVARIANT* target,
-    gxtime* value)
+int var_setDateAsOctetString(dlmsVARIANT *target, gxtime *value)
 {
     int ret;
     if ((ret = var_clear(target)) == DLMS_ERROR_CODE_OK)
     {
-        target->byteArr = (gxByteBuffer*)gxmalloc(sizeof(gxByteBuffer));
+        target->byteArr = (gxByteBuffer *)gxmalloc(sizeof(gxByteBuffer));
         BYTE_BUFFER_INIT(target->byteArr);
-        if ((ret = bb_capacity(target->byteArr, 5)) == 0 &&
-            (ret = var_getDate(value, target->byteArr)) == 0)
+        if ((ret = bb_capacity(target->byteArr, 5)) == 0 && (ret = var_getDate(value, target->byteArr)) == 0)
         {
             target->vt = DLMS_DATA_TYPE_OCTET_STRING;
         }
@@ -2502,25 +2524,22 @@ int var_setDateAsOctetString(
     return ret;
 }
 
-int var_setTimeAsOctetString(
-    dlmsVARIANT* target,
-    gxtime* value)
+int var_setTimeAsOctetString(dlmsVARIANT *target, gxtime *value)
 {
     int ret;
     if ((ret = var_clear(target)) == DLMS_ERROR_CODE_OK)
     {
-        target->byteArr = (gxByteBuffer*)gxmalloc(sizeof(gxByteBuffer));
+        target->byteArr = (gxByteBuffer *)gxmalloc(sizeof(gxByteBuffer));
         BYTE_BUFFER_INIT(target->byteArr);
-        if ((ret = bb_capacity(target->byteArr, 4)) == 0 &&
-            (ret = var_getTime(value, target->byteArr)) == 0)
+        if ((ret = bb_capacity(target->byteArr, 4)) == 0 && (ret = var_getTime(value, target->byteArr)) == 0)
         {
             target->vt = DLMS_DATA_TYPE_OCTET_STRING;
         }
     }
     return ret;
 }
-#endif //DLMS_IGNORE_MALLOC
-int var_setBoolean(dlmsVARIANT* target, char value)
+#endif /*DLMS_IGNORE_MALLOC */
+int var_setBoolean(dlmsVARIANT *target, char value)
 {
     int ret;
     if ((ret = var_clear(target)) == DLMS_ERROR_CODE_OK)
@@ -2532,8 +2551,8 @@ int var_setBoolean(dlmsVARIANT* target, char value)
 }
 
 #ifdef DLMS_IGNORE_MALLOC
-//Attach value by ref.
-int var_byRef(dlmsVARIANT* target, DLMS_DATA_TYPE type, void* value)
+/*Attach value by ref. */
+int var_byRef(dlmsVARIANT *target, DLMS_DATA_TYPE type, void *value)
 {
     int ret;
     ret = var_clear(target);
@@ -2545,14 +2564,12 @@ int var_byRef(dlmsVARIANT* target, DLMS_DATA_TYPE type, void* value)
     target->vt = type | DLMS_DATA_TYPE_BYREF;
     return ret;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
 #ifndef DLMS_IGNORE_MALLOC
-void var_attach(
-    dlmsVARIANT* target,
-    gxByteBuffer* source)
+void var_attach(dlmsVARIANT *target, gxByteBuffer *source)
 {
-    target->byteArr = (gxByteBuffer*)gxmalloc(sizeof(gxByteBuffer));
+    target->byteArr = (gxByteBuffer *)gxmalloc(sizeof(gxByteBuffer));
     target->byteArr->data = source->data;
     target->byteArr->capacity = source->capacity;
     target->byteArr->size = source->size;
@@ -2561,25 +2578,24 @@ void var_attach(
     source->size = source->position = source->capacity = 0;
     target->vt = DLMS_DATA_TYPE_OCTET_STRING;
 }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
 
-int var_getDateTime(dlmsVARIANT* target, gxtime* value)
+int var_getDateTime(dlmsVARIANT *target, gxtime *value)
 {
     if (target->vt == DLMS_DATA_TYPE_NONE)
     {
         time_clear(value);
     }
 #ifndef DLMS_IGNORE_MALLOC
-    else if (target->vt == DLMS_DATA_TYPE_DATETIME ||
-        target->vt == DLMS_DATA_TYPE_DATE ||
-        target->vt == DLMS_DATA_TYPE_TIME)
+    else if (target->vt == DLMS_DATA_TYPE_DATETIME || target->vt == DLMS_DATA_TYPE_DATE ||
+             target->vt == DLMS_DATA_TYPE_TIME)
     {
         value->extraInfo = target->dateTime->extraInfo;
         value->skip = target->dateTime->skip;
         value->status = target->dateTime->status;
         value->value = target->dateTime->value;
     }
-#endif //DLMS_IGNORE_MALLOC
+#endif /*DLMS_IGNORE_MALLOC */
     else
     {
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
@@ -2587,7 +2603,7 @@ int var_getDateTime(dlmsVARIANT* target, gxtime* value)
     return DLMS_ERROR_CODE_OK;
 }
 
-double var_toDouble(dlmsVARIANT* target)
+double var_toDouble(dlmsVARIANT *target)
 {
     switch (target->vt)
     {
@@ -2654,14 +2670,14 @@ double var_toDouble(dlmsVARIANT* target)
     {
         return target->fltVal;
     }
-#endif //DLMS_IGNORE_FLOAT32
+#endif /*DLMS_IGNORE_FLOAT32 */
 #ifndef DLMS_IGNORE_FLOAT64
     case DLMS_DATA_TYPE_FLOAT64:
     {
         return target->dblVal;
     }
-#endif //DLMS_IGNORE_FLOAT64
-#ifndef DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_FLOAT64 */
+#ifndef DLMS_IGNORE_DELTA_VALUE
     case DLMS_DATA_TYPE_DELTA_INT8:
     {
         return target->cVal;
@@ -2686,7 +2702,7 @@ double var_toDouble(dlmsVARIANT* target)
     {
         return target->ulVal;
     }
-#endif //DLMS_IGNORE_DELTA
+#endif /*DLMS_IGNORE_DELTA_VALUE */
     default:
         break;
     }
@@ -2697,8 +2713,8 @@ double var_toDouble(dlmsVARIANT* target)
 }
 
 #if !defined(DLMS_IGNORE_STRING_CONVERTER) && !defined(DLMS_IGNORE_MALLOC)
-//Print content of the variant to cout.
-int var_print(const char* format, dlmsVARIANT* target)
+/*Print content of the variant to cout. */
+int var_print(const char *format, dlmsVARIANT *target)
 {
     int ret = DLMS_ERROR_CODE_OK;
     dlmsVARIANT tmp;
@@ -2720,12 +2736,11 @@ int var_print(const char* format, dlmsVARIANT* target)
     return ret;
 }
 
-int va_print(
-    variantArray* items)
+int va_print(variantArray *items)
 {
-    dlmsVARIANT* it;
+    dlmsVARIANT *it;
     int pos, ret = DLMS_ERROR_CODE_OK;
-    const char* format = "%s,\r\n";
+    const char *format = "%s,\r\n";
     for (pos = 0; pos != items->size; ++pos)
     {
         if ((ret = va_getByIndex(items, pos, &it)) != 0)
@@ -2745,8 +2760,10 @@ int va_print(
     return ret;
 }
 
-#ifndef DLMS_IGNORE_DELTA
-int var_setDeltaUInt8(dlmsVARIANT* data, unsigned char value)
+#endif /*!defined(DLMS_IGNORE_STRING_CONVERTER) && !defined(DLMS_IGNORE_MALLOC) */
+
+#ifndef DLMS_IGNORE_DELTA_VALUE
+int var_setDeltaUInt8(dlmsVARIANT *data, unsigned char value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_DELTA_UINT8;
@@ -2754,7 +2771,7 @@ int var_setDeltaUInt8(dlmsVARIANT* data, unsigned char value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_setDeltaUInt16(dlmsVARIANT* data, uint16_t value)
+int var_setDeltaUInt16(dlmsVARIANT *data, uint16_t value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_DELTA_UINT16;
@@ -2762,7 +2779,7 @@ int var_setDeltaUInt16(dlmsVARIANT* data, uint16_t value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_setDeltaUInt32(dlmsVARIANT* data, uint32_t value)
+int var_setDeltaUInt32(dlmsVARIANT *data, uint32_t value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_DELTA_UINT32;
@@ -2770,15 +2787,15 @@ int var_setDeltaUInt32(dlmsVARIANT* data, uint32_t value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_setDeltaInt8(dlmsVARIANT* data, char value)
+int var_setDeltaInt8(dlmsVARIANT *data, char value)
 {
     var_clear(data);
-    data->vt = DLMS_DATA_TYPE_INT8;
+    data->vt = DLMS_DATA_TYPE_DELTA_INT8;
     data->cVal = value;
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_setDeltaInt16(dlmsVARIANT* data, short value)
+int var_setDeltaInt16(dlmsVARIANT *data, short value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_DELTA_INT16;
@@ -2786,7 +2803,7 @@ int var_setDeltaInt16(dlmsVARIANT* data, short value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_setDeltaInt32(dlmsVARIANT* data, int32_t value)
+int var_setDeltaInt32(dlmsVARIANT *data, int32_t value)
 {
     var_clear(data);
     data->vt = DLMS_DATA_TYPE_DELTA_INT32;
@@ -2794,7 +2811,7 @@ int var_setDeltaInt32(dlmsVARIANT* data, int32_t value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getDeltaUInt8(dlmsVARIANT* data, unsigned char* value)
+int var_getDeltaUInt8(dlmsVARIANT *data, unsigned char *value)
 {
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
@@ -2802,12 +2819,12 @@ int var_getDeltaUInt8(dlmsVARIANT* data, unsigned char* value)
     }
     else
     {
-        *value = data->bVal;
+        *value = (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->pbVal : data->bVal;
     }
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getDeltaUInt16(dlmsVARIANT* data, uint16_t* value)
+int var_getDeltaUInt16(dlmsVARIANT *data, uint16_t *value)
 {
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
@@ -2815,12 +2832,12 @@ int var_getDeltaUInt16(dlmsVARIANT* data, uint16_t* value)
     }
     else
     {
-        *value = data->uiVal;
+        *value = (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->puiVal : data->uiVal;
     }
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getDeltaUInt32(dlmsVARIANT* data, uint32_t* value)
+int var_getDeltaUInt32(dlmsVARIANT *data, uint32_t *value)
 {
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
@@ -2828,12 +2845,12 @@ int var_getDeltaUInt32(dlmsVARIANT* data, uint32_t* value)
     }
     else
     {
-        *value = data->lVal;
+        *value = (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->pulVal : data->ulVal;
     }
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getDeltaUInt64(dlmsVARIANT* data, uint64_t* value)
+int var_getDeltaUInt64(dlmsVARIANT *data, uint64_t *value)
 {
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
@@ -2846,7 +2863,7 @@ int var_getDeltaUInt64(dlmsVARIANT* data, uint64_t* value)
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getDeltaInt8(dlmsVARIANT* data, char* value)
+int var_getDeltaInt8(dlmsVARIANT *data, char *value)
 {
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
@@ -2854,12 +2871,12 @@ int var_getDeltaInt8(dlmsVARIANT* data, char* value)
     }
     else
     {
-        *value = data->cVal;
+        *value = (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->pcVal : data->cVal;
     }
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getDeltaInt16(dlmsVARIANT* data, short* value)
+int var_getDeltaInt16(dlmsVARIANT *data, short *value)
 {
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
@@ -2867,24 +2884,22 @@ int var_getDeltaInt16(dlmsVARIANT* data, short* value)
     }
     else
     {
-        *value = data->iVal;
+        *value = (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->piVal : data->iVal;
     }
     return DLMS_ERROR_CODE_OK;
 }
 
-int var_getDeltaInt32(dlmsVARIANT* data, int32_t* value)
+int var_getDeltaInt32(dlmsVARIANT *data, int32_t *value)
 {
-    var_clear(data);
     if (data->vt == DLMS_DATA_TYPE_NONE)
     {
         *value = 0;
     }
     else
     {
-        *value = data->lVal;
+        *value = (data->vt & DLMS_DATA_TYPE_BYREF) != 0 ? *data->plVal : data->lVal;
     }
     return DLMS_ERROR_CODE_OK;
 }
 
-#endif //DLMS_IGNORE_DELTA
-#endif //!defined(DLMS_IGNORE_STRING_CONVERTER) && defined(DLMS_IGNORE_MALLOC)
+#endif /*DLMS_IGNORE_DELTA_VALUE */

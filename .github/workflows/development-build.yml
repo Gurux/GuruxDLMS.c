@@ -1,0 +1,41 @@
+name: Development C90 build
+
+on:
+  push:
+    branches:
+      - Development
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: C90 (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: malloc
+            defines: ""
+          - name: no-malloc
+            defines: -DDLMS_IGNORE_MALLOC
+          - name: mcu-no-malloc
+            defines: -DDLMS_IGNORE_MALLOC -DGX_DLMS_MICROCONTROLLER
+    defaults:
+      run:
+        working-directory: development
+        shell: bash
+    env:
+      EXTRA_CFLAGS: ${{ matrix.defines }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build static library
+        run: |
+          mkdir -p obj lib
+          make -j2 CFLAGS="-g -std=c90 -pedantic-errors -Wall -Wextra -fPIC -DDLMS_SECURE_RANDOM_GENERATOR ${EXTRA_CFLAGS}"

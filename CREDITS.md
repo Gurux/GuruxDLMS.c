@@ -8,3 +8,5 @@ Credits
     * [SEQRED S.A.](https://github.com/seqred-s-a)
   - dlms_handleDataNotification crash if sent time is used.
     * [SEQRED S.A.](https://github.com/seqred-s-a)
+  - cosem_setArrayManager it is set to NULL as default
+    * [Dmitry](https://www.gurux.fi/user/184241)

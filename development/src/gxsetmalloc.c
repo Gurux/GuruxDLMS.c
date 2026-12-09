@@ -5479,6 +5479,7 @@ int cosem_setArrayManager(dlmsSettings *settings, gxArrayManager *object, unsign
         {
             for (pos = 0; pos != value->Arr->size; ++pos)
             {
+                it = NULL;
                 ret = va_getByIndex(value->Arr, pos, &tmp);
                 if (ret != DLMS_ERROR_CODE_OK)
                 {
@@ -5533,7 +5534,10 @@ int cosem_setArrayManager(dlmsSettings *settings, gxArrayManager *object, unsign
                     oa_push(&settings->releasedObjects, it->element.target);
                     memcpy(it->element.target->logicalName, tmp3->byteArr->data, tmp3->byteArr->size);
                 }
-                arr_push(&object->elements, it);
+                if ((ret = arr_push(&object->elements, it)) != 0)
+                {
+                    break;
+                }
             }
             if (ret != 0)
             {

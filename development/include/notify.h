@@ -55,23 +55,48 @@ extern "C"
         gxReplyData *data);
 
     /**
- * Add value of COSEM object to byte buffer. AddData method can be used with
- * GetDataNotificationMessage -method. DLMS specification do not specify the
- * structure of Data-Notification body. So each manufacture can sent
- * different data.
- *
- * @param obj
- *            COSEM object.
- * @param index
- *            Attribute index.
- * @param buff
- *            Byte buffer.
- */
+     * Append one AXDR-encoded attribute for an application notification.
+     * @param settings Initialized context. Server contexts call svr_preRead and,
+     * after a successful read (including handled reads), svr_postRead. Client
+     * contexts and DLMS_IGNORE_SERVER builds read the object directly.
+     * @param obj Borrowed non-NULL source object.
+     * @param index One-based attribute index; zero is invalid.
+     * @param buff Initialized caller-owned destination, attached or growable.
+     * @return Zero or a getter, callback, encoding or capacity error. On error
+     * the original destination size/position is restored, not overwritten bytes.
+     * @note Callbacks are synchronous internal reads, with no change to session
+     * authentication. Active WELMEC scope is checked before server callbacks.
+     * Set handled when supplying a value; byteArray identifies an encoded AXDR
+     * result. The initial value.byteArr borrows buff: do not free that pointer.
+     * Callback-owned results must follow variant ownership rules (BYREF for
+     * borrowed storage) and remain valid until this function returns. No event
+     * pointers may be retained. No transport I/O or callback collection heap
+     * allocation occurs. The caller serializes access; do not call from an ISR.
+     */
     int notify_addData(
         dlmsSettings *settings,
         gxObject *obj,
         unsigned char index,
         gxByteBuffer *buff);
+
+    /**
+     * Append a callback-aware AXDR sample, optionally selecting a data item.
+     * @param settings Initialized settings; server reads call preRead/postRead.
+     * @param obj Source object, borrowed for the duration of this call.
+     * @param index Attribute index, greater than zero.
+     * @param dataIndex COSEM data index, zero for the entire attribute.
+     * @param buff Destination buffer, owned by the caller. Its extent is restored
+     * on failure. Attached buffers retain their capacity and ownership.
+     * @return Zero on success, otherwise a DLMS error, including callback errors.
+     * No transport I/O is performed. The caller serializes access and must not
+     * call this function from an interrupt. Callback values follow the same
+     * ownership and lifetime contract as notify_addData.
+     * Default structure/array getters select a one-based item. Handled callbacks
+     * supply their selected value; Profile Generic retains its own semantics.
+     * This sampler remains available with DLMS_IGNORE_NOTIFY.
+     */
+    int notify_addData2(dlmsSettings *settings, gxObject *obj,
+        unsigned char index, uint16_t dataIndex, gxByteBuffer *buff);
 
     /**
  * Generates data notification message.
@@ -248,7 +273,22 @@ extern "C"
         gxArray *items);
 #endif /*!defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES) */
 
-    /*Sends Event Notification Request. */
+#endif /*DLMS_IGNORE_PUSH_SETUP */
+
+    /**
+     * Build an Event Notification from caller-encoded attribute data.
+     * @param settings Initialized context. Static builds require serializedPdu.
+     * @param time Optional notification timestamp (NULL, or zero in epoch mode).
+     * @param item Borrowed source object and one-based attribute index.
+     * @param data Borrowed AXDR-encoded attribute value, starting at position.
+     * @param pdu Initialized caller-owned assembly buffer with enough capacity.
+     * @param messages Initialized caller-owned output frame collection.
+     * @return Zero or an encoding/capacity error; failed framing can leave partial
+     * output. No callbacks are needed because the caller supplies the value.
+     * @note No transport I/O. Synchronize context and buffers; not ISR safe.
+     * Buffers may share exactly the serializedPdu workspace, but must not
+     * partially overlap. No input/event ownership is transferred.
+     */
     int notify_generateEventNotificationMessages2(
         dlmsSettings *settings,
 #ifdef DLMS_USE_EPOCH_TIME
@@ -261,7 +301,21 @@ extern "C"
         gxByteBuffer *pdu,
         message *messages);
 
-    /*Sends Event Notification Request. */
+    /**
+     * Build an Event Notification, optionally sampling an application value.
+     * @param settings Initialized context. Static builds require serializedPdu.
+     * @param time Optional notification timestamp (NULL, or zero in epoch mode).
+     * @param item Borrowed source object and one-based attribute index.
+     * @param data Optional caller-owned array of values. NULL reads item through
+     * notify_addData and its server preRead/postRead callbacks.
+     * @param pdu Initialized caller-owned assembly buffer with enough capacity.
+     * @param messages Initialized output frame collection, cleared before use.
+     * @return Zero or a callback/encoding/capacity error. No frames are generated
+     * after a read failure. Failed framing can leave partial output.
+     * @note No transport I/O; no Push Setup object is required. Synchronize
+     * context/buffers and supply stable callback values; not ISR safe. Buffers
+     * may share exactly serializedPdu, but must not partially overlap.
+     */
     int notify_generateEventNotificationMessages(
         dlmsSettings *settings,
 #ifdef DLMS_USE_EPOCH_TIME
@@ -273,8 +327,6 @@ extern "C"
         variantArray *data,
         gxByteBuffer *pdu,
         message *messages);
-
-#endif /*DLMS_IGNORE_PUSH_SETUP */
 
 #ifdef __cplusplus
 }

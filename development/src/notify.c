@@ -28,7 +28,6 @@
  */
 
 #include "../include/gxignore.h"
-#ifndef DLMS_IGNORE_NOTIFY
 #include "../include/gxignore.h"
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
 #include <assert.h>
@@ -42,41 +41,214 @@
 #include "../include/cosem.h"
 #include "../include/gxset.h"
 #include "../include/serverevents.h"
+#include "../include/server.h"
+
+#ifndef DLMS_IGNORE_NOTIFY
+#ifdef DLMS_IGNORE_MALLOC
+/* Static LN framing expects its descriptor bytes in serializedPdu already.
+ * Support both a separate application body and a view of that workspace. */
+static int notify_prepareBody(dlmsSettings *settings, gxByteBuffer *body)
+{
+    gxByteBuffer *workspace = settings->serializedPdu;
+    int ret;
+    if (workspace == NULL || body == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (workspace->data == body->data)
+    {
+        workspace->size = body->size;
+        workspace->position = body->position;
+        return 0;
+    }
+    bb_empty(workspace);
+    ret = bb_set(workspace, body->data + body->position, bb_available(body));
+    return ret;
+}
+#endif
 
 int notify_getData(dlmsSettings *settings, gxByteBuffer *reply,
                    gxReplyData *data)
 {
     return dlms_getData2(settings, reply, data, 0);
 }
+#endif /* DLMS_IGNORE_NOTIFY */
 
-int notify_addData(dlmsSettings *settings, gxObject *obj, unsigned char index,
-                   gxByteBuffer *buff)
+/* Traverse encoded collection items without allocating a variant tree. */
+static int notify_skipItem(gxByteBuffer *data, unsigned int depth)
 {
-    int ret;
-    gxValueEventArg e;
-    ve_init(&e);
-    e.target = obj;
-    e.index = index;
-#ifdef DLMS_IGNORE_MALLOC
-    e.value.byteArr = buff;
-    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
-#endif /* DLMS_IGNORE_MALLOC */
-    if ((ret = cosem_getValue(settings, &e)) != 0)
+    unsigned char type;
+    uint16_t count, pos;
+    uint32_t length;
+    int ret, width;
+    if (depth > 16 || bb_getUInt8(data, &type) != 0)
     {
-        return ret;
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
-    if (e.byteArray)
+    if (type == DLMS_DATA_TYPE_ARRAY || type == DLMS_DATA_TYPE_STRUCTURE)
     {
-        if (!bb_isAttached(buff))
+        ret = hlp_getObjectCount2(data, &count);
+        if (ret != 0)
         {
-            bb_set(buff, e.value.byteArr->data, e.value.byteArr->size);
-            var_clear(&e.value);
+            return ret;
+        }
+        for (pos = 0; pos < count; ++pos)
+        {
+            ret = notify_skipItem(data, depth + 1);
+            if (ret != 0)
+            {
+                return ret;
+            }
         }
         return 0;
     }
-    ret = dlms_setData(buff, e.value.vt, &e.value);
-    var_clear(&e.value);
+    if (type == DLMS_DATA_TYPE_STRING || type == DLMS_DATA_TYPE_STRING_UTF8 ||
+        type == DLMS_DATA_TYPE_OCTET_STRING || type == DLMS_DATA_TYPE_BIT_STRING)
+    {
+        ret = hlp_getObjectCount2(data, &count);
+        if (ret != 0)
+        {
+            return ret;
+        }
+        length = type == DLMS_DATA_TYPE_BIT_STRING ? ((uint32_t)count + 7) / 8 : count;
+    }
+    else
+    {
+        width = hlp_getDataTypeSize((DLMS_DATA_TYPE)type);
+        if (width < 0)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        length = (uint32_t)width;
+    }
+    if (data->position > data->size ||
+        length > (uint32_t)(data->size - data->position))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    data->position += length;
+    return 0;
+}
+
+static int notify_selectItem(gxByteBuffer *data, uint32_t offset, uint16_t index)
+{
+    uint32_t begin, end;
+    uint16_t count, pos;
+    unsigned char type;
+    int ret;
+    data->position = offset;
+    if (bb_getUInt8(data, &type) != 0 ||
+        (type != DLMS_DATA_TYPE_ARRAY && type != DLMS_DATA_TYPE_STRUCTURE))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    ret = hlp_getObjectCount2(data, &count);
+    if (ret != 0 || index > count)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    begin = end = data->position;
+    for (pos = 0; pos < count; ++pos)
+    {
+        if (pos == index - 1)
+        {
+            begin = data->position;
+        }
+        ret = notify_skipItem(data, 0);
+        if (ret != 0)
+        {
+            return ret;
+        }
+        if (pos == index - 1)
+        {
+            end = data->position;
+        }
+    }
+    if (data->position != data->size)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    memmove(data->data + offset, data->data + begin, end - begin);
+    data->size = offset + end - begin;
+    return 0;
+}
+
+/* Append a single sample without allocating a callback collection or a second
+ * serialization buffer. The destination is borrowed by the event. Roll back
+ * its logical extent on failure; no partial sample may become a Push body. */
+int notify_addData2(dlmsSettings *settings, gxObject *obj, unsigned char index,
+                              uint16_t dataIndex, gxByteBuffer *buff)
+{
+    int ret;
+    gxValueEventArg e;
+    uint32_t size, position;
+    if (settings == NULL || obj == NULL || index == 0 || buff == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    size = buff->size;
+    position = buff->position;
+    ve_init(&e);
+    e.target = obj;
+    e.index = index;
+    e.dataIndex = dataIndex;
+    e.internal = settings->server != 0;
+    e.value.byteArr = buff;
+    e.value.vt = DLMS_DATA_TYPE_OCTET_STRING | DLMS_DATA_TYPE_BYREF;
+    e.byteArray = 1;
+#ifndef DLMS_IGNORE_SERVER
+    if (settings->server)
+    {
+        ret = svr_read(settings, &e);
+    }
+    else
+#endif
+    {
+        ret = cosem_getValue(settings, &e);
+    }
+    if (ret == 0)
+    {
+        if (e.byteArray && (e.value.vt & ~DLMS_DATA_TYPE_BYREF) == DLMS_DATA_TYPE_OCTET_STRING)
+        {
+            if (e.value.byteArr == NULL)
+            {
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            else if (e.value.byteArr != buff)
+            {
+                buff->size = size;
+                ret = bb_set(buff, e.value.byteArr->data, e.value.byteArr->size);
+            }
+        }
+        else
+        {
+            /* A postRead callback may replace an already encoded value. */
+            buff->size = size;
+            ret = dlms_setData(buff, e.value.vt, &e.value);
+        }
+    }
+    if (ret == 0 && dataIndex != 0 && !e.handled && obj->objectType != DLMS_OBJECT_TYPE_PROFILE_GENERIC)
+    {
+        ret = notify_selectItem(buff, size, dataIndex);
+    }
+    if ((e.value.vt & ~DLMS_DATA_TYPE_BYREF) == DLMS_DATA_TYPE_OCTET_STRING && e.value.byteArr == buff)
+    {
+        var_init(&e.value);
+    }
+    ve_clear(&e);
+    if (ret != 0)
+    {
+        buff->size = size;
+    }
+    buff->position = position;
     return ret;
+}
+
+#ifndef DLMS_IGNORE_NOTIFY
+int notify_addData(dlmsSettings *settings, gxObject *obj, unsigned char index,
+                   gxByteBuffer *buff)
+{
+    return notify_addData2(settings, obj, index, 0, buff);
 }
 
 int notify_generateDataNotificationMessages2(dlmsSettings *settings,
@@ -89,6 +261,16 @@ int notify_generateDataNotificationMessages2(dlmsSettings *settings,
                                              message *messages)
 {
     int ret;
+    if (settings == NULL || data == NULL || messages == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#ifdef DLMS_IGNORE_MALLOC
+    if ((ret = notify_prepareBody(settings, data)) != 0)
+    {
+        return ret;
+    }
+#endif
     if (settings->useLogicalNameReferencing)
     {
         gxLNParameters p;
@@ -125,10 +307,27 @@ int notify_generateDataNotificationMessages(dlmsSettings *settings,
     uint16_t pos;
     gxListItem *it;
     gxByteBuffer buff;
+    if (settings == NULL || objects == NULL || messages == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#ifdef DLMS_IGNORE_MALLOC
+    if (settings->serializedPdu == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    bb_clear(settings->serializedPdu);
+    buff = *settings->serializedPdu;
+#else
     BYTE_BUFFER_INIT(&buff);
-    bb_setUInt8(&buff, DLMS_DATA_TYPE_STRUCTURE);
-    hlp_setObjectCount(objects->size, &buff);
-    for (pos = 0; pos != objects->size; ++pos)
+#endif
+    mes_clear(messages);
+    ret = bb_setUInt8(&buff, DLMS_DATA_TYPE_STRUCTURE);
+    if (ret == 0)
+    {
+        ret = hlp_setObjectCount(objects->size, &buff);
+    }
+    for (pos = 0; ret == 0 && pos != objects->size; ++pos)
     {
 #ifdef DLMS_IGNORE_MALLOC
         if ((ret = arr_getByIndex(objects, pos, (void **)&it,
@@ -150,10 +349,20 @@ int notify_generateDataNotificationMessages(dlmsSettings *settings,
     }
     if (ret == 0)
     {
-        return notify_generateDataNotificationMessages2(settings, date, &buff,
+#ifdef DLMS_IGNORE_MALLOC
+        settings->serializedPdu->size = buff.size;
+        settings->serializedPdu->position = buff.position;
+#endif
+        ret = notify_generateDataNotificationMessages2(settings, date, &buff,
                                                         messages);
     }
+#ifndef DLMS_IGNORE_MALLOC
     bb_clear(&buff);
+#endif
+    if (ret != 0)
+    {
+        mes_clear(messages);
+    }
     return ret;
 }
 
@@ -172,6 +381,11 @@ int notify_generateEventNotificationMessages(dlmsSettings *settings,
     int ret;
     uint16_t pos;
     dlmsVARIANT *it;
+    if (settings == NULL || item == NULL || item->key == NULL || item->value == 0 || pdu == NULL || messages == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    mes_clear(messages);
     if ((ret = bb_setUInt16(pdu, item->key->objectType)) != 0 ||
         (ret = bb_set(pdu, item->key->logicalName, 6)) != 0 ||
         (ret = bb_setUInt8(pdu, item->value)) != 0)
@@ -203,6 +417,12 @@ int notify_generateEventNotificationMessages(dlmsSettings *settings,
     if (ret == 0)
     {
         gxLNParameters p;
+#ifdef DLMS_IGNORE_MALLOC
+        if ((ret = notify_prepareBody(settings, pdu)) != 0)
+        {
+            return ret;
+        }
+#endif
         params_initLN(&p, settings, 0, DLMS_COMMAND_EVENT_NOTIFICATION, 0, pdu,
                       NULL, 0xff, DLMS_COMMAND_NONE, 0, 0);
         p.time = time;
@@ -224,6 +444,11 @@ int notify_generateEventNotificationMessages2(dlmsSettings *settings,
                                               message *messages)
 {
     int ret;
+    if (settings == NULL || item == NULL || item->key == NULL || item->value == 0 || data == NULL || pdu == NULL || messages == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    mes_clear(messages);
     if ((ret = bb_setUInt16(pdu, item->key->objectType)) != 0 ||
         (ret = bb_set(pdu, item->key->logicalName, 6)) != 0 ||
         (ret = bb_setUInt8(pdu, item->value)) != 0)
@@ -234,6 +459,12 @@ int notify_generateEventNotificationMessages2(dlmsSettings *settings,
     if (ret == 0)
     {
         gxLNParameters p;
+#ifdef DLMS_IGNORE_MALLOC
+        if ((ret = notify_prepareBody(settings, pdu)) != 0)
+        {
+            return ret;
+        }
+#endif
         params_initLN(&p, settings, 0, DLMS_COMMAND_EVENT_NOTIFICATION, 0, pdu,
                       NULL, 0xff, DLMS_COMMAND_NONE, 0, 0);
         p.time = time;
@@ -505,7 +736,6 @@ int notify_generatePushSetupMessages(dlmsSettings *settings,
     int ret = 0;
     uint16_t pos;
     gxByteBuffer pdu;
-    gxValueEventCollection args;
     unsigned char replay;
     unsigned char operation;
     if (settings == NULL || push == NULL || messages == NULL ||
@@ -556,23 +786,15 @@ int notify_generatePushSetupMessages(dlmsSettings *settings,
     {
 #ifdef DLMS_IGNORE_MALLOC
         gxTarget *it;
-        gxValueEventArg p[1];
         bb_clear(settings->serializedPdu);
         pdu = *settings->serializedPdu;
-        ve_init(&p[0]);
-        p[0].action = 1;
-        vec_attach(&args, p, 1, 1);
 #else
-        gxValueEventArg e;
 #ifdef DLMS_COSEM_EXACT_DATA_TYPES
         gxTarget *it;
 #else
         gxKey *it;
 #endif
         BYTE_BUFFER_INIT(&pdu);
-        ve_init(&e);
-        vec_init(&args);
-        vec_push(&args, &e);
 #endif /* DLMS_IGNORE_MALLOC */
         mes_clear(messages);
         if (replay)
@@ -598,105 +820,47 @@ int notify_generatePushSetupMessages(dlmsSettings *settings,
                     break;
                 }
 #endif /* DLMS_IGNORE_MALLOC */
-#ifdef DLMS_IGNORE_MALLOC
+#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+                {
+                    gxObject *target;
+                    if (it == NULL)
+                    {
+                        ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                        break;
+                    }
 #ifdef DLMS_IGNORE_OBJECT_POINTERS
-                if ((ret = oa_findByLN(&settings->objects, it->objectType,
-                                       it->logicalName, &p[0].target)) != 0)
-                {
-                    break;
-                }
-                if (p[0].target == NULL)
-                {
-                    ret = DLMS_ERROR_CODE_UNDEFINED_OBJECT;
-                    break;
-                }
-#else
-                p[0].target = it->target;
-#endif
-                p[0].index = it->attributeIndex;
-                p[0].dataIndex = it->dataIndex;
-                /* Allocate space for byte array where reply data can be saved. */
-                p[0].value.byteArr = &pdu;
-                p[0].value.vt = DLMS_DATA_TYPE_OCTET_STRING;
-                svr_preRead(settings, &args);
-                if (p[0].error != 0)
-                {
-                    ret = p[0].error;
-                    break;
-                }
-                if (!p[0].handled)
-                {
-                    if ((ret = notify_addData(settings, p[0].target, it->attributeIndex,
-                                              &pdu)) != 0)
+                    ret = oa_findByLN(&settings->objects, it->objectType, it->logicalName, &target);
+                    if (ret != 0)
                     {
                         break;
                     }
-                }
-#else
-#ifdef DLMS_COSEM_EXACT_DATA_TYPES
-#ifdef DLMS_IGNORE_OBJECT_POINTERS
-                if ((ret = oa_findByLN(&settings->objects, it->objectType,
-                                       it->logicalName, &e.target)) != 0)
-                {
-                    break;
-                }
-                if (e.target == NULL)
-                {
-                    ret = DLMS_ERROR_CODE_UNDEFINED_OBJECT;
-                    break;
-                }
-#else
-                e.target = it->target;
-#endif
-                e.index = it->attributeIndex;
-                e.dataIndex = it->dataIndex;
-#else
-                e.target = (gxObject *)it->key;
-                e.index = ((gxTarget *)it->value)->attributeIndex;
-                e.dataIndex = ((gxTarget *)it->value)->dataIndex;
-#endif
-#ifndef DLMS_IGNORE_SERVER
-                svr_preRead(settings, &args);
-#endif
-                if (e.error != 0)
-                {
-                    ret = e.error;
-                    break;
-                }
-                if (e.value.vt != DLMS_DATA_TYPE_NONE)
-                {
-                    ret = dlms_setData(&pdu, e.value.vt, &e.value);
-                    var_clear(&e.value);
-                }
-                else
-                {
-                    if ((ret = notify_addData(settings, e.target, e.index, &pdu)) != 0)
+                    if (target == NULL)
                     {
+                        ret = DLMS_ERROR_CODE_UNDEFINED_OBJECT;
                         break;
                     }
-                }
-#endif /* DLMS_IGNORE_MALLOC */
-#ifndef DLMS_IGNORE_SERVER
-                svr_postRead(settings, &args);
-#endif /* DLMS_IGNORE_SERVER */
-#ifdef DLMS_IGNORE_MALLOC
-                ve_clear(&p[0]);
-                if (p[0].error != 0)
-                {
-                    ret = p[0].error;
-                    break;
+#else
+                    target = it->target;
+#endif
+                    ret = notify_addData2(settings, target, (unsigned char)it->attributeIndex,
+                                              it->dataIndex, &pdu);
                 }
 #else
-                ve_clear(&e);
-                if (e.error != 0)
+                if (it == NULL || it->value == NULL)
                 {
-                    ret = e.error;
+                    ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
                     break;
                 }
-#endif /* DLMS_IGNORE_MALLOC */
+                ret = notify_addData2(settings, (gxObject *)it->key,
+                                          (unsigned char)((gxTarget *)it->value)->attributeIndex,
+                                          ((gxTarget *)it->value)->dataIndex, &pdu);
+#endif
+                if (ret != 0)
+                {
+                    break;
+                }
             }
         }
-        vec_empty(&args);
         if (ret == 0 && !replay)
         {
             if (push->delivery.managed)

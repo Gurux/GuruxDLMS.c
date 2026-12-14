@@ -1731,6 +1731,9 @@ int apdu_parsePDU(dlmsSettings *settings, gxByteBuffer *buff,
     unsigned char ciphered = 0;
     uint16_t size;
     unsigned char tag;
+#ifndef DLMS_IGNORE_SERVER
+    unsigned char componentTag;
+#endif
     int ret;
     uint32_t fieldEnd;
     settings->userId = -1;
@@ -1786,6 +1789,9 @@ int apdu_parsePDU(dlmsSettings *settings, gxByteBuffer *buff,
                 }
                 fieldEnd = field.position + size;
             }
+#ifndef DLMS_IGNORE_SERVER
+            componentTag = tag;
+#endif
             switch (tag)
             {
                 /*0xA1 */
@@ -1838,10 +1844,9 @@ int apdu_parsePDU(dlmsSettings *settings, gxByteBuffer *buff,
                 }
                 if (settings->server)
                 {
-                    if (tag != BER_TYPE_INTEGER)
-                    {
-                        return DLMS_ERROR_CODE_INVALID_TAG;
-                    }
+                    /* Called AE qualifier is unused by this server. Its
+                     * form-1 ANY can carry a non-INTEGER BER value; the outer
+                     * field and this bounded inner TLV were validated above. */
                     buff->position += size;
                 }
                 else
@@ -2033,7 +2038,7 @@ int apdu_parsePDU(dlmsSettings *settings, gxByteBuffer *buff,
                     break;
                 }
 #ifndef DLMS_IGNORE_SERVER
-                if (tag == 0x80)
+                if (tag == 0x80 && componentTag == 0x8A)
                 {
                     authenticationFields |= DLMS_AFU_MISSING_SENDER_ACSE_REQUIREMENTS;
                 }
@@ -2051,7 +2056,10 @@ int apdu_parsePDU(dlmsSettings *settings, gxByteBuffer *buff,
                     break;
                 }
 #ifndef DLMS_IGNORE_SERVER
-                authenticationFields |= DLMS_AFU_MISSING_MECHANISM_NAME;
+                if (componentTag == 0x8B)
+                {
+                    authenticationFields |= DLMS_AFU_MISSING_MECHANISM_NAME;
+                }
 #endif /*DLMS_IGNORE_SERVER */
                 break;
                 /* 0xAC */
@@ -2152,21 +2160,15 @@ int apdu_parsePDU(dlmsSettings *settings, gxByteBuffer *buff,
         {
 #ifndef DLMS_IGNORE_SERVER
             /* Check the completed association, independently of component order. */
-            afu =
-                (DLMS_AFU_MISSING)((ciphered
-                                        ? DLMS_AFU_MISSING_SENDER_ACSE_REQUIREMENTS |
-                                              DLMS_AFU_MISSING_MECHANISM_NAME |
-                                              (settings->authentication !=
-                                                       DLMS_AUTHENTICATION_NONE
-                                                   ? DLMS_AFU_MISSING_CALLING_AUTHENTICATION_VALUE
-                                                   : 0)
-                                        : ((authenticationFields &
-                                            DLMS_AFU_MISSING_MECHANISM_NAME) != 0 &&
-                                                   settings->authentication >
-                                                       DLMS_AUTHENTICATION_LOW
-                                               ? DLMS_AFU_MISSING_CALLING_AUTHENTICATION_VALUE
-                                               : 0)) &
-                                   ~authenticationFields);
+            afu = (DLMS_AFU_MISSING)(
+                ((ciphered || authenticationFields != 0 ||
+                  settings->authentication != DLMS_AUTHENTICATION_NONE)
+                    ? (DLMS_AFU_MISSING_SENDER_ACSE_REQUIREMENTS |
+                       DLMS_AFU_MISSING_MECHANISM_NAME |
+                       (settings->authentication != DLMS_AUTHENTICATION_NONE ||
+                        (authenticationFields & DLMS_AFU_MISSING_CALLING_AUTHENTICATION_VALUE) != 0
+                            ? DLMS_AFU_MISSING_CALLING_AUTHENTICATION_VALUE : 0))
+                    : 0) & ~authenticationFields);
 #ifndef DLMS_IGNORE_HIGH_GMAC
             if (settings->server &&
                 (authenticationFields & DLMS_AFU_MISSING_MECHANISM_NAME) != 0 &&

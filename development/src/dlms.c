@@ -3662,6 +3662,22 @@ int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer 
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
 #ifndef DLMS_IGNORE_HDLC_CHECK
+        /* An immediate I-frame retransmission still acknowledges the previous
+         * response. Recognize it before validating a new frame's N(R), so the
+         * server can send RR without executing the application request twice.
+         * Both CRCs and the addresses have already been checked above. The
+         * reset marker in receiverFrame distinguishes initial sequence values
+         * from a real wraparound, including after an AA is released. */
+        if (settings->server && !preEstablished && settings->windowSizeTX == 1 &&
+            (settings->connected & DLMS_CONNECTION_STATE_HDLC) != 0 && (*frame & 1) == 0 &&
+            (settings->receiverFrame & 1) == 0 &&
+            (*frame & 0x0E) == (settings->receiverFrame & 0x0E) &&
+            (((*frame >> 5) & 7) == ((settings->senderFrame >> 1) & 7) ||
+             ((*frame >> 5) & 7) == (((settings->senderFrame >> 1) + 1) & 7)))
+        {
+            reply->position = eopPos + 1;
+            return DLMS_ERROR_CODE_INVALID_FRAME_NUMBER;
+        }
         /* With a single outstanding frame, N(R) must acknowledge the last I frame.
          */
         if (settings->server && !preEstablished && settings->windowSizeTX == 1 && (*frame & 3) != 3 &&

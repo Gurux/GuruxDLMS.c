@@ -2397,7 +2397,7 @@ extern "C"
 
 #endif /* DLMS_IGNORE_ACTIVITY_CALENDAR */
 
-#if !(defined(DLMS_IGNORE_LIMITER) && defined(DLMS_IGNORE_REGISTER_MONITOR))
+#if !(defined(DLMS_IGNORE_LIMITER) && defined(DLMS_IGNORE_REGISTER_MONITOR) && defined(DLMS_IGNORE_ARBITRATOR))
     /*
     ---------------------------------------------------------------------------
     Online help:
@@ -2413,7 +2413,7 @@ extern "C"
         uint16_t scriptSelector;
     } gxActionItem;
 
-#endif /*!(defined(DLMS_IGNORE_LIMITER) && defined(DLMS_IGNORE_REGISTER_MONITOR)) */
+#endif /* Shared action items: Limiter, Register Monitor and Arbitrator. */
 
 #ifndef DLMS_IGNORE_REGISTER_MONITOR
     /*
@@ -8110,8 +8110,10 @@ extern "C"
      * Parameter: No operation-specific data; use the dummy scalar parameter required by the method
      * invocation.
      *
-     * @note Request and reset update the reference state model; application arbitration
-     * or script execution is supplied through the action callback.
+     * @note Native server invocation masks requests with permissions, sums actor
+     * weights and executes the uniquely selected script through the usual action
+     * callbacks. Actor and outcome indexes are one-based. Ties execute nothing.
+     * Physical I/O and persistent storage remain application responsibilities.
      */
     typedef struct
     {

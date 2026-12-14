@@ -182,6 +182,9 @@ extern "C"
 
         /**
         * HDLC receiver block sequence number.
+        * With server HDLC checks enabled, bit 0 marks a reset link that has
+        * not accepted an I-frame. It is never transmitted. Accepted I-frames
+        * clear this marker; supervisory frames preserve it.
         */
         unsigned char receiverFrame;
         unsigned char server;

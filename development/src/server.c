@@ -66,6 +66,50 @@
 #include "../include/gxserializer.h"
 #include "../include/notify.h"
 
+int svr_read(dlmsSettings *settings, gxValueEventArg *event)
+{
+    gxValueEventCollection args;
+#ifndef DLMS_IGNORE_MALLOC
+    gxValueEventArg *reference;
+#endif
+    int ret;
+    if (settings == NULL || event == NULL || event->target == NULL || event->index == 0)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (event->error != 0)
+    {
+        return event->error;
+    }
+#ifdef DLMS_WELMEC
+    if ((ret = svr_checkObjectScope(settings, event->target)) != 0)
+    {
+        return ret;
+    }
+#endif
+    vec_init(&args);
+#ifdef DLMS_IGNORE_MALLOC
+    vec_attach(&args, event, 1, 1);
+#else
+    reference = event;
+    args.data = &reference;
+    args.capacity = 0x81;
+    args.size = 1;
+#endif
+    svr_preRead(settings, &args);
+    ret = event->error;
+    if (ret == 0 && !event->handled)
+    {
+        ret = cosem_getValue(settings, event);
+    }
+    if (ret == 0)
+    {
+        svr_postRead(settings, &args);
+        ret = event->error;
+    }
+    return ret;
+}
+
 typedef struct
 {
     /**
@@ -536,6 +580,33 @@ static int svr_generateExceptionResponse(dlmsSettings *settings, DLMS_EXCEPTION_
     return ret;
 }
 
+/* Discard provisional authentication without closing an established HDLC link. */
+static void svr_clearAarqAuthentication(dlmsServerSettings *settings)
+{
+    settings->base.connected &= ~DLMS_CONNECTION_STATE_DLMS;
+    settings->base.authentication = DLMS_AUTHENTICATION_NONE;
+    settings->base.negotiatedConformance = DLMS_CONFORMANCE_NONE;
+    bb_empty(&settings->base.password);
+    bb_empty(&settings->base.ctoSChallenge);
+    bb_empty(&settings->base.stoCChallenge);
+#ifndef DLMS_IGNORE_HIGH_GMAC
+    settings->base.cipher.security = DLMS_SECURITY_NONE;
+#endif
+#ifndef DLMS_IGNORE_HIGH_GMAC
+#ifndef DLMS_IGNORE_MALLOC
+    if (settings->base.cipher.dedicatedKey != NULL)
+    {
+        bb_clear(settings->base.cipher.dedicatedKey);
+        gxfree(settings->base.cipher.dedicatedKey);
+        settings->base.cipher.dedicatedKey = NULL;
+    }
+#else
+    memset(settings->base.cipher.dedicatedKey, 0, sizeof(settings->base.cipher.dedicatedKey));
+#endif
+#endif
+    memset(settings->base.sourceSystemTitle, 0, sizeof(settings->base.sourceSystemTitle));
+}
+
 /**
  * Parse an AARQ and generate an AARE response.
  *
@@ -556,19 +627,33 @@ static int svr_HandleAarqRequest(dlmsServerSettings *settings, gxByteBuffer *dat
 #ifndef DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
     gxAssociationLogicalName *association = NULL;
 #endif
+#ifndef DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
+    /* Retire only this session's active/pending AA before parsing changes its
+     * lookup context. A fresh session may share the same configured objects. */
+    if (settings->base.useLogicalNameReferencing &&
+        ((settings->base.connected & DLMS_CONNECTION_STATE_DLMS) != 0 ||
+         settings->base.authentication > DLMS_AUTHENTICATION_LOW))
+    {
+        gxValueEventArg e;
+        ve_init(&e);
+        oa_findByLN(&settings->base.objects, DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME,
+                    DEFAULT_ASSOCIATION, (gxObject **)&association);
+        if (association == NULL)
+        {
+            svr_findObject(&settings->base, DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME,
+                           0, (unsigned char *)DEFAULT_ASSOCIATION, &e);
+            association = (gxAssociationLogicalName *)e.target;
+        }
+        if (association != NULL)
+        {
+            association->associationStatus = DLMS_ASSOCIATION_STATUS_NON_ASSOCIATED;
+        }
+        association = NULL;
+    }
+#endif
     BB_ATTACH(error, ERROR_BUFF, 0);
     settings->base.serviceClass = DLMS_SERVICE_CLASS_CONFIRMED;
-    settings->base.connected &= ~DLMS_CONNECTION_STATE_DLMS;
-    /* Services and the LLS secret of the previous association are not valid anymore. */
-    settings->base.negotiatedConformance = DLMS_CONFORMANCE_NONE;
-    settings->base.connected &= ~DLMS_CONNECTION_STATE_DLMS;
-    settings->base.authentication = DLMS_AUTHENTICATION_NONE;
-    bb_empty(&settings->base.ctoSChallenge);
-    bb_empty(&settings->base.stoCChallenge);
-#ifndef DLMS_IGNORE_HIGH_GMAC
-    settings->base.cipher.security = DLMS_SECURITY_NONE;
-#endif
-    bb_empty(&settings->base.password);
+    svr_clearAarqAuthentication(settings);
 
     /* Reset settings for wrapper and PDU. */
     if (settings->base.interfaceType == DLMS_INTERFACE_TYPE_WRAPPER ||
@@ -599,6 +684,7 @@ static int svr_HandleAarqRequest(dlmsServerSettings *settings, gxByteBuffer *dat
                           (gxObject **)&association);
         if (ret != 0)
         {
+            svr_clearAarqAuthentication(settings);
             return ret;
         }
         if (association == NULL)
@@ -612,6 +698,16 @@ static int svr_HandleAarqRequest(dlmsServerSettings *settings, gxByteBuffer *dat
         {
             association->associationStatus = DLMS_ASSOCIATION_STATUS_NON_ASSOCIATED;
         }
+        else if (result == DLMS_ASSOCIATION_RESULT_ACCEPTED && diagnostic == DLMS_SOURCE_DIAGNOSTIC_NONE)
+        {
+            /* The application could not resolve a current association for
+             * this partner/mechanism. Do not accept an unbound AA merely
+             * because the authentication callback permits public access. */
+            result = DLMS_ASSOCIATION_RESULT_PERMANENT_REJECTED;
+            diagnostic = settings->base.authentication == DLMS_AUTHENTICATION_NONE
+                ? DLMS_SOURCE_DIAGNOSTIC_AUTHENTICATION_MECHANISM_NAME_REQUIRED
+                : DLMS_SOURCE_DIAGNOSTIC_AUTHENTICATION_MECHANISM_NAME_NOT_RECOGNISED;
+        }
     }
 #endif
 #ifdef DLMS_DEBUG
@@ -621,6 +717,7 @@ static int svr_HandleAarqRequest(dlmsServerSettings *settings, gxByteBuffer *dat
     if (ret == DLMS_ERROR_CODE_INVOCATION_COUNTER_TOO_SMALL || ret == DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR ||
         ret == DLMS_ERROR_CODE_INVALID_SECURITY_SUITE)
     {
+        svr_clearAarqAuthentication(settings);
         return ret;
     }
     else if (ret == 0 && result == DLMS_ASSOCIATION_RESULT_ACCEPTED)
@@ -707,6 +804,7 @@ static int svr_HandleAarqRequest(dlmsServerSettings *settings, gxByteBuffer *dat
                 svr_notifyTrace(GET_STR_FROM_EEPROM("generateChallenge "), ret);
 #endif /*DLMS_DEBUG */
                 bb_clear(&error);
+                svr_clearAarqAuthentication(settings);
                 return ret;
             }
             if (settings->base.useLogicalNameReferencing)
@@ -720,6 +818,7 @@ static int svr_HandleAarqRequest(dlmsServerSettings *settings, gxByteBuffer *dat
 #ifdef DLMS_DEBUG
                     svr_notifyTrace(GET_STR_FROM_EEPROM("oa_findByLN "), ret);
 #endif /*DLMS_DEBUG */
+                    svr_clearAarqAuthentication(settings);
                     return ret;
                 }
                 if (it == NULL)
@@ -815,6 +914,7 @@ static int svr_HandleAarqRequest(dlmsServerSettings *settings, gxByteBuffer *dat
                 if ((ret = oa_findByLN(&settings->base.objects, DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME, ln,
                                        (gxObject **)&it)) != 0)
                 {
+                    svr_clearAarqAuthentication(settings);
                     return ret;
                 }
                 if (it == NULL)
@@ -889,6 +989,12 @@ static int svr_HandleAarqRequest(dlmsServerSettings *settings, gxByteBuffer *dat
             settings->base.connected |= DLMS_CONNECTION_STATE_DLMS;
             svr_connected(settings);
         }
+    }
+    else
+    {
+        /* The parsed mechanism/challenges are needed to encode the AARE, but
+         * cannot authorize a pending HLS action after a rejection or failure. */
+        svr_clearAarqAuthentication(settings);
     }
     return ret;
 }
@@ -4955,23 +5061,13 @@ int svr_handleAccessRequest(dlmsServerSettings *settings, gxByteBuffer *request)
 }
 #endif
 
+/** Execute one service and frame its reply. HDLC continuation controls advance
+ * only N(S); a new service response also acknowledges its incoming I-frame.
+ */
 static int svr_handleCommand(dlmsServerSettings *settings, DLMS_COMMAND cmd, gxByteBuffer *data, gxByteBuffer *reply)
 {
     int ret = 0;
     unsigned char frame = 0;
-#ifndef DLMS_IGNORE_MALLOC
-    if (dlms_useHdlc(settings->base.interfaceType) && bb_size(&settings->transaction.data) != 0)
-    {
-        /*Get next frame. */
-        frame = getNextSend(&settings->base, 0);
-    }
-#else
-    if (dlms_useHdlc(settings->base.interfaceType) && bb_size(reply) != 0)
-    {
-        /*Get next frame. */
-        frame = getNextSend(&settings->base, 0);
-    }
-#endif /*DLMS_IGNORE_MALLOC */
     switch (cmd)
     {
 #if !defined(DLMS_IGNORE_GENERAL_BLOCK_TRANSFER)
@@ -5244,9 +5340,15 @@ static int svr_handleCommand(dlmsServerSettings *settings, DLMS_COMMAND cmd, gxB
         break;
 #endif /*DLMS_IGNORE_PLC */
     case DLMS_COMMAND_NONE:
-        /*Get next frame. */
+#ifndef DLMS_IGNORE_HDLC
+        /* An RR requests the remaining bytes, not a new application response.
+         * Preserve the explicit control instead of dlms_addFrame's default. */
         data->position = 0;
-        frame = getNextSend(&settings->base, 0);
+        if (dlms_useHdlc(settings->base.interfaceType))
+        {
+            return dlms_getHdlcFrame(&settings->base, getNextSend(&settings->base, 0), data, reply);
+        }
+#endif
         break;
     default:
 #ifdef DLMS_CUSTOM_PDU
@@ -5312,7 +5414,7 @@ static int svr_handleCommand(dlmsServerSettings *settings, DLMS_COMMAND cmd, gxB
     }
 #ifndef DLMS_IGNORE_IEC_HDLC_SETUP
     if ((settings->base.interfaceType == DLMS_INTERFACE_TYPE_HDLC ||
-         settings->base.interfaceType == DLMS_INTERFACE_TYPE_HDLC_WITH_MODE_E) &&
+         settings->base.interfaceType == DLMS_INTERFACE_TYPE_HDLC_WITH_MODE_E) && settings->hdlc != NULL &&
         bb_available(data) > settings->hdlc->maximumInfoLengthTransmit)
     {
         settings->info.moreData |= DLMS_DATA_REQUEST_TYPES_FRAME;
@@ -6343,7 +6445,7 @@ static int svr_invokeScript(dlmsServerSettings *settings, gxArray *dayProfiles, 
             {
                 e->target = da->script;
                 e->index = 1;
-                if ((ret = var_setInt8(&e->parameters, (unsigned char)da->scriptSelector)) != 0 ||
+                if ((ret = var_setUInt16(&e->parameters, da->scriptSelector)) != 0 ||
                     (ret = invoke_ScriptTable(settings, e)) != 0)
                 {
                     break;
@@ -6858,159 +6960,400 @@ uint32_t svr_isChangedWithAction(DLMS_OBJECT_TYPE objectType, unsigned char meth
 #endif /*DLMS_IGNORE_SERIALIZER */
 
 #if !defined(DLMS_IGNORE_REGISTER_MONITOR) || !defined(DLMS_IGNORE_LIMITER)
-static const unsigned char *svr_actionLogicalName(gxActionItem *action)
+#include <float.h>
+
+/* Reject non-numerical measurements before conversion. In particular NONE,
+ * strings and non-finite floating values must never look like a power of zero. */
+static int svr_supervision_number(dlmsVARIANT *value, double *number)
 {
-#ifdef DLMS_IGNORE_OBJECT_POINTERS
-    return action->logicalName;
+    if (value == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if ((value->vt & DLMS_DATA_TYPE_BYREF) != 0 && value->pVal == NULL)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    switch (value->vt & ~DLMS_DATA_TYPE_BYREF)
+    {
+    case DLMS_DATA_TYPE_INT8: *number = (GX_GET_INT8((*value))); break;
+    case DLMS_DATA_TYPE_UINT8: *number = (GX_GET_UINT8((*value))); break;
+    case DLMS_DATA_TYPE_INT16: *number = (GX_GET_INT16((*value))); break;
+    case DLMS_DATA_TYPE_UINT16: *number = (GX_GET_UINT16((*value))); break;
+    case DLMS_DATA_TYPE_INT32: *number = (GX_GET_INT32((*value))); break;
+    case DLMS_DATA_TYPE_UINT32: *number = (GX_GET_UINT32((*value))); break;
+    case DLMS_DATA_TYPE_INT64: *number = (double)(GX_GET_INT64((*value))); break;
+    case DLMS_DATA_TYPE_UINT64: *number = (double)(GX_GET_UINT64((*value))); break;
+#ifndef DLMS_IGNORE_FLOAT32
+    case DLMS_DATA_TYPE_FLOAT32: *number = (GX_GET_FLOAT((*value))); break;
+#endif
+#ifndef DLMS_IGNORE_FLOAT64
+    case DLMS_DATA_TYPE_FLOAT64: *number = (GX_GET_DOUBLE((*value))); break;
+#endif
+    default: return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if (*number != *number || *number > DBL_MAX || *number < -DBL_MAX)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    return 0;
+}
+
+/* Preserve full-width integer comparisons; converting adjacent energy counts
+ * above 2^53 to double would otherwise hide a threshold crossing. Inputs to
+ * these comparison helpers have already passed numerical validation. */
+static int svr_supervision_integer(dlmsVARIANT *value, uint64_t *magnitude, unsigned char *negative)
+{
+    int64_t signedValue;
+    *negative = 0;
+    switch (value->vt & ~DLMS_DATA_TYPE_BYREF)
+    {
+    case DLMS_DATA_TYPE_INT8: signedValue = (GX_GET_INT8((*value))); break;
+    case DLMS_DATA_TYPE_INT16: signedValue = (GX_GET_INT16((*value))); break;
+    case DLMS_DATA_TYPE_INT32: signedValue = (GX_GET_INT32((*value))); break;
+    case DLMS_DATA_TYPE_INT64: signedValue = (GX_GET_INT64((*value))); break;
+    case DLMS_DATA_TYPE_UINT8: *magnitude = (GX_GET_UINT8((*value))); return 1;
+    case DLMS_DATA_TYPE_UINT16: *magnitude = (GX_GET_UINT16((*value))); return 1;
+    case DLMS_DATA_TYPE_UINT32: *magnitude = (GX_GET_UINT32((*value))); return 1;
+    case DLMS_DATA_TYPE_UINT64: *magnitude = (GX_GET_UINT64((*value))); return 1;
+    default: return 0;
+    }
+    if (signedValue < 0)
+    {
+        *negative = 1;
+        /* This also handles the most negative signed value without overflow. */
+        *magnitude = (uint64_t)(-(signedValue + 1)) + 1;
+    }
+    else
+    {
+        *magnitude = (uint64_t)signedValue;
+    }
+    return 1;
+}
+
+static int svr_supervision_integer_float(uint64_t magnitude, unsigned char negative, double value)
+{
+    unsigned char otherNegative = (unsigned char)(value < 0);
+    uint64_t integral;
+    int result;
+    if (negative != otherNegative)
+    {
+        return negative ? -1 : 1;
+    }
+    if (otherNegative)
+    {
+        value = -value;
+    }
+    /* Guard the conversion at 2^64. Below it, truncation is defined, and a
+     * fractional part exists only where the integer part is exactly a double. */
+    if (value >= 18446744073709551616.0)
+    {
+        result = -1;
+    }
+    else
+    {
+        integral = (uint64_t)value;
+        result = magnitude < integral ? -1 : (magnitude > integral ? 1 : 0);
+        if (result == 0 && value > (double)integral)
+        {
+            result = -1;
+        }
+    }
+    return negative ? -result : result;
+}
+
+static int svr_supervision_compare(dlmsVARIANT *left, dlmsVARIANT *right)
+{
+    uint64_t a = 0, b = 0;
+    unsigned char negativeA, negativeB;
+    double x = 0, y = 0;
+    int integerA, integerB, result;
+    integerA = svr_supervision_integer(left, &a, &negativeA);
+    integerB = svr_supervision_integer(right, &b, &negativeB);
+    if (integerA && integerB)
+    {
+        if (negativeA != negativeB)
+        {
+            return negativeA ? -1 : 1;
+        }
+        result = a < b ? -1 : (a > b ? 1 : 0);
+        return negativeA ? -result : result;
+    }
+    (void)svr_supervision_number(left, &x);
+    (void)svr_supervision_number(right, &y);
+    if (integerA)
+    {
+        return svr_supervision_integer_float(a, negativeA, y);
+    }
+    if (integerB)
+    {
+        return -svr_supervision_integer_float(b, negativeB, x);
+    }
+    return x < y ? -1 : (x > y ? 1 : 0);
+}
+
+/* A borrowed, one-event collection avoids heap allocation on each sample.
+ * It must not be vec_clear'ed: its event and pointer storage are caller-owned. */
+static void svr_supervision_arguments(gxValueEventCollection *args, gxValueEventArg *event,
+                                     gxValueEventArg **reference)
+{
+    vec_init(args);
+#ifdef DLMS_IGNORE_MALLOC
+    vec_attach(args, event, 1, 1);
+    (void)reference;
 #else
-    return obj_getLogicalName((gxObject *)action->script);
+    *reference = event;
+    args->data = reference;
+    args->capacity = 0x81;
+    args->size = 1;
 #endif
 }
 
-static gxObject *svr_actionScript(dlmsSettings *settings, gxActionItem *action)
+static int svr_supervision_read(dlmsServerSettings *settings, gxObject *target, signed char index,
+                                gxValueEventArg *event)
 {
-#ifdef DLMS_IGNORE_OBJECT_POINTERS
-    gxObject *target = NULL;
-    if (oa_findByLN(&settings->objects, DLMS_OBJECT_TYPE_SCRIPT_TABLE, action->logicalName, &target) != 0)
+    dlmsVARIANT snapshot;
+    double number;
+    int ret;
+    if (target == NULL || index < 1)
     {
-        return NULL;
+        return DLMS_ERROR_CODE_UNDEFINED_OBJECT;
     }
-    return target;
-#else
-    (void)settings;
-    return (gxObject *)action->script;
+#ifdef DLMS_WELMEC
+    if ((ret = svr_checkObjectScope(&settings->base, target)) != 0)
+    {
+        return ret;
+    }
 #endif
+    event->target = target;
+    event->index = index;
+    event->action = 1; /* Ask the getter for a plain numerical variant. */
+    event->internal = 1;
+    ret = svr_read(&settings->base, event);
+    if (ret == 0)
+    {
+        ret = svr_supervision_number(&event->value, &number);
+        if (ret == 0 && (event->value.vt & DLMS_DATA_TYPE_BYREF) != 0)
+        {
+            /* Snapshot callback-owned scalar storage. Publication must not
+             * replace an attached last-value pointer with this sample's pointer. */
+            var_init(&snapshot);
+            ret = var_copy(&snapshot, &event->value);
+            if (ret == 0)
+            {
+                event->value = snapshot;
+            }
+        }
+    }
+    return ret;
+}
+
+static int svr_supervision_action(dlmsServerSettings *settings, gxActionItem *action)
+{
+    gxValueEventArg event;
+    gxValueEventCollection args;
+    gxValueEventArg *reference;
+    gxObject *target;
+    gxScript *script;
+    uint16_t pos;
+    int ret;
+    /* A null script selector deliberately inhibits this action. */
+    if (action->scriptSelector == 0)
+    {
+        return 0;
+    }
+#ifdef DLMS_IGNORE_OBJECT_POINTERS
+    target = NULL;
+    ret = oa_findByLN(&settings->base.objects, DLMS_OBJECT_TYPE_SCRIPT_TABLE, action->logicalName, &target);
+    if (ret != 0)
+    {
+        return ret;
+    }
+#else
+    target = (gxObject *)action->script;
+#endif
+    if (target == NULL || target->objectType != DLMS_OBJECT_TYPE_SCRIPT_TABLE)
+    {
+        return DLMS_ERROR_CODE_UNDEFINED_OBJECT;
+    }
+    if (((gxScriptTable *)target)->scripts.size > arr_getCapacity(&((gxScriptTable *)target)->scripts) ||
+        (((gxScriptTable *)target)->scripts.size != 0 && ((gxScriptTable *)target)->scripts.data == NULL))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    for (pos = 0; pos < ((gxScriptTable *)target)->scripts.size; ++pos)
+    {
+        ret = arr_getByIndex2(&((gxScriptTable *)target)->scripts, pos, (void **)&script, sizeof(gxScript));
+        if (ret != 0)
+        {
+            return ret;
+        }
+        if (script == NULL)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        if (script->id == action->scriptSelector)
+        {
+            break;
+        }
+    }
+    if (pos == ((gxScriptTable *)target)->scripts.size)
+    {
+        return DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
+    }
+#ifdef DLMS_WELMEC
+    if ((ret = svr_checkObjectScope(&settings->base, target)) != 0)
+    {
+        return ret;
+    }
+#endif
+    ve_init(&event);
+    event.target = target;
+    event.index = 1;
+    event.action = event.internal = 1;
+    ret = var_setUInt16(&event.parameters, action->scriptSelector);
+    svr_supervision_arguments(&args, &event, &reference);
+    if (ret == 0)
+    {
+        svr_preAction(&settings->base, &args);
+        ret = event.error;
+        if (ret == 0 && !event.handled)
+        {
+            ret = invoke_ScriptTable(settings, &event);
+            if (ret == 0)
+            {
+                svr_postAction(&settings->base, &args);
+                ret = event.error;
+            }
+        }
+    }
+    ve_clear(&event);
+    return ret;
 }
 #endif
 
 #ifndef DLMS_IGNORE_REGISTER_MONITOR
 int svr_monitor(dlmsServerSettings *settings, gxRegisterMonitor *object)
 {
-    int ret;
-    unsigned char pos;
-    gxValueEventCollection args;
-    gxValueEventArg *e;
-#ifdef DLMS_IGNORE_MALLOC
-    gxValueEventArg tmp[1];
-    ve_init(&tmp[0]);
-    vec_attach(&args, tmp, 1, 1);
-    e = &tmp[0];
-#else
-    e = (gxValueEventArg *)gxmalloc(sizeof(gxValueEventArg));
-    ve_init(e);
-    vec_init(&args);
-    vec_push(&args, e);
-#endif /*DLMS_IGNORE_MALLOC */
-#ifdef DLMS_IGNORE_OBJECT_POINTERS
-    ret = oa_findByLN(&settings->base.objects, object->monitoredValue.objectType, object->monitoredValue.logicalName,
-                      &e->target);
-    if (ret != 0 || e->target == NULL)
-    {
-        vec_clear(&args);
-        return ret != 0 ? ret : DLMS_ERROR_CODE_UNDEFINED_OBJECT;
-    }
-#else
-    e->target = object->monitoredValue.target;
+    gxValueEventArg event;
+    gxObject *target;
+    dlmsVARIANT *threshold, *previous;
+    gxActionSet *action;
+    uint16_t pos;
+    double current, boundary, last;
+    int ret = 0, crossing, direction, lastDirection;
+#ifdef DLMS_WELMEC
+    unsigned char scope;
 #endif
-    e->index = object->monitoredValue.attributeIndex;
-    e->action = 1;
-    e->internal = 1;
-    svr_preRead(&settings->base, &args);
-    ret = e->error;
-    if (!e->handled && ret == 0)
+    if (settings == NULL || object == NULL)
     {
-        if ((ret = cosem_getValue(&settings->base, e)) == 0)
-        {
-            svr_postRead(&settings->base, &args);
-            ret = e->error;
-        }
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (object->thresholds.size > va_getCapacity(&object->thresholds) ||
+        object->lastValues.size > va_getCapacity(&object->lastValues) ||
+        object->actions.size > arr_getCapacity(&object->actions) ||
+        (object->thresholds.size != 0 && object->thresholds.data == NULL) ||
+        (object->lastValues.size != 0 && object->lastValues.data == NULL) ||
+        (object->actions.size != 0 && object->actions.data == NULL))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#ifdef DLMS_WELMEC
+    if ((ret = svr_enterObjectScope(&settings->base, &object->base, &scope)) != 0)
+    {
+        return ret;
+    }
+#endif
+    ve_init(&event);
+#ifdef DLMS_IGNORE_OBJECT_POINTERS
+    target = NULL;
+    ret = oa_findByLN(&settings->base.objects, object->monitoredValue.objectType,
+                     object->monitoredValue.logicalName, &target);
+#else
+    target = object->monitoredValue.target;
+#endif
+    if (ret == 0)
+    {
+        ret = svr_supervision_read(settings, target, object->monitoredValue.attributeIndex, &event);
     }
     if (ret == 0)
     {
-        /*Save value. */
-        dlmsVARIANT value = e->value;
-        dlmsVARIANT *threshold;
-        dlmsVARIANT *lastValue;
-        unsigned char buff[1];
-        gxByteBuffer bb;
-        bb_attach(&bb, buff, 0, 1);
-        e->parameters.vt = DLMS_DATA_TYPE_OCTET_STRING;
-        e->parameters.byteArr = &bb;
+        ret = svr_supervision_number(&event.value, &current);
+    }
+    if (ret == 0 && (object->thresholds.size != object->actions.size ||
+                     object->thresholds.size != object->lastValues.size))
+    {
+        ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    /* Validate numerical inputs and publication storage before any action. */
+    for (pos = 0; ret == 0 && pos < object->thresholds.size; ++pos)
+    {
+        if ((ret = va_getByIndex(&object->thresholds, pos, &threshold)) == 0 &&
+            (ret = va_getByIndex(&object->lastValues, pos, &previous)) == 0)
         {
-            gxActionSet *act;
-            e->index = 1;
+            if (previous == NULL)
             {
-                unsigned char index = 0, cnt = (unsigned char)object->thresholds.size;
-                if (object->actions.size < cnt)
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            else if ((ret = svr_supervision_number(threshold, &boundary)) == 0)
+            {
+                if (previous->vt != DLMS_DATA_TYPE_NONE)
                 {
-                    cnt = (unsigned char)object->actions.size;
+                    ret = svr_supervision_number(previous, &last);
                 }
+                if (ret == 0 && (previous->vt & DLMS_DATA_TYPE_BYREF) != 0 &&
+                    (previous->vt & ~DLMS_DATA_TYPE_BYREF) != event.value.vt)
                 {
-                    double currentValue = var_toDouble(&e->value);
-                    for (pos = 0; pos != cnt; ++pos)
-                    {
-                        e->target = NULL;
-                        if ((ret = va_getByIndex(&object->thresholds, pos, &threshold)) != 0 ||
-                            (ret = va_getByIndex(&object->lastValues, pos, &lastValue)) != 0)
-                        {
-                            break;
-                        }
-                        {
-                            double thresholdsValue = var_toDouble(threshold);
-                            /*If value is down. */
-                            if (currentValue < thresholdsValue)
-                            {
-                                if (lastValue->vt == DLMS_DATA_TYPE_NONE || var_toDouble(lastValue) > thresholdsValue)
-                                {
-                                    if ((ret = arr_getByIndex2(&object->actions, pos, (void **)&act,
-                                                               sizeof(gxActionSet))) != 0)
-                                    {
-                                        break;
-                                    }
-                                    if (act != NULL && svr_actionScript(&settings->base, &act->actionDown) != NULL)
-                                    {
-                                        e->target = svr_actionScript(&settings->base, &act->actionDown);
-                                        index = (unsigned char)act->actionDown.scriptSelector;
-                                    }
-                                    ret = var_copy(lastValue, &value);
-                                }
-                            }
-                            /*If value is up. */
-                            else if (currentValue > thresholdsValue)
-                            {
-                                if (lastValue->vt == DLMS_DATA_TYPE_NONE || var_toDouble(lastValue) < thresholdsValue)
-                                {
-                                    if ((ret = arr_getByIndex2(&object->actions, pos, (void **)&act,
-                                                               sizeof(gxActionSet))) != 0)
-                                    {
-                                        break;
-                                    }
-                                    if (act != NULL && svr_actionScript(&settings->base, &act->actionUp) != NULL)
-                                    {
-                                        e->target = svr_actionScript(&settings->base, &act->actionUp);
-                                        index = (unsigned char)act->actionUp.scriptSelector;
-                                    }
-                                    ret = var_copy(lastValue, &value);
-                                }
-                            }
-                            if (e->target != NULL)
-                            {
-                                bb_clear(&bb);
-                                if ((ret = var_setInt8(&e->parameters, index)) != 0 ||
-                                    (ret = invoke_ScriptTable(settings, e)) != 0)
-                                {
-                                    break;
-                                }
-                            }
-                        }
-                    }
+                    /* var_copy cannot convert attached scalar storage. Reject
+                     * it before the physical operation can be accepted. */
+                    ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
                 }
             }
         }
     }
-#ifndef DLMS_IGNORE_MALLOC
-    vec_clear(&args);
-#endif /*DLMS_IGNORE_MALLOC */
+    for (pos = 0; ret == 0 && pos < object->thresholds.size; ++pos)
+    {
+        ret = va_getByIndex(&object->thresholds, pos, &threshold);
+        if (ret == 0)
+        {
+            ret = va_getByIndex(&object->lastValues, pos, &previous);
+        }
+        if (ret != 0)
+        {
+            break;
+        }
+        ret = svr_supervision_number(threshold, &boundary);
+        last = boundary;
+        if (previous->vt != DLMS_DATA_TYPE_NONE)
+        {
+            ret = svr_supervision_number(previous, &last);
+        }
+        direction = svr_supervision_compare(&event.value, threshold);
+        lastDirection = previous->vt == DLMS_DATA_TYPE_NONE ? 0 : svr_supervision_compare(previous, threshold);
+        crossing = (direction < 0 && (previous->vt == DLMS_DATA_TYPE_NONE || lastDirection > 0)) ||
+                   (direction > 0 && (previous->vt == DLMS_DATA_TYPE_NONE || lastDirection < 0));
+        if (ret == 0 && crossing)
+        {
+            ret = arr_getByIndex2(&object->actions, pos, (void **)&action, sizeof(gxActionSet));
+            if (ret == 0 && action == NULL)
+            {
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            if (ret == 0)
+            {
+                ret = svr_supervision_action(settings, direction < 0 ? &action->actionDown : &action->actionUp);
+            }
+            if (ret == 0)
+            {
+                /* A failed action leaves the crossing available for retry. */
+                ret = var_copy(previous, &event.value);
+            }
+        }
+    }
+    ve_clear(&event);
+#ifdef DLMS_WELMEC
+    settings->base.welmecExecutionScope = scope;
+#endif
     return ret;
 }
 
@@ -7039,201 +7382,164 @@ int svr_monitorAll(dlmsServerSettings *settings)
 
 #ifndef DLMS_IGNORE_LIMITER
 
-static int svr_invokeLimiterAction(dlmsServerSettings *settings, gxValueEventArg *e, gxActionItem *action)
+/* Recompute emergency membership before choosing this sample's threshold.
+ * Subtraction avoids overflowing activation + duration near the epoch limit. */
+static int svr_limiter_emergency(gxLimiter *object, uint32_t now, unsigned char *active)
 {
-    int pos, ret = 0;
-    gxObject *obj;
-    for (pos = 0; pos != settings->base.objects.size; ++pos)
-    {
-        if ((ret = oa_getByIndex(&settings->base.objects, pos, &obj)) != DLMS_ERROR_CODE_OK)
-        {
-            break;
-        }
-        if (obj->objectType == DLMS_OBJECT_TYPE_SCRIPT_TABLE &&
-            memcmp(obj->logicalName, svr_actionLogicalName(action), 6) == 0)
-        {
-            e->target = obj;
-            e->index = 1;
-            if ((ret = var_setInt16(&e->parameters, action->scriptSelector)) != 0 ||
-                (ret = invoke_ScriptTable(settings, e)) != 0)
-            {
-                break;
-            }
-            break;
-        }
-    }
-    return ret;
-}
-
-int svr_limiter(dlmsServerSettings *settings, gxLimiter *object, uint32_t now)
-{
+    uint32_t start;
     uint16_t pos;
     int ret;
-    gxValueEventCollection args;
-    gxValueEventArg *e;
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
     uint16_t *id;
 #else
     dlmsVARIANT *id;
 #endif
-#ifdef DLMS_IGNORE_MALLOC
-    gxValueEventArg tmp[1];
-    ve_init(&tmp[0]);
-    vec_attach(&args, tmp, 1, 1);
-    e = &tmp[0];
-#else
-    e = (gxValueEventArg *)gxmalloc(sizeof(gxValueEventArg));
-    ve_init(e);
-    vec_init(&args);
-    vec_push(&args, e);
-#endif /*DLMS_IGNORE_MALLOC */
-    e->target = object->monitoredValue;
-    e->index = object->selectedAttributeIndex;
-    e->action = 1;
-    e->internal = 1;
-    svr_preRead(&settings->base, &args);
-    ret = e->error;
-    if (!e->handled && ret == 0)
+    if ((object->emergencyProfileGroupIDs.size != 0 && object->emergencyProfileGroupIDs.data == NULL) ||
+        object->emergencyProfileGroupIDs.size > (object->emergencyProfileGroupIDs.capacity & 0x7FFF))
     {
-        if ((ret = cosem_getValue(&settings->base, e)) == 0)
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    *active = 0;
+    start = time_toUnixTime2(&object->emergencyProfile.activationTime);
+    if (object->emergencyProfile.duration == 0 || now < start ||
+        now - start >= object->emergencyProfile.duration)
+    {
+        return 0;
+    }
+    for (pos = 0; pos < object->emergencyProfileGroupIDs.size; ++pos)
+    {
+#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        ret = arr_getByIndex2(&object->emergencyProfileGroupIDs, pos, (void **)&id, sizeof(uint16_t));
+#else
+        ret = va_getByIndex(&object->emergencyProfileGroupIDs, pos, &id);
+#endif
+        if (ret != 0)
         {
-            svr_postRead(&settings->base, &args);
-            ret = e->error;
+            return ret;
         }
+        if (id == NULL)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        if (*id == object->emergencyProfile.id)
+#else
+        if ((id->vt & ~DLMS_DATA_TYPE_BYREF) != DLMS_DATA_TYPE_UINT16 ||
+            ((id->vt & DLMS_DATA_TYPE_BYREF) != 0 && id->pVal == NULL))
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+        if ((GX_GET_UINT16((*id))) == object->emergencyProfile.id)
+#endif
+        {
+            *active = 1;
+        }
+    }
+    return 0;
+}
+
+int svr_limiter(dlmsServerSettings *settings, gxLimiter *object, uint32_t now)
+{
+    gxValueEventArg event;
+    dlmsVARIANT thresholdSnapshot;
+    dlmsVARIANT *threshold;
+    double current, boundary;
+    unsigned char active, over;
+    uint32_t duration;
+    int ret, direction;
+#ifdef DLMS_WELMEC
+    unsigned char scope;
+#endif
+    if (settings == NULL || object == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#ifdef DLMS_WELMEC
+    if ((ret = svr_enterObjectScope(&settings->base, &object->base, &scope)) != 0)
+    {
+        return ret;
+    }
+#endif
+    ve_init(&event);
+    ret = svr_supervision_read(settings, object->monitoredValue, object->selectedAttributeIndex, &event);
+    if (ret == 0)
+    {
+        ret = svr_supervision_number(&event.value, &current);
     }
     if (ret == 0)
     {
-        /*Save value. */
-        double currentValue = var_toDouble(&e->value);
-        double activeValue;
-        double normalValue = var_toDouble(&object->thresholdNormal);
-        double emergencyValue = var_toDouble(&object->thresholdEmergency);
-        if (!object->emergencyProfileActive)
+        ret = svr_limiter_emergency(object, now, &active);
+    }
+    if (ret == 0)
+    {
+        threshold = active ? &object->thresholdEmergency : &object->thresholdNormal;
+        ret = svr_supervision_number(threshold, &boundary);
+        if (ret == 0)
         {
-            /*Use normal threshold in normal mode. */
-            activeValue = normalValue;
-        }
-        else
-        {
-            /*Use emergency threshold in emergency mode. */
-            activeValue = emergencyValue;
-        }
-
-        if (currentValue < activeValue)
-        {
-            /*If active value is under threshold or it changes from over to under. */
-            if (object->activationTime == 0 || (object->overThreshold & 0x1) == 1)
+            var_init(&thresholdSnapshot);
+            ret = var_copy(&thresholdSnapshot, threshold);
+            if (ret == 0 && (object->thresholdActive.vt & DLMS_DATA_TYPE_BYREF) != 0 &&
+                (object->thresholdActive.pVal == NULL ||
+                 (object->thresholdActive.vt & ~DLMS_DATA_TYPE_BYREF) != thresholdSnapshot.vt))
             {
-                if (object->activationTime == 0)
-                {
-                    /*Server is started and limiter is set to IDLE mode. */
-                    object->activationTime = now;
-                    /* Threshold is NOT invoked when server is started.  */
-                    object->overThreshold = 0x80;
-                }
-                else
-                {
-                    object->activationTime = now;
-                    object->overThreshold = 0;
-                }
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
             }
-            else if (now - object->activationTime >= object->minUnderThresholdDuration)
+            if (ret == 0)
             {
-                if ((svr_actionScript(&settings->base, &object->actionUnderThreshold) != NULL) &&
-                    (0 == object->overThreshold))
-                {
-                    ret = svr_invokeLimiterAction(settings, e, &object->actionUnderThreshold);
-                    /* Threshold is invoked only once.  */
-                    /* The highest bit is set to indicate that the action has been
-                     * completed. */
-                    object->overThreshold = 0x80;
-                }
+                ret = var_copy(&object->thresholdActive, &thresholdSnapshot);
             }
-        }
-        else if (currentValue > activeValue)
-        {
-            /*If active value is over threshold or it changes from under to over. */
-            if (object->activationTime == 0 || (object->overThreshold & 0x1) == 0)
-            {
-                if (object->activationTime == 0)
-                {
-                    /*Server is started and limiter is set to IDLE mode. */
-                    object->activationTime = now;
-                    /* Threshold is NOT invoked when server is started. */
-                    object->overThreshold = 0x81;
-                }
-                else
-                {
-                    object->activationTime = now;
-                    object->overThreshold = 1;
-                }
-            }
-            else if (now - object->activationTime >= object->minOverThresholdDuration)
-            {
-                if ((svr_actionScript(&settings->base, &object->actionOverThreshold) != NULL) &&
-                    (1 == object->overThreshold))
-                {
-                    ret = svr_invokeLimiterAction(settings, e, &object->actionOverThreshold);
-                    /*Threshold is invoked only once. */
-                    /* The highest bit is set to indicate that the action has been
-                     * completed. */
-                    object->overThreshold = 0x81;
-                }
-            }
+            var_clear(&thresholdSnapshot);
         }
         if (ret == 0)
         {
-            if (!object->emergencyProfileActive)
+            object->emergencyProfileActive = active;
+            direction = svr_supervision_compare(&event.value, threshold);
+            if (direction == 0)
             {
-                /*Limiter is in normal mode. */
-                if ((now >= time_toUnixTime2(&object->emergencyProfile.activationTime)) &&
-                    (now < (time_toUnixTime2(&object->emergencyProfile.activationTime) +
-                            (object->emergencyProfile.duration))))
+                /* Equality breaks a sustained over/under interval. */
+                object->activationTime = now;
+                object->overThreshold |= 0x40;
+            }
+            else
+            {
+                over = (unsigned char)(direction > 0);
+                duration = over ? object->minOverThresholdDuration : object->minUnderThresholdDuration;
+                if (object->activationTime == 0)
                 {
-                    /*Search emergency profile group ID and activate the emergency if it
-                     * is found. */
-                    for (pos = 0; pos != object->emergencyProfileGroupIDs.size; ++pos)
+                    /* Preserve the established startup baseline: do not switch
+                     * a load solely because the library was restarted. */
+                    object->activationTime = now;
+                    object->overThreshold = (unsigned char)(0x80 | over);
+                }
+                else
+                {
+                    if (over != (object->overThreshold & 1) || (object->overThreshold & 0x40) != 0)
                     {
-#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
-                        if (va_getByIndex(&object->emergencyProfileGroupIDs, pos, &id) != 0)
+                        object->activationTime = now;
+                        object->overThreshold = over;
+                    }
+                    else if (now < object->activationTime)
+                    {
+                        /* Wall-clock corrections cannot satisfy a duration. */
+                        object->activationTime = now;
+                    }
+                    if ((object->overThreshold & 0x80) == 0 &&
+                        now - object->activationTime >= duration)
+                    {
+                        ret = svr_supervision_action(settings, over ? &object->actionOverThreshold : &object->actionUnderThreshold);
+                        if (ret == 0)
                         {
-                            break;
-                        }
-#else
-                        if (arr_getByIndex2(&object->emergencyProfileGroupIDs, pos, (void **)&id, sizeof(uint16_t)) !=
-                            0)
-                        {
-                            break;
-                        }
-#endif /*DLMS_IGNORE_MALLOC */
-#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
-                        if (object->emergencyProfile.id == id->iVal)
-#else
-                        if (object->emergencyProfile.id == *id)
-#endif /*DLMS_IGNORE_MALLOC */
-                        {
-                            /*Activate emergency mode. */
-                            object->emergencyProfileActive = 1;
-                            break;
+                            object->overThreshold = (unsigned char)(0x80 | over);
                         }
                     }
                 }
             }
-            else
-            {
-                /*Limiter is in emergency mode. */
-                if ((now - time_toUnixTime2(&object->emergencyProfile.activationTime)) >
-                    (object->emergencyProfile.duration))
-                {
-                    /*The emergency duration elapsed and emergency is over. */
-                    object->emergencyProfileActive = 0;
-                }
-            }
         }
     }
-#ifndef DLMS_IGNORE_MALLOC
-    vec_clear(&args);
-#endif /*DLMS_IGNORE_MALLOC */
+    ve_clear(&event);
+#ifdef DLMS_WELMEC
+    settings->base.welmecExecutionScope = scope;
+#endif
     return ret;
 }
 

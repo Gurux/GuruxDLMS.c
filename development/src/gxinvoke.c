@@ -55,9 +55,7 @@
 #include "../include/gxget.h"
 #include "../include/gxkey.h"
 #include "../include/serverevents.h"
-#ifdef DLMS_WELMEC
 #include "../include/server.h"
-#endif
 #if defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2)
 #include "../include/gxecdsa.h"
 #include "../include/gxPkcs10.h"
@@ -1904,9 +1902,48 @@ int invoke_ScriptTable(dlmsServerSettings *settings, gxValueEventArg *e)
     gxScriptAction *sa;
     gxValueEventArg *e1;
     int ret = 0, pos, pos2;
-    uint16_t id = (uint16_t)var_toInteger(&e->parameters);
+    uint16_t id;
+    gxByteBuffer encoded;
 #ifdef DLMS_WELMEC
-    unsigned char previousScope = settings->base.welmecExecutionScope;
+    unsigned char previousScope;
+#endif
+    if (settings == NULL || e == NULL || e->target == NULL ||
+        e->target->objectType != DLMS_OBJECT_TYPE_SCRIPT_TABLE)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (((gxScriptTable *)e->target)->scripts.size > arr_getCapacity(&((gxScriptTable *)e->target)->scripts) ||
+        (((gxScriptTable *)e->target)->scripts.size != 0 && ((gxScriptTable *)e->target)->scripts.data == NULL))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if ((e->parameters.vt & ~DLMS_DATA_TYPE_BYREF) == DLMS_DATA_TYPE_UINT16)
+    {
+        if ((e->parameters.vt & DLMS_DATA_TYPE_BYREF) != 0 && e->parameters.pVal == NULL)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        id = (GX_GET_UINT16(e->parameters));
+    }
+    else if (e->parameters.vt == DLMS_DATA_TYPE_OCTET_STRING && e->parameters.byteArr != NULL)
+    {
+        encoded = *e->parameters.byteArr;
+        if (encoded.data == NULL || encoded.position > encoded.size || encoded.size > bb_getCapacity(&encoded))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        ret = cosem_getUInt16(&encoded, &id);
+        if (ret != 0 || encoded.position != encoded.size)
+        {
+            return ret != 0 ? ret : DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+    }
+    else
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+#ifdef DLMS_WELMEC
+    previousScope = settings->base.welmecExecutionScope;
     /* Client authorization is unchanged, but every script executes within its
      * own domain, including scripts entered through a network METHOD. */
     if ((ret = svr_enterObjectScope(&settings->base, e->target, &previousScope)) != 0)
@@ -1918,16 +1955,20 @@ int invoke_ScriptTable(dlmsServerSettings *settings, gxValueEventArg *e)
     if (e->index == 1)
     {
         gxValueEventCollection args;
-#ifdef DLMS_IGNORE_MALLOC
-        gxValueEventArg tmp[1];
-        ve_init(&tmp[0]);
-        vec_attach(&args, tmp, 1, 1);
-        e1 = &tmp[0];
-#else
-        e1 = (gxValueEventArg *)gxmalloc(sizeof(gxValueEventArg));
-        ve_init(e1);
+        gxValueEventArg temporary;
+#ifndef DLMS_IGNORE_MALLOC
+        gxValueEventArg *reference;
+#endif
+        ve_init(&temporary);
+        e1 = &temporary;
         vec_init(&args);
-        vec_push(&args, e1);
+#ifdef DLMS_IGNORE_MALLOC
+        vec_attach(&args, &temporary, 1, 1);
+#else
+        reference = &temporary;
+        args.data = &reference;
+        args.capacity = 0x81;
+        args.size = 1;
 #endif /*DLMS_IGNORE_MALLOC */
         for (pos = 0; pos != ((gxScriptTable *)e->target)->scripts.size; ++pos)
         {
@@ -1939,8 +1980,19 @@ int invoke_ScriptTable(dlmsServerSettings *settings, gxValueEventArg *e)
             {
                 break;
             }
+            if (s == NULL)
+            {
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
+            }
             if (s->id == id)
             {
+                if (s->actions.size > arr_getCapacity(&s->actions) ||
+                    (s->actions.size != 0 && s->actions.data == NULL))
+                {
+                    ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                    break;
+                }
                 for (pos2 = 0; pos2 != s->actions.size; ++pos2)
                 {
 #ifdef DLMS_IGNORE_MALLOC
@@ -1949,6 +2001,12 @@ int invoke_ScriptTable(dlmsServerSettings *settings, gxValueEventArg *e)
                     if ((ret = arr_getByIndex(&s->actions, pos2, (void **)&sa)) != 0)
 #endif /*DLMS_IGNORE_MALLOC */
                     {
+                        break;
+                    }
+                    if (sa == NULL || (sa->type != DLMS_SCRIPT_ACTION_TYPE_WRITE &&
+                                       sa->type != DLMS_SCRIPT_ACTION_TYPE_EXECUTE))
+                    {
+                        ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
                         break;
                     }
                     /* Each action owns its copied arguments and starts unhandled. */
@@ -1976,6 +2034,11 @@ int invoke_ScriptTable(dlmsServerSettings *settings, gxValueEventArg *e)
                         break;
                     }
 #endif /*DLMS_IGNORE_OBJECT_POINTERS */
+                    if (e1->target == NULL)
+                    {
+                        ret = DLMS_ERROR_CODE_UNDEFINED_OBJECT;
+                        break;
+                    }
 #ifdef DLMS_WELMEC
                     if ((ret = svr_checkObjectScope(&settings->base, e1->target)) != 0)
                     {
@@ -2037,6 +2100,11 @@ int invoke_ScriptTable(dlmsServerSettings *settings, gxValueEventArg *e)
                 break;
             }
         }
+        if (ret == 0 && pos == ((gxScriptTable *)e->target)->scripts.size)
+        {
+            ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
+        }
+        ve_clear(e1);
         vec_clear(&args);
     }
     else
@@ -2367,74 +2435,215 @@ int invoke_Register(gxRegister *object, gxValueEventArg *e)
 * Copies the values of the objects to capture into the buffer by reading
 * capture objects.
 */
+#ifndef DLMS_IGNORE_MALLOC
+/* Build a complete owned row before evicting any history. Failure keeps the
+ * published row count and old rows unchanged. Physical persistence is supplied
+ * by preGet or by an application-owned profile implementation. */
+static int capture_profile_row(dlmsSettings *settings, gxProfileGeneric *object)
+{
+    variantArray *row, *removed;
+    dlmsVARIANT *value, *selected;
+    gxValueEventArg sample;
+    gxByteBuffer encoded;
+    gxDataInfo info;
+    gxObject *target;
+    gxTarget *descriptor;
+#ifndef DLMS_COSEM_EXACT_DATA_TYPES
+    gxKey *key;
+#endif
+    uint16_t pos;
+    int ret;
+    if (object->profileEntries == 0 || object->captureObjects.size == 0 || object->buffer.size >= 0x7FFF)
+    {
+        return DLMS_ERROR_CODE_READ_WRITE_DENIED;
+    }
+    row = (variantArray *)gxmalloc(sizeof(*row));
+    if (row == NULL)
+    {
+        return DLMS_ERROR_CODE_OUTOFMEMORY;
+    }
+    va_init(row);
+    ret = va_capacity(row, object->captureObjects.size);
+    BYTE_BUFFER_INIT(&encoded);
+    for (pos = 0; ret == 0 && pos < object->captureObjects.size; ++pos)
+    {
+#ifdef DLMS_COSEM_EXACT_DATA_TYPES
+        ret = arr_getByIndex(&object->captureObjects, pos, (void **)&descriptor);
+        if (ret != 0 || descriptor == NULL)
+        {
+            ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+            break;
+        }
+#ifdef DLMS_IGNORE_OBJECT_POINTERS
+        ret = oa_findByLN(&settings->objects, descriptor->objectType, descriptor->logicalName, &target);
+        if (ret != 0)
+        {
+            break;
+        }
+#else
+        target = descriptor->target;
+#endif
+#else
+        ret = arr_getByIndex(&object->captureObjects, pos, (void **)&key);
+        if (ret != 0 || key == NULL || key->value == NULL)
+        {
+            ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+            break;
+        }
+        descriptor = (gxTarget *)key->value;
+        target = (gxObject *)key->key;
+#endif
+        value = (dlmsVARIANT *)gxmalloc(sizeof(*value));
+        if (value == NULL)
+        {
+            ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+            break;
+        }
+        var_init(value);
+        ve_init(&sample);
+        encoded.size = encoded.position = 0;
+        sample.target = target;
+        sample.index = (unsigned char)descriptor->attributeIndex;
+        sample.dataIndex = descriptor->dataIndex;
+        sample.internal = 1;
+        sample.value.vt = DLMS_DATA_TYPE_OCTET_STRING | DLMS_DATA_TYPE_BYREF;
+        sample.value.byteArr = &encoded;
+        sample.byteArray = 1;
+        ret = svr_read(settings, &sample);
+        if (ret == 0)
+        {
+            if (sample.byteArray && (sample.value.vt & ~DLMS_DATA_TYPE_BYREF) == DLMS_DATA_TYPE_OCTET_STRING)
+            {
+                di_init(&info);
+                ret = dlms_getData(sample.value.byteArr, &info, value);
+                if (ret == 0 && !info.complete)
+                {
+                    ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                }
+            }
+            else
+            {
+                ret = var_copy(value, &sample.value);
+            }
+        }
+        if (ret == 0 && descriptor->dataIndex != 0 && !sample.handled &&
+            target->objectType != DLMS_OBJECT_TYPE_PROFILE_GENERIC)
+        {
+            if (value->vt != DLMS_DATA_TYPE_ARRAY && value->vt != DLMS_DATA_TYPE_STRUCTURE)
+            {
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            else
+            {
+                ret = va_getByIndex(value->Arr, descriptor->dataIndex - 1, &selected);
+                if (ret == 0)
+                {
+                    var_clear(&sample.parameters);
+                    ret = var_copy(&sample.parameters, selected);
+                    if (ret == 0)
+                    {
+                        var_clear(value);
+                        *value = sample.parameters;
+                        var_init(&sample.parameters);
+                    }
+                }
+            }
+        }
+        if ((sample.value.vt & ~DLMS_DATA_TYPE_BYREF) == DLMS_DATA_TYPE_OCTET_STRING && sample.value.byteArr == &encoded)
+        {
+            var_init(&sample.value);
+        }
+        ve_clear(&sample);
+        if (ret == 0)
+        {
+            ret = va_push(row, value);
+        }
+        if (ret != 0)
+        {
+            var_clear(value);
+            gxfree(value);
+        }
+    }
+    bb_clear(&encoded);
+    if (ret == 0)
+    {
+        ret = arr_capacity(&object->buffer, object->buffer.size + 1);
+    }
+    if (ret == 0)
+    {
+        ret = arr_push(&object->buffer, row);
+    }
+    if (ret != 0)
+    {
+        va_clear(row);
+        gxfree(row);
+        return ret;
+    }
+    if (object->buffer.size > object->profileEntries)
+    {
+        ret = arr_removeByIndex(&object->buffer, 0, (void **)&removed);
+        if (ret == 0)
+        {
+            va_clear(removed);
+            gxfree(removed);
+        }
+    }
+    object->entriesInUse = object->buffer.size;
+    return ret;
+}
+#endif
+
 int capture(dlmsSettings *settings, gxProfileGeneric *object)
 {
-
-#ifdef DLMS_IGNORE_MALLOC
-    gxValueEventArg e;
-    gxValueEventArg p[1];
+    gxValueEventArg event;
     gxValueEventCollection args;
-    ve_init(&e);
-    e.action = 1;
-    e.target = &object->base;
-    e.index = 2;
-    p[0] = e;
-    vec_attach(&args, p, 1, 1);
-    svr_preGet(settings, &args);
-    svr_postGet(settings, &args);
-    vec_empty(&args);
-#else
-    int ret, pos;
-    gxKey *kv;
-    dlmsVARIANT *value;
-    variantArray *row;
-    gxValueEventArg e;
-    gxValueEventCollection args;
-    ve_init(&e);
-    e.action = 1;
-    e.target = &object->base;
-    e.index = 2;
-    vec_init(&args);
-    vec_push(&args, &e);
-    svr_preGet(settings, &args);
-    if (!e.handled)
+#ifndef DLMS_IGNORE_MALLOC
+    gxValueEventArg *reference;
+#endif
+    int ret;
+    if (settings == NULL || object == NULL)
     {
-        gxValueEventArg e2;
-        ve_init(&e2);
-        row = (variantArray *)gxmalloc(sizeof(variantArray));
-        va_init(row);
-        for (pos = 0; pos != object->captureObjects.size; ++pos)
-        {
-            ret = arr_getByIndex(&object->captureObjects, pos, (void **)&kv);
-            if (ret != DLMS_ERROR_CODE_OK)
-            {
-                return ret;
-            }
-            e2.target = (gxObject *)kv->key;
-            e2.index = ((gxTarget *)kv->value)->attributeIndex;
-            if ((ret = cosem_getData(&e2)) != 0)
-            {
-                return ret;
-            }
-            value = (dlmsVARIANT *)gxmalloc(sizeof(dlmsVARIANT));
-            var_init(value);
-            var_copy(value, &e.value);
-            va_push(row, value);
-        }
-        /* Remove first item if buffer is full. */
-        if (object->profileEntries == object->buffer.size)
-        {
-            variantArray *removedRow;
-            arr_removeByIndex(&object->buffer, 0, (void **)&removedRow);
-            va_clear(removedRow);
-        }
-        arr_push(&object->buffer, row);
-        object->entriesInUse = object->buffer.size;
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
-    svr_postGet(settings, &args);
-    vec_empty(&args);
-#endif /*DLMS_IGNORE_MALLOC */
-    return 0;
+#ifdef DLMS_WELMEC
+    if ((ret = svr_checkObjectScope(settings, &object->base)) != 0)
+    {
+        return ret;
+    }
+#endif
+    ve_init(&event);
+    event.action = 1;
+    event.internal = 1;
+    event.target = &object->base;
+    event.index = 2;
+    vec_init(&args);
+#ifdef DLMS_IGNORE_MALLOC
+    vec_attach(&args, &event, 1, 1);
+#else
+    reference = &event;
+    args.data = &reference;
+    args.capacity = 0x81;
+    args.size = 1;
+#endif
+    svr_preGet(settings, &args);
+    ret = event.error;
+    if (ret == 0 && !event.handled)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        /* Static profile history is application-owned. Do not report a stored
+         * sample when no application capture handler accepted it. */
+        ret = DLMS_ERROR_CODE_NOT_IMPLEMENTED;
+#else
+        ret = capture_profile_row(settings, object);
+#endif
+    }
+    if (ret == 0)
+    {
+        svr_postGet(settings, &args);
+        ret = event.error;
+    }
+    ve_clear(&event);
+    return ret;
 }
 
 /**
@@ -2455,6 +2664,11 @@ int invoke_ProfileGeneric(dlmsServerSettings *settings, gxProfileGeneric *object
     {
 #ifndef DLMS_IGNORE_MALLOC
         ret = obj_clearProfileGenericBuffer(&object->buffer);
+        if (ret == 0)
+        {
+            /* Attribute 7 must reflect the rows released by Reset. */
+            object->entriesInUse = 0;
+        }
 #endif /*DLMS_IGNORE_MALLOC */
     }
     /*Capture. */
@@ -2548,26 +2762,27 @@ int compactDataAppendArray(dlmsVARIANT *value, gxByteBuffer *bb, uint16_t dataIn
  * @param object Compact data instance whose capture objects, template and buffer are used.
  * @return Zero on success, or a DLMS_ERROR_CODE value on failure.
  */
-int cosem_captureCompactData(dlmsSettings *settings, gxCompactData *object)
+static int capture_compact_default(dlmsSettings *settings, gxCompactData *object)
 {
 
 #ifdef DLMS_IGNORE_MALLOC
     return compactData_update(settings, object, 0);
 #else
-    gxValueEventArg *e;
+    gxValueEventArg event;
+    gxValueEventArg *e = &event;
     unsigned char tmp[MAX_CAPTURE_OBJECT_BUFFER_SIZE];
     gxByteBuffer bb;
 
     int ret = 0;
     uint16_t pos;
+#ifdef DLMS_COSEM_EXACT_DATA_TYPES
+    gxTarget *kv;
+#else
     gxKey *kv;
-    gxValueEventCollection args;
+#endif
     bb_clear(&object->buffer);
 
-    e = (gxValueEventArg *)gxmalloc(sizeof(gxValueEventArg));
     ve_init(e);
-    vec_init(&args);
-    vec_push(&args, e);
     e->action = 1;
     e->target = &object->base;
     e->index = 2;
@@ -2575,7 +2790,6 @@ int cosem_captureCompactData(dlmsSettings *settings, gxCompactData *object)
     /* We can't use server buffer because there might be transaction on progress when this is called. */
 
     bb_attach(&bb, tmp, 0, sizeof(tmp));
-    svr_preGet(settings, &args);
     if (!e->handled)
     {
         for (pos = 0; pos != object->captureObjects.size; ++pos)
@@ -2586,15 +2800,45 @@ int cosem_captureCompactData(dlmsSettings *settings, gxCompactData *object)
                 bb_clear(&object->buffer);
                 break;
             }
+            if (kv == NULL)
+            {
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
+            }
+#ifdef DLMS_COSEM_EXACT_DATA_TYPES
+#ifdef DLMS_IGNORE_OBJECT_POINTERS
+            ret = oa_findByLN(&settings->objects, kv->objectType, kv->logicalName, &e->target);
+            if (ret != 0)
+            {
+                break;
+            }
+#else
+            e->target = kv->target;
+#endif
+            e->index = (unsigned char)kv->attributeIndex;
+            e->dataIndex = kv->dataIndex;
+#else
+            if (kv->value == NULL)
+            {
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
+            }
             e->target = (gxObject *)kv->key;
-            e->index = ((gxTarget *)kv->value)->attributeIndex;
+            e->index = (unsigned char)((gxTarget *)kv->value)->attributeIndex;
             e->dataIndex = ((gxTarget *)kv->value)->dataIndex;
-            if ((ret = cosem_getValue(settings, e)) != 0)
+#endif
+            bb_clear(&bb);
+            e->value.vt = DLMS_DATA_TYPE_OCTET_STRING | DLMS_DATA_TYPE_BYREF;
+            e->value.byteArr = &bb;
+            e->byteArray = 1;
+            e->action = 0;
+            e->internal = 1;
+            if ((ret = svr_read(settings, e)) != 0)
             {
                 bb_clear(&object->buffer);
                 break;
             }
-            if (e->byteArray && e->value.vt == DLMS_DATA_TYPE_OCTET_STRING)
+            if (e->byteArray && (e->value.vt & ~DLMS_DATA_TYPE_BYREF) == DLMS_DATA_TYPE_OCTET_STRING)
             {
                 gxDataInfo info;
                 dlmsVARIANT value;
@@ -2638,17 +2882,72 @@ int cosem_captureCompactData(dlmsSettings *settings, gxCompactData *object)
             {
                 break;
             }
+            if ((e->value.vt & ~DLMS_DATA_TYPE_BYREF) == DLMS_DATA_TYPE_OCTET_STRING && e->value.byteArr == &bb)
+            {
+                var_init(&e->value);
+            }
             ve_clear(e);
         }
     }
-    svr_postGet(settings, &args);
     if (ret != 0)
     {
         bb_clear(&object->buffer);
     }
-    vec_empty(&args);
+    if ((e->value.vt & ~DLMS_DATA_TYPE_BYREF) == DLMS_DATA_TYPE_OCTET_STRING && e->value.byteArr == &bb)
+    {
+        var_init(&e->value);
+    }
+    ve_clear(e);
     return ret;
 #endif /*DLMS_IGNORE_MALLOC */
+}
+
+/** See gxinvoke.h. Both allocation modes support application-owned capture. */
+int cosem_captureCompactData(dlmsSettings *settings, gxCompactData *object)
+{
+    gxValueEventArg event;
+    gxValueEventCollection args;
+#ifndef DLMS_IGNORE_MALLOC
+    gxValueEventArg *reference;
+#endif
+    int ret;
+    if (settings == NULL || object == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#ifdef DLMS_WELMEC
+    if ((ret = svr_checkObjectScope(settings, &object->base)) != 0)
+    {
+        return ret;
+    }
+#endif
+    ve_init(&event);
+    event.target = &object->base;
+    event.index = 2;
+    event.action = 1;
+    event.internal = 1;
+    vec_init(&args);
+#ifdef DLMS_IGNORE_MALLOC
+    vec_attach(&args, &event, 1, 1);
+#else
+    reference = &event;
+    args.data = &reference;
+    args.size = 1;
+    args.capacity = 0x81;
+#endif
+    svr_preGet(settings, &args);
+    ret = event.error;
+    if (ret == 0 && !event.handled)
+    {
+        ret = capture_compact_default(settings, object);
+    }
+    if (ret == 0)
+    {
+        svr_postGet(settings, &args);
+        ret = event.error;
+    }
+    ve_clear(&event);
+    return ret;
 }
 
 /**
@@ -2691,35 +2990,111 @@ int invoke_CompactData(dlmsServerSettings *settings, gxCompactData *object, unsi
 #endif /*DLMS_IGNORE_COMPACT_DATA */
 
 #ifndef DLMS_IGNORE_DISCONNECT_CONTROL
+int cosem_getNextDisconnectControlState(const gxDisconnectControl *object, GX_DISCONNECT_CONTROL_TRIGGER trigger,
+                                        DLMS_CONTROL_STATE *nextControlState, unsigned char *nextOutputState)
+{
+    DLMS_CONTROL_STATE state;
+    DLMS_CONTROL_MODE mode;
+    if (object == NULL || nextControlState == NULL || nextOutputState == NULL || object->base.version > 1 ||
+        (unsigned int)object->controlMode >
+            (unsigned int)(object->base.version == 0 ? DLMS_CONTROL_MODE_MODE_6 : DLMS_CONTROL_MODE_MODE_7) ||
+        (unsigned int)object->controlState > (unsigned int)DLMS_CONTROL_STATE_READY_FOR_RECONNECTION ||
+        (unsigned int)trigger > (unsigned int)GX_DISCONNECT_CONTROL_LOCAL_RECONNECT)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    state = object->controlState;
+    mode = object->controlMode;
+    if (mode == DLMS_CONTROL_MODE_NONE)
+    {
+        state = DLMS_CONTROL_STATE_CONNECTED;
+    }
+    else if (trigger == GX_DISCONNECT_CONTROL_REMOTE_DISCONNECT)
+    {
+        state = DLMS_CONTROL_STATE_DISCONNECTED;
+    }
+    else if (trigger == GX_DISCONNECT_CONTROL_REMOTE_RECONNECT)
+    {
+        if (state == DLMS_CONTROL_STATE_DISCONNECTED)
+        {
+            if (mode == DLMS_CONTROL_MODE_MODE_2 || mode == DLMS_CONTROL_MODE_MODE_4 ||
+                mode == DLMS_CONTROL_MODE_MODE_7)
+            {
+                state = DLMS_CONTROL_STATE_CONNECTED;
+            }
+            else
+            {
+                state = DLMS_CONTROL_STATE_READY_FOR_RECONNECTION;
+            }
+        }
+        else if (state == DLMS_CONTROL_STATE_READY_FOR_RECONNECTION && mode == DLMS_CONTROL_MODE_MODE_7)
+        {
+            state = DLMS_CONTROL_STATE_CONNECTED;
+        }
+    }
+    else if (trigger == GX_DISCONNECT_CONTROL_MANUAL_DISCONNECT)
+    {
+        if (state == DLMS_CONTROL_STATE_CONNECTED &&
+            (mode == DLMS_CONTROL_MODE_MODE_1 || mode == DLMS_CONTROL_MODE_MODE_2 || mode == DLMS_CONTROL_MODE_MODE_5))
+        {
+            state = DLMS_CONTROL_STATE_READY_FOR_RECONNECTION;
+        }
+    }
+    else if (trigger == GX_DISCONNECT_CONTROL_LOCAL_DISCONNECT)
+    {
+        if (state == DLMS_CONTROL_STATE_CONNECTED)
+        {
+            state = DLMS_CONTROL_STATE_READY_FOR_RECONNECTION;
+        }
+    }
+    else if (state == DLMS_CONTROL_STATE_READY_FOR_RECONNECTION &&
+             (trigger == GX_DISCONNECT_CONTROL_MANUAL_RECONNECT || mode == DLMS_CONTROL_MODE_MODE_5 ||
+              mode == DLMS_CONTROL_MODE_MODE_6 || mode == DLMS_CONTROL_MODE_MODE_7))
+    {
+        state = DLMS_CONTROL_STATE_CONNECTED;
+    }
+    *nextControlState = state;
+    *nextOutputState = (unsigned char)(state == DLMS_CONTROL_STATE_CONNECTED);
+    return 0;
+}
+
+/** @deprecated Use cosem_getNextDisconnectControlState. */
+int cosem_getDisconnectControlState(const gxDisconnectControl *object, GX_DISCONNECT_CONTROL_TRIGGER trigger,
+                                    DLMS_CONTROL_STATE *controlState, unsigned char *outputState)
+{
+    return cosem_getNextDisconnectControlState(object, trigger, controlState, outputState);
+}
+
 /**
- * @brief Executes the requested Disconnect Control action.
+ * @brief Applies the requested remote operation to the logical controller model.
  *
  * @see gxDisconnectControl for action indices and operation-specific parameters.
  *
- * @param settings Server or client context providing object lookup, communication buffers and security state.
+ * @param settings Server context; unused by this state-only handler.
  * @param object COSEM object instance on which the operation is performed.
  * @param index One-based COSEM method index selecting the action documented for this object class.
- * @return Zero on success, or a DLMS_ERROR_CODE value on failure.
+ * @return Zero on success (including a disabled transition), or INVALID_PARAMETER.
+ * @note This reference handler performs no hardware I/O or persistence. Applications
+ * must handle physical operations through svr_preAction before native dispatch.
+ * @see cosem_getNextDisconnectControlState
  */
 int invoke_DisconnectControl(dlmsServerSettings *settings, gxDisconnectControl *object, unsigned char index)
 {
-    int ret = 0;
-    /*Reset. */
+    int ret;
+    DLMS_CONTROL_STATE state;
+    unsigned char output;
     (void)settings;
-    if (index == 1)
+    if (index != 1 && index != 2)
     {
-        object->controlState = DLMS_CONTROL_STATE_DISCONNECTED;
-        object->outputState = 0;
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
-    /*Capture. */
-    else if (index == 2)
+    ret = cosem_getNextDisconnectControlState(object,
+        index == 1 ? GX_DISCONNECT_CONTROL_REMOTE_DISCONNECT : GX_DISCONNECT_CONTROL_REMOTE_RECONNECT,
+        &state, &output);
+    if (ret == 0)
     {
-        object->controlState = DLMS_CONTROL_STATE_CONNECTED;
-        object->outputState = 1;
-    }
-    else
-    {
-        ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+        object->controlState = state;
+        object->outputState = output;
     }
     return ret;
 }
@@ -6693,151 +7068,363 @@ int invoke_CommunicationPortProtection(gxCommunicationPortProtection *object, un
 #endif /*DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION */
 
 #ifndef DLMS_IGNORE_ARBITRATOR
-static int invoke_getArbitratorActor(dlmsVARIANT *value, unsigned char *actor)
+/* Validate every configured cell before either request replacement or reset.
+ * Each representable actor contributes at most 65535, so a uint32_t sum cannot
+ * overflow with the unsigned-eight-bit actor index used by this class. */
+static int invoke_arbitrator_validate(gxArbitrator *object)
 {
+    uint16_t actor, column;
+    bitArray *permissions, *requests;
+    gxActionItem *action;
+    dlmsVARIANT *row, *cell;
     int ret;
-#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-    gxByteBuffer data;
-    unsigned char type;
-    uint16_t bits;
-    if (value->vt != DLMS_DATA_TYPE_OCTET_STRING || value->byteArr == NULL)
-    {
-        return DLMS_ERROR_CODE_UNMATCH_TYPE;
-    }
-    data = *value->byteArr;
-    if ((ret = cosem_checkStructure(&data, 2)) != 0 || (ret = cosem_getUInt8(&data, actor)) != 0 ||
-        (ret = bb_getUInt8(&data, &type)) != 0)
-    {
-        return ret;
-    }
-    if (type != DLMS_DATA_TYPE_BIT_STRING)
-    {
-        return DLMS_ERROR_CODE_UNMATCH_TYPE;
-    }
-    if ((ret = hlp_getObjectCount2(&data, &bits)) != 0)
-    {
-        return ret;
-    }
-    if (ba_getByteCount(bits) != data.size - data.position)
+    if (object == NULL || object->actions.size > 255 || object->permissionsTable.size > 255 ||
+        object->permissionsTable.size != object->weightingsTable.size ||
+        object->permissionsTable.size != object->mostRecentRequestsTable.size ||
+        (object->actions.size != 0 && object->actions.data == NULL) ||
+        (object->permissionsTable.size != 0 &&
+         (object->permissionsTable.data == NULL || object->weightingsTable.data == NULL ||
+          object->mostRecentRequestsTable.data == NULL)) ||
+        object->actions.size > arr_getCapacity(&object->actions) ||
+        object->permissionsTable.size > arr_getCapacity(&object->permissionsTable) ||
+        object->weightingsTable.size > arr_getCapacity(&object->weightingsTable) ||
+        object->mostRecentRequestsTable.size > arr_getCapacity(&object->mostRecentRequestsTable))
     {
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
+    for (column = 0; column < object->actions.size; ++column)
+    {
+        ret = arr_getByIndex2(&object->actions, column, (void **)&action, sizeof(gxActionItem));
+        if (ret != 0 || action == NULL)
+        {
+            return ret != 0 ? ret : DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+    }
+    for (actor = 0; actor < object->permissionsTable.size; ++actor)
+    {
+        if ((ret = arr_getByIndex2(&object->permissionsTable, actor, (void **)&permissions, sizeof(bitArray))) != 0 ||
+            (ret = arr_getByIndex2(&object->mostRecentRequestsTable, actor, (void **)&requests, sizeof(bitArray))) != 0 ||
+            (ret = arr_getByIndex2(&object->weightingsTable, actor, (void **)&row, sizeof(dlmsVARIANT))) != 0)
+        {
+            return ret;
+        }
+        if (permissions == NULL || requests == NULL || permissions->size != object->actions.size ||
+            requests->size != object->actions.size || ba_getCapacity(permissions) < permissions->size ||
+            ba_getCapacity(requests) < requests->size ||
+            (object->actions.size != 0 && (permissions->data == NULL || requests->data == NULL)))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        if (row == NULL || (row->vt & ~DLMS_DATA_TYPE_BYREF) != DLMS_DATA_TYPE_ARRAY ||
+            row->Arr == NULL || row->Arr->size != object->actions.size ||
+            (row->Arr->size != 0 && row->Arr->data == NULL) ||
+            row->Arr->size > va_getCapacity(row->Arr))
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+        for (column = 0; column < object->actions.size; ++column)
+        {
+            ret = va_getByIndex(row->Arr, column, &cell);
+            if (ret != 0)
+            {
+                return ret;
+            }
+            if (cell == NULL || (cell->vt & ~DLMS_DATA_TYPE_BYREF) != DLMS_DATA_TYPE_UINT16 ||
+                ((cell->vt & DLMS_DATA_TYPE_BYREF) != 0 && cell->pVal == NULL))
+            {
+                return DLMS_ERROR_CODE_UNMATCH_TYPE;
+            }
+        }
+    }
+    return 0;
+}
+
+static int invoke_arbitrator_request(dlmsVARIANT *value, unsigned char *actor, bitArray *request)
+{
+    int ret;
+    if (value == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+    {
+        gxByteBuffer data;
+        unsigned char type;
+        uint16_t size;
+        if (value->vt != DLMS_DATA_TYPE_OCTET_STRING || value->byteArr == NULL ||
+            value->byteArr->position > value->byteArr->size ||
+            value->byteArr->size > bb_getCapacity(value->byteArr) ||
+            (value->byteArr->size != 0 && value->byteArr->data == NULL))
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+        data = *value->byteArr;
+        if ((ret = cosem_checkStructure(&data, 2)) != 0 || (ret = cosem_getUInt8(&data, actor)) != 0 ||
+            (ret = bb_getUInt8(&data, &type)) != 0)
+        {
+            return ret;
+        }
+        if (type != DLMS_DATA_TYPE_BIT_STRING)
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+        if ((ret = hlp_getObjectCount2(&data, &size)) != 0)
+        {
+            return ret;
+        }
+        if (size > 255 || ba_getByteCount(size) != data.size - data.position)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        ba_attach(request, data.data + data.position, size, size);
+    }
 #else
-    dlmsVARIANT *first, *second;
-    if (value->vt != DLMS_DATA_TYPE_STRUCTURE || value->Arr == NULL || value->Arr->size != 2)
     {
-        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        dlmsVARIANT *first, *second;
+        if (value->vt != DLMS_DATA_TYPE_STRUCTURE || value->Arr == NULL || value->Arr->size != 2 ||
+            value->Arr->data == NULL || va_getCapacity(value->Arr) < 2)
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+        if ((ret = va_getByIndex(value->Arr, 0, &first)) != 0 || (ret = va_getByIndex(value->Arr, 1, &second)) != 0)
+        {
+            return ret;
+        }
+        if (first == NULL || second == NULL || first->vt != DLMS_DATA_TYPE_UINT8 ||
+            second->vt != DLMS_DATA_TYPE_BIT_STRING || second->bitArr == NULL)
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+        *actor = first->bVal;
+        *request = *second->bitArr;
+        if (request->size > 255 || ba_getCapacity(request) < request->size ||
+            (request->size != 0 && request->data == NULL))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
     }
-    if ((ret = va_getByIndex(value->Arr, 0, &first)) != 0 || (ret = va_getByIndex(value->Arr, 1, &second)) != 0)
-    {
-        return ret;
-    }
-    if (first->vt != DLMS_DATA_TYPE_UINT8 || second->vt != DLMS_DATA_TYPE_BIT_STRING)
-    {
-        return DLMS_ERROR_CODE_UNMATCH_TYPE;
-    }
-    *actor = first->bVal;
 #endif
     return 0;
 }
 
-int invoke_Arbitrator(gxArbitrator *object, unsigned char index, dlmsVARIANT *value)
+static int invoke_arbitrator_update(gxArbitrator *object, unsigned char index, dlmsVARIANT *value,
+                                    unsigned char *outcome)
 {
-    uint16_t pos, column;
-    bitArray *bits;
+    uint16_t actor, column, byte;
+    unsigned char requested_actor, bit, winner = 0, tied = 0;
+    uint32_t total, maximum = 0;
+    bitArray input, *permissions, *requests;
     dlmsVARIANT *row, *cell;
-    unsigned char actor;
     int ret;
-    if (index == 1)
-    {
-        if ((ret = invoke_getArbitratorActor(value, &actor)) != 0)
-        {
-            return ret;
-        }
-        object->lastOutcome = actor;
-        return 0;
-    }
-    if (index != 2)
+    if (index != 1 && index != 2)
     {
         return DLMS_ERROR_CODE_READ_WRITE_DENIED;
     }
-    /* Check every record before resetting any of the live tables. */
-    for (pos = 0; pos != object->permissionsTable.size; ++pos)
+    ret = invoke_arbitrator_validate(object);
+    if (ret != 0)
     {
-        if ((ret = arr_getByIndex2(&object->permissionsTable, pos, (void **)&bits, sizeof(bitArray))) != 0)
-        {
-            return ret;
-        }
-        if (bits == NULL)
-        {
-            return DLMS_ERROR_CODE_INVALID_PARAMETER;
-        }
+        return ret;
     }
-    for (pos = 0; pos != object->mostRecentRequestsTable.size; ++pos)
+    if (index == 2)
     {
-        if ((ret = arr_getByIndex2(&object->mostRecentRequestsTable, pos, (void **)&bits, sizeof(bitArray))) != 0)
+        for (actor = 0; actor < object->permissionsTable.size; ++actor)
         {
-            return ret;
-        }
-        if (bits == NULL)
-        {
-            return DLMS_ERROR_CODE_INVALID_PARAMETER;
-        }
-    }
-    for (pos = 0; pos != object->weightingsTable.size; ++pos)
-    {
-        if ((ret = arr_getByIndex2(&object->weightingsTable, pos, (void **)&row, sizeof(dlmsVARIANT))) != 0)
-        {
-            return ret;
-        }
-        if (row == NULL || (row->vt & ~DLMS_DATA_TYPE_BYREF) != DLMS_DATA_TYPE_ARRAY || row->Arr == NULL)
-        {
-            return DLMS_ERROR_CODE_UNMATCH_TYPE;
-        }
-        for (column = 0; column != row->Arr->size; ++column)
-        {
-            if ((ret = va_getByIndex(row->Arr, column, &cell)) != 0)
+            arr_getByIndex2(&object->permissionsTable, actor, (void **)&permissions, sizeof(bitArray));
+            arr_getByIndex2(&object->mostRecentRequestsTable, actor, (void **)&requests, sizeof(bitArray));
+            if (object->actions.size != 0)
             {
-                return ret;
+                memset(permissions->data, 0, ba_getByteCount(permissions->size));
+                memset(requests->data, 0, ba_getByteCount(requests->size));
             }
-            if (cell == NULL || (cell->vt & ~DLMS_DATA_TYPE_BYREF) != DLMS_DATA_TYPE_UINT16)
+            arr_getByIndex2(&object->weightingsTable, actor, (void **)&row, sizeof(dlmsVARIANT));
+            for (column = 0; column < row->Arr->size; ++column)
             {
-                return DLMS_ERROR_CODE_UNMATCH_TYPE;
-            }
-            if ((cell->vt & DLMS_DATA_TYPE_BYREF) != 0 && cell->puiVal == NULL)
-            {
-                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+                va_getByIndex(row->Arr, column, &cell);
+                if ((cell->vt & DLMS_DATA_TYPE_BYREF) != 0)
+                {
+                    *cell->puiVal = 0;
+                }
+                else
+                {
+                    cell->uiVal = 0;
+                }
             }
         }
+        object->lastOutcome = 0;
+        *outcome = 0;
+        return 0;
     }
-    for (pos = 0; pos != object->permissionsTable.size; ++pos)
+    if ((ret = invoke_arbitrator_request(value, &requested_actor, &input)) != 0)
     {
-        arr_getByIndex2(&object->permissionsTable, pos, (void **)&bits, sizeof(bitArray));
-        ba_clear(bits);
+        return ret;
     }
-    for (pos = 0; pos != object->mostRecentRequestsTable.size; ++pos)
+    if (requested_actor == 0 || requested_actor > object->permissionsTable.size ||
+        input.size != object->actions.size)
     {
-        arr_getByIndex2(&object->mostRecentRequestsTable, pos, (void **)&bits, sizeof(bitArray));
-        ba_clear(bits);
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
-    for (pos = 0; pos != object->weightingsTable.size; ++pos)
+    actor = (uint16_t)(requested_actor - 1);
+    arr_getByIndex2(&object->permissionsTable, actor, (void **)&permissions, sizeof(bitArray));
+    arr_getByIndex2(&object->mostRecentRequestsTable, actor, (void **)&requests, sizeof(bitArray));
+    for (byte = 0; byte < ba_getByteCount(input.size); ++byte)
     {
-        arr_getByIndex2(&object->weightingsTable, pos, (void **)&row, sizeof(dlmsVARIANT));
-        for (column = 0; column != row->Arr->size; ++column)
+        requests->data[byte] = (unsigned char)(input.data[byte] & permissions->data[byte]);
+    }
+    if ((input.size & 7) != 0)
+    {
+        requests->data[ba_getByteCount(input.size) - 1] &= (unsigned char)(0xFF << (8 - (input.size & 7)));
+    }
+    for (column = 0; column < object->actions.size; ++column)
+    {
+        total = 0;
+        for (actor = 0; actor < object->mostRecentRequestsTable.size; ++actor)
         {
-            va_getByIndex(row->Arr, column, &cell);
-            if ((cell->vt & DLMS_DATA_TYPE_BYREF) != 0)
+            arr_getByIndex2(&object->mostRecentRequestsTable, actor, (void **)&requests, sizeof(bitArray));
+            ba_getByIndex(requests, column, &bit);
+            if (bit != 0)
             {
-                *cell->puiVal = 0;
-            }
-            else
-            {
-                cell->uiVal = 0;
+                arr_getByIndex2(&object->weightingsTable, actor, (void **)&row, sizeof(dlmsVARIANT));
+                va_getByIndex(row->Arr, column, &cell);
+                total += (GX_GET_UINT16((*cell)));
             }
         }
+        if (total > maximum)
+        {
+            maximum = total;
+            winner = (unsigned char)(column + 1);
+            tied = 0;
+        }
+        else if (total == maximum)
+        {
+            tied = 1;
+        }
     }
-    object->lastOutcome = 0;
+    *outcome = maximum != 0 && !tied ? winner : 0;
     return 0;
+}
+
+/** Legacy reference-model action handler; it performs no application I/O. */
+int invoke_Arbitrator(gxArbitrator *object, unsigned char index, dlmsVARIANT *value)
+{
+    unsigned char outcome;
+    int ret = invoke_arbitrator_update(object, index, value, &outcome);
+    if (ret == 0 && outcome != 0)
+    {
+        object->lastOutcome = outcome;
+    }
+    return ret;
+}
+
+static int invoke_arbitrator_script(dlmsServerSettings *settings, gxValueEventArg *source, gxActionItem *action)
+{
+#ifndef DLMS_IGNORE_SCRIPT_TABLE
+    gxValueEventArg event;
+    gxValueEventCollection args;
+#ifndef DLMS_IGNORE_MALLOC
+    gxValueEventArg *reference;
+#endif
+    gxObject *target;
+    int ret;
+    if (action->scriptSelector == 0)
+    {
+        return 0;
+    }
+#ifdef DLMS_IGNORE_OBJECT_POINTERS
+    target = NULL;
+    ret = oa_findByLN(&settings->base.objects, DLMS_OBJECT_TYPE_SCRIPT_TABLE, action->logicalName, &target);
+    if (ret != 0)
+    {
+        return ret;
+    }
+#else
+    target = (gxObject *)action->script;
+#endif
+    if (target == NULL || target->objectType != DLMS_OBJECT_TYPE_SCRIPT_TABLE)
+    {
+        return DLMS_ERROR_CODE_UNDEFINED_OBJECT;
+    }
+#ifdef DLMS_WELMEC
+    if ((ret = svr_checkObjectScope(&settings->base, target)) != 0)
+    {
+        return ret;
+    }
+#endif
+    ve_init(&event);
+    event.target = target;
+    event.index = 1;
+    event.action = 1;
+    event.internal = source->internal;
+    ret = var_setUInt16(&event.parameters, action->scriptSelector);
+    vec_init(&args);
+#ifdef DLMS_IGNORE_MALLOC
+    vec_attach(&args, &event, 1, 1);
+#else
+    reference = &event;
+    args.data = &reference;
+    args.capacity = 0x81;
+    args.size = 1;
+#endif
+    if (ret == 0)
+    {
+        svr_preAction(&settings->base, &args);
+        ret = event.error;
+        if (ret == 0 && !event.handled)
+        {
+            ret = invoke_ScriptTable(settings, &event);
+            if (ret == 0)
+            {
+                svr_postAction(&settings->base, &args);
+                ret = event.error;
+            }
+        }
+    }
+    ve_clear(&event);
+    return ret;
+#else
+    (void)settings;
+    (void)source;
+    return action->scriptSelector == 0 ? 0 : DLMS_ERROR_CODE_READ_WRITE_DENIED;
+#endif
+}
+
+int cosem_invokeArbitrator(dlmsServerSettings *settings, gxValueEventArg *event)
+{
+    unsigned char outcome;
+    gxArbitrator *object;
+    gxActionItem *action;
+    int ret;
+#ifdef DLMS_WELMEC
+    unsigned char previous;
+#endif
+    if (settings == NULL || event == NULL || event->target == NULL ||
+        event->target->objectType != DLMS_OBJECT_TYPE_ARBITRATOR)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    object = (gxArbitrator *)event->target;
+#ifdef DLMS_WELMEC
+    if ((ret = svr_enterObjectScope(&settings->base, event->target, &previous)) != 0)
+    {
+        return ret;
+    }
+#endif
+    ret = invoke_arbitrator_update(object, event->index, &event->parameters, &outcome);
+    if (ret == 0 && outcome != 0)
+    {
+        ret = arr_getByIndex2(&object->actions, outcome - 1, (void **)&action, sizeof(gxActionItem));
+        if (ret == 0)
+        {
+            ret = invoke_arbitrator_script(settings, event, action);
+        }
+        if (ret == 0)
+        {
+            object->lastOutcome = outcome;
+        }
+    }
+#ifdef DLMS_WELMEC
+    settings->base.welmecExecutionScope = previous;
+#endif
+    return ret;
 }
 #endif /*DLMS_IGNORE_ARBITRATOR */
 
@@ -6889,7 +7476,7 @@ int cosem_invoke(dlmsServerSettings *settings, gxValueEventArg *e)
 #endif /*DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION */
 #ifndef DLMS_IGNORE_ARBITRATOR
     case DLMS_OBJECT_TYPE_ARBITRATOR:
-        ret = invoke_Arbitrator((gxArbitrator *)e->target, e->index, &e->parameters);
+        ret = cosem_invokeArbitrator(settings, e);
         break;
 #endif /*DLMS_IGNORE_ARBITRATOR */
 #ifndef DLMS_IGNORE_SCHEDULE

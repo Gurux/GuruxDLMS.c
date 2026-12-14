@@ -62,7 +62,7 @@
 
 int cosem_getByteBuffer(gxValueEventArg *e)
 {
-    if (e->value.vt != DLMS_DATA_TYPE_OCTET_STRING)
+    if ((e->value.vt & ~DLMS_DATA_TYPE_BYREF) != DLMS_DATA_TYPE_OCTET_STRING)
     {
         e->value.vt = DLMS_DATA_TYPE_OCTET_STRING;
 #ifndef DLMS_IGNORE_MALLOC
@@ -2376,6 +2376,9 @@ int getColumns(
 #ifndef DLMS_IGNORE_PROFILE_GENERIC
 
 #ifndef DLMS_IGNORE_MALLOC
+/** Encode one row in requested column order. Arrays borrow descriptors and row
+ * values; the caller owns the output buffer. Return a DLMS error on mismatch.
+ */
 int cosem_getRow(
     gxArray *table,
     int index,
@@ -2410,21 +2413,22 @@ int cosem_getRow(
             return ret;
         }
     }
-    colPos = 0;
-    for (pos = 0; pos != captureObjects->size; ++pos)
+    for (colPos = 0; colPos != (columns->size != 0 ? columns->size : captureObjects->size); ++colPos)
     {
+        pos = colPos;
         if (columns->size != 0)
         {
-            if (pos == columns->size)
+            for (pos = 0; pos != captureObjects->size; ++pos)
             {
-                /*If all columns are read. */
-                break;
+                if (captureObjects->data[pos] == columns->data[colPos])
+                {
+                    break;
+                }
             }
-            if (captureObjects->data[pos] != columns->data[colPos])
+            if (pos == captureObjects->size)
             {
-                continue;
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
             }
-            ++colPos;
         }
         if ((ret = va_getByIndex(row, pos, &col)) != 0)
         {
@@ -2448,6 +2452,10 @@ int cosem_getRow(
     return 0;
 }
 
+/** Append whole rows up to the PDU budget and advance the selected-row cursor.
+ * The array header is emitted once. A single oversized row is left for the
+ * server's byte-level block segmentation so each successful call makes progress.
+ */
 int profileGeneric_getData(
     dlmsSettings *settings,
     gxValueEventArg *e,
@@ -2457,7 +2465,7 @@ int profileGeneric_getData(
 {
     gxArray columns;
     uint16_t pduSize = 0;
-    int ret = 0, pos;
+    int ret = 0, pos, emitted = 0;
     /*Add count only for first time. */
     if (!e->transaction)
     {
@@ -2482,7 +2490,7 @@ int profileGeneric_getData(
         }
     }
     arr_init(&columns);
-    if (e->selector == 2)
+    if (e->selector == 1 || e->selector == 2)
     {
         if ((ret = cosem_getColumns(captureObjects, e->selector, &e->parameters, &columns)) != 0)
         {
@@ -2509,7 +2517,7 @@ int profileGeneric_getData(
             }
         }
     }
-    for (pos = 0; pos != table->size; ++pos)
+    for (pos = (int)e->transactionStartIndex; pos < (int)e->transactionEndIndex; ++pos)
     {
         pduSize = (uint16_t)data->size;
         if ((ret = cosem_getRow(table, pos, captureObjects, &columns, data)) != 0)
@@ -2517,12 +2525,14 @@ int profileGeneric_getData(
             break;
         }
         /*If PDU is full. */
-        if (data->size > (uint16_t)(settings->maxPduSize - PDU_MAX_HEADER_SIZE))
+        if (emitted != 0 &&
+            data->size > (uint16_t)(settings->maxPduSize - PDU_MAX_HEADER_SIZE))
         {
             ret = DLMS_ERROR_CODE_OUTOFMEMORY;
             break;
         }
         ++e->transactionStartIndex;
+        ++emitted;
     }
     arr_empty(&columns);
     if (ret == DLMS_ERROR_CODE_OUTOFMEMORY)
@@ -2533,164 +2543,232 @@ int profileGeneric_getData(
     return ret;
 }
 
+/** Serialize selected profile rows. Temporary arrays borrow rows and capture
+ * descriptors; only their pointer storage is released. The transaction cursor
+ * is an index in the selected row view and is preserved across PDU blocks.
+ */
 int getProfileGenericData(
     dlmsSettings *settings,
     gxProfileGeneric *object,
     gxValueEventArg *e,
     gxByteBuffer *reply)
 {
-    int ret;
-    gxArray items;
+    int ret = 0;
+    uint16_t pos, column = 0;
+    uint16_t objectType = 0, dataIndex = 0;
+    signed char attributeIndex = 0;
+    unsigned char logicalName[6];
+    uint32_t first = 0, last = object->buffer.size;
+    gxArray rows;
     variantArray *row;
-    dlmsVARIANT *it;
-    gxArray captureObjects;
-    /*If all data is read. */
-    if (e->selector == 0 || e->parameters.vt == DLMS_DATA_TYPE_NONE || e->transactionEndIndex != 0)
+    dlmsVARIANT *it, *descriptor;
+    dlmsVARIANT converted;
+    gxtime start, end, captured;
+    unsigned char range = e->selector == 1 && e->parameters.vt != DLMS_DATA_TYPE_NONE;
+    arr_init(&rows);
+    var_init(&converted);
+    if (e->selector > 2)
     {
-        return profileGeneric_getData(settings, e, &object->buffer, &object->captureObjects, reply);
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
-    arr_init(&captureObjects);
-    if ((ret = cosem_getColumns(&object->captureObjects, e->selector, &e->parameters, &captureObjects)) == 0)
+    if (e->selector != 0 && e->parameters.vt != DLMS_DATA_TYPE_NONE &&
+        (e->parameters.vt != DLMS_DATA_TYPE_STRUCTURE || e->parameters.Arr == NULL || e->parameters.Arr->size != 4))
     {
-        /*Do not clear items. */
-        arr_init(&items);
-        if (e->selector == 1) /*Read by range */
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (range)
+    {
+        if ((ret = va_getByIndex(e->parameters.Arr, 0, &descriptor)) != 0)
         {
-            uint16_t cnt = 0;
-            gxtime start, end;
-            dlmsVARIANT value;
-            var_init(&value);
-            if ((ret = va_getByIndex(e->parameters.Arr, 1, &it)) == 0)
+            return ret;
+        }
+        if (descriptor->vt != DLMS_DATA_TYPE_STRUCTURE || descriptor->Arr == NULL || descriptor->Arr->size != 4)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        if ((ret = va_getByIndex(descriptor->Arr, 1, &it)) != 0)
+        {
+            return ret;
+        }
+        if (it->vt != DLMS_DATA_TYPE_OCTET_STRING || it->byteArr == NULL || it->byteArr->size != 6)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        memcpy(logicalName, it->byteArr->data, 6);
+        if ((ret = va_getByIndex(descriptor->Arr, 0, &it)) != 0)
+        {
+            return ret;
+        }
+        objectType = (uint16_t)var_toInteger(it);
+        if ((ret = va_getByIndex(descriptor->Arr, 2, &it)) != 0)
+        {
+            return ret;
+        }
+        attributeIndex = (signed char)var_toInteger(it);
+        if ((ret = va_getByIndex(descriptor->Arr, 3, &it)) != 0)
+        {
+            return ret;
+        }
+        dataIndex = (uint16_t)var_toInteger(it);
+        /* Locate the restricting object, which need not be the first column. */
+        for (column = 0; column != object->captureObjects.size; ++column)
+        {
+#ifdef DLMS_COSEM_EXACT_DATA_TYPES
+            gxTarget *target;
+            ret = arr_getByIndex(&object->captureObjects, column, (void **)&target);
+#ifdef DLMS_IGNORE_OBJECT_POINTERS
+            if (ret == 0 && target->objectType == objectType && target->attributeIndex == attributeIndex &&
+                target->dataIndex == dataIndex && memcmp(target->logicalName, logicalName, 6) == 0)
+#else
+            if (ret == 0 && target->target->objectType == objectType && target->attributeIndex == attributeIndex &&
+                target->dataIndex == dataIndex && memcmp(target->target->logicalName, logicalName, 6) == 0)
+#endif
+#else
+            gxKey *target;
+            ret = arr_getByIndex(&object->captureObjects, column, (void **)&target);
+            if (ret == 0 && ((gxObject *)target->key)->objectType == objectType &&
+                ((gxTarget *)target->value)->attributeIndex == attributeIndex &&
+                ((gxTarget *)target->value)->dataIndex == dataIndex &&
+                memcmp(((gxObject *)target->key)->logicalName, logicalName, 6) == 0)
+#endif
             {
-                gxtime *t;
-                uint16_t pos;
-
-                if (it->vt == DLMS_DATA_TYPE_UINT32)
+                break;
+            }
+        }
+        if (column == object->captureObjects.size)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        for (pos = 1; pos != 3; ++pos)
+        {
+            if ((ret = va_getByIndex(e->parameters.Arr, pos, &it)) != 0)
+            {
+                return ret;
+            }
+            if (it->vt == DLMS_DATA_TYPE_UINT32)
+            {
+                time_initUnix(pos == 1 ? &start : &end, it->ulVal);
+            }
+            else if (it->vt == DLMS_DATA_TYPE_DATETIME && it->dateTime != NULL)
+            {
+                if (pos == 1)
                 {
-                    time_initUnix(&start, it->ulVal);
+                    start = *it->dateTime;
                 }
                 else
                 {
-                    if ((ret = dlms_changeType(it->byteArr, DLMS_DATA_TYPE_DATETIME, &value)) != 0)
-                    {
-                        arr_empty(&items);
-                        var_clear(&value);
-                        return ret;
-                    }
-                    start = *value.dateTime;
-                    var_clear(&value);
+                    end = *it->dateTime;
                 }
-                if ((ret = va_getByIndex(e->parameters.Arr, 2, &it)) != 0)
+            }
+            else if (it->vt == DLMS_DATA_TYPE_OCTET_STRING && it->byteArr != NULL)
+            {
+                uint32_t position = it->byteArr->position;
+                ret = dlms_changeType(it->byteArr, DLMS_DATA_TYPE_DATETIME, &converted);
+                it->byteArr->position = position;
+                if (ret == 0)
+                {
+                    if (pos == 1)
+                    {
+                        start = *converted.dateTime;
+                    }
+                    else
+                    {
+                        end = *converted.dateTime;
+                    }
+                }
+                var_clear(&converted);
+                if (ret != 0)
                 {
                     return ret;
                 }
-                if (it->vt == DLMS_DATA_TYPE_UINT32)
-                {
-                    time_initUnix(&end, it->ulVal);
-                }
-                else
-                {
-                    if ((ret = dlms_changeType(it->byteArr, DLMS_DATA_TYPE_DATETIME, &value)) != 0)
-                    {
-                        arr_empty(&items);
-                        var_clear(&value);
-                        return ret;
-                    }
-                    end = *value.dateTime;
-                    var_clear(&value);
-                }
-
-                for (pos = 0; pos != object->buffer.size; ++pos)
-                {
-                    if ((ret = arr_getByIndex(&object->buffer, pos, (void **)&row)) != 0 ||
-                        (ret = va_getByIndex(row, 0, &it)) != 0)
-                    {
-                        break;
-                    }
-                    t = it->dateTime;
-                    if (time_compare(&start, t) != -1 && time_compare(t, &end) != -1)
-                    {
-                        ++cnt;
-                        /*If Size of PDU is full. */
-                        if (reply->size < settings->maxPduSize)
-                        {
-                            ++e->transactionEndIndex;
-                            if ((ret = cosem_getRow(&object->buffer, pos, &captureObjects, &object->captureObjects, reply)) != 0)
-                            {
-                                break;
-                            }
-                        }
-                        else if (e->transactionEndIndex != 0)
-                        {
-                            ++e->transactionStartIndex;
-                            /*We must loop items throught if count is unknown. */
-                            break;
-                        }
-                    }
-                }
-                /*Update count if items are read first time. */
-                if (ret == 0 && bb_size(e->value.byteArr) == 0)
-                {
-                    if ((ret = cosem_setArray(e->value.byteArr, cnt)) != 0 ||
-                        (ret = bb_set(e->value.byteArr, reply->data, reply->size)) != 0)
-                    {
-                        return ret;
-                    }
-                    reply->position = reply->size = 0;
-                    if ((ret = bb_set(reply, e->value.byteArr->data, e->value.byteArr->size)) != 0)
-                    {
-                        return ret;
-                    }
-                }
             }
-        }
-        else if (e->selector == 2) /*Read by entry. */
-        {
-            if ((ret = va_getByIndex(e->parameters.Arr, 0, &it)) == 0)
+            else
             {
-                e->transactionStartIndex = (uint16_t)var_toInteger(it);
-                if (e->transactionStartIndex == 0)
-                {
-                    e->transactionStartIndex = 1;
-                }
-                if ((ret = va_getByIndex(e->parameters.Arr, 1, &it)) == 0)
-                {
-                    e->transactionEndIndex = (uint16_t)var_toInteger(it);
-                    if (e->transactionEndIndex == 0)
-                    {
-                        e->transactionEndIndex = object->buffer.size;
-                    }
-                    if (e->transactionStartIndex + e->transactionEndIndex > (uint32_t)(object->buffer.size + 1))
-                    {
-                        e->transactionEndIndex = object->buffer.size;
-                    }
-                    if (e->transactionStartIndex == 0)
-                    {
-                        e->transactionEndIndex = (uint16_t)object->buffer.size;
-                        if ((ret = bb_setUInt8(reply, DLMS_DATA_TYPE_ARRAY)) != 0 ||
-                            (ret = hlp_setObjectCount(e->transactionEndIndex, reply)) != 0)
-                        {
-                            return ret;
-                        }
-                    }
-                    for (; e->transactionStartIndex < e->transactionEndIndex; ++e->transactionStartIndex)
-                    {
-                        if ((ret = arr_getByIndex(&object->buffer, (uint16_t)e->transactionStartIndex, (void **)&row)) != 0 ||
-                            (ret = cosem_getRow(&object->buffer, e->transactionStartIndex, &captureObjects, &object->captureObjects, reply)) != 0)
-                        {
-                            break;
-                        }
-                    }
-                }
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
             }
-        }
-        else
-        {
-            ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
     }
-    arr_empty(&captureObjects);
-    arr_empty(&items);
+    else if (e->selector == 2 && e->parameters.vt != DLMS_DATA_TYPE_NONE)
+    {
+        if ((ret = va_getByIndex(e->parameters.Arr, 0, &it)) != 0)
+        {
+            return ret;
+        }
+        first = (uint32_t)var_toInteger(it);
+        if (first == 0)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        --first;
+        if ((ret = va_getByIndex(e->parameters.Arr, 1, &it)) != 0)
+        {
+            return ret;
+        }
+        last = (uint32_t)var_toInteger(it);
+        if (last == 0 || last > object->buffer.size)
+        {
+            last = object->buffer.size;
+        }
+    }
+    for (pos = 0; pos != object->buffer.size; ++pos)
+    {
+        if ((ret = arr_getByIndex(&object->buffer, pos, (void **)&row)) != 0)
+        {
+            break;
+        }
+        if (range)
+        {
+            if ((ret = va_getByIndex(row, column, &it)) != 0)
+            {
+                break;
+            }
+            if (it->vt == DLMS_DATA_TYPE_DATETIME && it->dateTime != NULL)
+            {
+                captured = *it->dateTime;
+            }
+            else if (it->vt == DLMS_DATA_TYPE_OCTET_STRING && it->byteArr != NULL)
+            {
+                uint32_t position = it->byteArr->position;
+                ret = dlms_changeType(it->byteArr, DLMS_DATA_TYPE_DATETIME, &converted);
+                it->byteArr->position = position;
+                if (ret == 0)
+                {
+                    captured = *converted.dateTime;
+                }
+                var_clear(&converted);
+                if (ret != 0)
+                {
+                    break;
+                }
+            }
+            else if (it->vt == DLMS_DATA_TYPE_UINT32)
+            {
+                time_initUnix(&captured, it->ulVal);
+            }
+            else
+            {
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
+            }
+            if (time_compare(&captured, &start) < 0 || time_compare(&captured, &end) > 0)
+            {
+                continue;
+            }
+        }
+        else if (pos < first || pos >= last)
+        {
+            continue;
+        }
+        if ((ret = arr_push(&rows, row)) != 0)
+        {
+            break;
+        }
+    }
+    if (ret == 0)
+    {
+        ret = profileGeneric_getData(settings, e, &rows, &object->captureObjects, reply);
+    }
+    arr_empty(&rows);
     return ret;
 }
 #endif /*DLMS_IGNORE_MALLOC */
@@ -11551,7 +11629,24 @@ int cosem_getValue(
     gxValueEventArg *e)
 {
     int ret;
-    if ((ret = cosem_getByteBuffer(e)) != 0)
+    if (e == NULL || e->target == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (e->action && e->index == 2 &&
+        (e->target->objectType == DLMS_OBJECT_TYPE_DATA || e->target->objectType == DLMS_OBJECT_TYPE_REGISTER ||
+         e->target->objectType == DLMS_OBJECT_TYPE_EXTENDED_REGISTER))
+    {
+        /* These getters return a plain variant for an internal capture/read.
+         * Do not allocate an AXDR buffer whose pointer a BYREF scalar copy
+         * would overwrite. Release any prior owned result before replacement. */
+        if ((ret = var_clear(&e->value)) != 0)
+        {
+            return ret;
+        }
+        e->byteArray = 0;
+    }
+    else if ((ret = cosem_getByteBuffer(e)) != 0)
     {
         return ret;
     }

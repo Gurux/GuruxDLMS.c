@@ -42,6 +42,24 @@ extern "C"
 #include "dlms.h"
 
     /**
+     * Read one initialized event through the application hooks and default getter.
+     * @param settings Borrowed server context; no authentication fields are changed.
+     * @param event Caller-owned event initialized with ve_init. Set target/index,
+     * selectors and output storage as required by cosem_getValue. The caller sets
+     * internal for autonomous work; this function never grants access rights.
+     * @return Zero or the preRead, getter or postRead error. Successful handled
+     * reads also call postRead. Existing event errors stop dispatch.
+     * @note For application/background integrations, not a network request entry
+     * point: the caller enforces authorization before calling. Active WELMEC
+     * scope is checked before hooks. Calls are synchronous with a borrowed
+     * one-event collection; no collection allocation or transport I/O occurs.
+     * Output variants retain their normal ownership. The caller clears event
+     * afterwards, detaching any borrowed output workspace first. Serialize calls
+     * with the same meter/session lock as other server operations; not ISR safe.
+     */
+    int svr_read(dlmsSettings *settings, gxValueEventArg *event);
+
+    /**
      * One request-processing descriptor with borrowed input bytes and an initialized reply buffer.
      * Initialize with sr_initialize for deterministic command/streaming fields. The library does not
      * retain this descriptor or adopt its input/output storage; consume output before buffers are reused.
@@ -246,10 +264,21 @@ extern "C"
 #endif /*DLMS_WELMEC */
 
 #ifndef DLMS_IGNORE_REGISTER_MONITOR
-    /*
-   The server verifies that value of monitored object don't cross the thresholds.
-   Selected script is invoked if value is passed.
-   */
+    /**
+     * @brief Samples a Register Monitor and executes threshold-crossing scripts.
+     * @param settings Server context; the application serializes access to it and the objects.
+     * @param object Configured monitor with equally sized thresholds, actions and lastValues.
+     * @return Zero on success, or a read, configuration, numerical conversion or action error.
+     * @note Call periodically under the meter lock. Reads and script actions are synchronous
+     * internal operations and use the existing application callbacks; no transport is opened.
+     * Only finite numerical samples are accepted. A failed action leaves that threshold's
+     * last value unchanged so a later call can retry. Earlier successful actions are not
+     * rolled back. Selector zero inhibits an action; other missing scripts/selectors fail.
+     * The initial sample executes the matching upward/downward action. Equality executes
+     * neither. WELMEC execution stays within the monitor's domain. No event/queue storage
+     * is allocated; getters or scripts can allocate according to their normal contracts.
+     * Persistence and physical acceptance remain the application's responsibility.
+     */
     int svr_monitor(dlmsServerSettings *settings, gxRegisterMonitor *object);
     /*
    The server verifies that values of monitored objects don't cross the thresholds.
@@ -259,10 +288,22 @@ extern "C"
 #endif /*DLMS_IGNORE_REGISTER_MONITOR */
 
 #ifndef DLMS_IGNORE_LIMITER
-    /*
-   The server verifies that value of monitored object don't cross the thresholds.
-   Selected script is invoked if value is passed.
-   */
+    /**
+     * @brief Samples a Limiter using its current normal or emergency threshold.
+     * @param settings Server context; the application serializes access to it and the objects.
+     * @param object Configured limiter and its measurement/action references.
+     * @param now Current meter wall-clock time in Unix seconds, consistent with emergency dates.
+     * @return Zero on success or a configuration, measurement or action error.
+     * @note Call periodically under the meter lock. Emergency membership and thresholdActive
+     * are refreshed before comparing the sample; the emergency interval is [start, end).
+     * The first sample establishes an idle baseline without operating a load. Later sustained
+     * crossings execute the configured script once after the minimum duration. Failed actions
+     * remain pending for retry. A backward clock correction restarts the pending timer;
+     * equality interrupts the measured duration. Selector zero inhibits an action.
+     * Read/action callbacks are synchronous internal operations in the limiter's WELMEC
+     * domain. No event/queue storage is allocated; getters or scripts may allocate.
+     * Restart persistence and physical switching are provided by the application.
+     */
     int svr_limiter(dlmsServerSettings *settings, gxLimiter *object, uint32_t now);
     /*
    The server verifies that values of monitored objects don't cross the thresholds.

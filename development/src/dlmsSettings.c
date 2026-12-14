@@ -617,6 +617,10 @@ void resetFrameSequence(dlmsSettings *settings)
     {
         settings->senderFrame = SERVER_START_SENDER_FRAME_SEQUENCE;
         settings->receiverFrame = SERVER_START_RECEIVER_FRAME_SEQUENCE;
+#ifndef DLMS_IGNORE_HDLC_CHECK
+        /* No I-frame has been accepted; accepted controls always clear bit 0. */
+        settings->receiverFrame |= 1;
+#endif
     }
     else
     {

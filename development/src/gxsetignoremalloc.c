@@ -5087,7 +5087,7 @@ int compactData_update(
     unsigned char tmp2[200];
 #endif
     gxByteBuffer bb;
-    int ret, pos;
+    int ret = 0, pos;
     gxByteBuffer tmp;
     gxValueEventCollection args;
     gxValueEventArg e;
@@ -5110,15 +5110,15 @@ int compactData_update(
             if ((ret = bb_setUInt8(&object->templateDescription, DLMS_DATA_TYPE_STRUCTURE)) != DLMS_ERROR_CODE_OK)
             {
                 bb_clear(&object->buffer);
-                return ret;
+                goto cleanup;
             }
             if ((ret = hlp_setObjectCount(object->captureObjects.size, &object->templateDescription)) != 0)
             {
                 bb_clear(&object->buffer);
-                return ret;
+                goto cleanup;
             }
         }
-        for (pos = 0; pos != object->captureObjects.size; ++pos)
+        for (pos = 0; ret == 0 && pos != object->captureObjects.size; ++pos)
         {
 #ifdef DLMS_IGNORE_MALLOC
             if ((ret = arr_getByIndex2(&object->captureObjects, pos, (void **)&kv, sizeof(gxTarget))) != DLMS_ERROR_CODE_OK)
@@ -5131,9 +5131,13 @@ int compactData_update(
                 break;
             }
 #endif /*DLMS_IGNORE_MALLOC */
+            ve_init(&e);
+            e.internal = 1;
+            e.byteArray = 1;
+            e.dataIndex = kv->dataIndex;
             bb_clear(&bb);
             e.value.byteArr = &bb;
-            e.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+            e.value.vt = DLMS_DATA_TYPE_OCTET_STRING | DLMS_DATA_TYPE_BYREF;
 #ifdef DLMS_IGNORE_OBJECT_POINTERS
             if ((ret = oa_findByLN(&settings->objects, kv->objectType, kv->logicalName, &e.target)) != 0)
             {
@@ -5148,7 +5152,17 @@ int compactData_update(
             e.target = kv->target;
 #endif
             e.index = kv->attributeIndex;
-            if ((ret = cosem_getValue(settings, &e)) != 0)
+#ifndef DLMS_IGNORE_SERVER
+            if (!isTemplate && settings->server)
+            {
+                ret = svr_read(settings, &e);
+            }
+            else
+#endif
+            {
+                ret = cosem_getValue(settings, &e);
+            }
+            if (ret != 0)
             {
                 break;
             }
@@ -5156,7 +5170,7 @@ int compactData_update(
             {
                 if (bb_size(e.value.byteArr) == 0)
                 {
-                    bb_setUInt8(&object->templateDescription, 0);
+                    ret = bb_setUInt8(&object->templateDescription, 0);
                 }
                 else
                 {
@@ -5172,7 +5186,7 @@ int compactData_update(
                                                                                       ch, kv, e.value.byteArr, isTemplate)) != 0)
                         {
                             var_clear(&e.value);
-                            return ret;
+                            goto cleanup;
                         }
                     }
                     else
@@ -5196,7 +5210,7 @@ int compactData_update(
                     var_clear(&e.value);
                     bb_clear(&tmp);
                     bb_clear(&object->buffer);
-                    return ret;
+                    goto cleanup;
                 }
                 if (isTemplate)
                 {
@@ -5213,10 +5227,19 @@ int compactData_update(
             ve_clear(&e);
         }
     }
+cleanup:
+    var_clear(&e.value);
     bb_clear(&tmp);
-    /*svr_postGet(settings, &args); */
+    if (ret != 0)
+    {
+        bb_clear(&object->buffer);
+        if (isTemplate)
+        {
+            bb_clear(&object->templateDescription);
+        }
+    }
     vec_empty(&args);
-    return 0;
+    return ret;
 }
 
 int compactData_updateTemplateDescription(
@@ -5751,96 +5774,542 @@ int cosem_setPrimeNbOfdmPlcApplicationsIdentification(
 #endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION */
 
 #ifndef DLMS_IGNORE_ARBITRATOR
-int cosem_setArbitrator(
-    dlmsSettings *settings,
-    gxArbitrator *object,
-    unsigned char index,
-    dlmsVARIANT *value)
+/* AXDR setters use caller-provisioned records in static/exact configurations.
+ * First validate the complete input and every destination, then publish in a
+ * second pass. This avoids destructive arr_clear/ba_clear and needs no heap. */
+static int cosem_arbitrator_slot(gxArray *table, uint16_t index, void **item, uint16_t itemSize)
 {
-    int pos, ret;
-    gxActionItem *it;
-    bitArray *ba;
-    (void)settings;
-    switch (index)
+    int ret;
+    if (table->size > arr_getCapacity(table) || table->data == NULL)
     {
-    case 2:
-    {
-        unsigned char ln[6];
-        uint16_t count;
-
-        arr_clear(&object->actions);
-
-        if ((ret = cosem_verifyArray(value->byteArr, &object->actions, &count)) == 0)
-        {
-            for (pos = 0; pos != count; ++pos)
-            {
-                if ((ret = cosem_getArrayItem(&object->actions, pos, (void **)&it, sizeof(gxActionItem))) != 0 ||
-                    (ret = cosem_checkStructure(value->byteArr, 2)) != 0 ||
-                    (ret = cosem_getOctetString2(value->byteArr, ln, 6, NULL)) != 0 ||
-                    (ret = cosem_getUInt16(value->byteArr, &it->scriptSelector)) != 0)
-                {
-                    break;
-                }
-#ifndef DLMS_IGNORE_OBJECT_POINTERS
-                if ((ret = cosem_findObjectByLN(settings, DLMS_OBJECT_TYPE_SCRIPT_TABLE, ln, (gxObject **)&it->script)) != 0)
-                {
-                    break;
-                }
-#else
-                memcpy(it->logicalName, ln, 6);
-#endif /*DLMS_IGNORE_OBJECT_POINTERS */
-            }
-        }
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
-    break;
-    case 3:
+#ifndef DLMS_IGNORE_MALLOC
+    if (!arr_isAttached(table))
     {
-        uint16_t count;
-
-        obj_clearBitArrayList(&object->permissionsTable);
-        if ((ret = cosem_verifyArray(value->byteArr, &object->permissionsTable, &count)) == 0)
-        {
-            for (pos = 0; pos != count; ++pos)
-            {
-                if ((ret = cosem_getArrayItem(&object->permissionsTable, pos, (void **)&ba, sizeof(bitArray))) != 0 ||
-                    (ret = cosem_getBitString(value->byteArr, ba)) != 0)
-                {
-                    break;
-                }
-            }
-        }
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
-    break;
-    case 4:
+#endif
+    if (index >= arr_getCapacity(table))
     {
-        ret = 0;
-        arr_clear(&object->weightingsTable);
+        return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    break;
-    case 5:
+    ret = arr_getByIndex4(table, index, item, itemSize, 0);
+    if (ret == 0 && *item == NULL)
     {
-        uint16_t count;
-
-        obj_clearBitArrayList(&object->mostRecentRequestsTable);
-        if ((ret = cosem_verifyArray(value->byteArr, &object->mostRecentRequestsTable, &count)) == 0)
-        {
-            for (pos = 0; pos != count; ++pos)
-            {
-                if ((ret = cosem_getArrayItem(&object->mostRecentRequestsTable, pos, (void **)&it, sizeof(bitArray))) != 0 ||
-                    (ret = cosem_getBitString(value->byteArr, ba)) != 0)
-                {
-                    break;
-                }
-            }
-        }
-    }
-    break;
-    case 6:
-        ret = cosem_getUInt8(value->byteArr, &object->lastOutcome);
-        break;
-    default:
         ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
-        break;
+    }
+    return ret;
+}
+
+static int cosem_arbitrator_weight_cell(dlmsVARIANT *row, uint16_t index, dlmsVARIANT **cell)
+{
+    variantArray view;
+    int ret;
+    if (row == NULL || (row->vt & ~DLMS_DATA_TYPE_BYREF) != DLMS_DATA_TYPE_ARRAY || row->Arr == NULL ||
+        row->Arr->size > va_getCapacity(row->Arr) || row->Arr->data == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    view = *row->Arr;
+#ifndef DLMS_IGNORE_MALLOC
+    if (!va_isAttached(&view))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#endif
+    view.size = va_getCapacity(&view);
+    ret = va_getByIndex(&view, index, cell);
+    if (ret != 0)
+    {
+        return ret;
+    }
+    if (*cell == NULL || (((*cell)->vt & ~DLMS_DATA_TYPE_BYREF) != DLMS_DATA_TYPE_UINT16 &&
+                         (*cell)->vt != DLMS_DATA_TYPE_NONE) ||
+        (((*cell)->vt & DLMS_DATA_TYPE_BYREF) != 0 && (*cell)->pVal == NULL))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    return 0;
+}
+
+static int cosem_arbitrator_table(dlmsSettings *settings, gxArbitrator *object, unsigned char index,
+                                 gxByteBuffer *data, unsigned char publish)
+{
+    gxArray *table;
+    gxActionItem *action;
+    bitArray *bits;
+    dlmsVARIANT *row, *cell;
+    uint16_t count, pos, columns, column, number, length, width = 0;
+    unsigned char type, outcome, ln[6];
+    int ret;
+#ifndef DLMS_IGNORE_OBJECT_POINTERS
+    gxObject *target;
+#endif
+    if (index == 6)
+    {
+        ret = cosem_getUInt8(data, &outcome);
+        if (ret == 0 && publish)
+        {
+            object->lastOutcome = outcome;
+        }
+        return ret;
+    }
+    if (index < 2 || index > 5)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    table = index == 2 ? &object->actions : (index == 3 ? &object->permissionsTable :
+            (index == 4 ? &object->weightingsTable : &object->mostRecentRequestsTable));
+    if (table->size > arr_getCapacity(table) || (arr_getCapacity(table) != 0 && table->data == NULL))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#ifndef DLMS_IGNORE_MALLOC
+    if (!arr_isAttached(table))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#endif
+    count = arr_getCapacity(table);
+    ret = cosem_checkArray(data, &count);
+    if (ret != 0)
+    {
+        return ret;
+    }
+    if (count > 255 || count > arr_getCapacity(table))
+    {
+        return DLMS_ERROR_CODE_OUTOFMEMORY;
+    }
+    for (pos = 0; pos < count; ++pos)
+    {
+        if (index == 2)
+        {
+            ret = cosem_arbitrator_slot(table, pos, (void **)&action, sizeof(gxActionItem));
+            if (ret != 0 || (ret = cosem_checkStructure(data, 2)) != 0 ||
+                (ret = cosem_getOctetString2(data, ln, 6, &length)) != 0 ||
+                (ret = cosem_getUInt16(data, &number)) != 0)
+            {
+                return ret;
+            }
+            if (length != 6)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+#ifndef DLMS_IGNORE_OBJECT_POINTERS
+            target = NULL;
+            if (memcmp(ln, EMPTY_LN, 6) != 0)
+            {
+                ret = oa_findByLN(&settings->objects, DLMS_OBJECT_TYPE_SCRIPT_TABLE, ln, &target);
+                if (ret != 0 || target == NULL)
+                {
+                    return ret != 0 ? ret : DLMS_ERROR_CODE_UNDEFINED_OBJECT;
+                }
+            }
+            if (publish)
+            {
+                action->script = (gxScriptTable *)target;
+            }
+#else
+            (void)settings;
+            if (publish)
+            {
+                memcpy(action->logicalName, ln, 6);
+            }
+#endif
+            if (publish)
+            {
+                action->scriptSelector = number;
+            }
+        }
+        else if (index == 4)
+        {
+            ret = cosem_arbitrator_slot(table, pos, (void **)&row, sizeof(dlmsVARIANT));
+            if (ret != 0)
+            {
+                return ret;
+            }
+            if ((row->vt & ~DLMS_DATA_TYPE_BYREF) != DLMS_DATA_TYPE_ARRAY || row->Arr == NULL ||
+                row->Arr->size > va_getCapacity(row->Arr))
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            columns = va_getCapacity(row->Arr);
+            ret = cosem_checkArray(data, &columns);
+            if (ret != 0)
+            {
+                return ret;
+            }
+            if (columns > 255 || columns > va_getCapacity(row->Arr))
+            {
+                return DLMS_ERROR_CODE_OUTOFMEMORY;
+            }
+            if (pos != 0 && columns != width)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            width = columns;
+            for (column = 0; column < columns; ++column)
+            {
+                if ((ret = cosem_arbitrator_weight_cell(row, column, &cell)) != 0 ||
+                    (ret = cosem_getUInt16(data, &number)) != 0)
+                {
+                    return ret;
+                }
+                if (publish)
+                {
+                    if ((cell->vt & DLMS_DATA_TYPE_BYREF) != 0)
+                    {
+                        *cell->puiVal = number;
+                    }
+                    else
+                    {
+                        cell->vt = DLMS_DATA_TYPE_UINT16;
+                        cell->uiVal = number;
+                    }
+                }
+            }
+            if (publish)
+            {
+                row->Arr->size = columns;
+            }
+        }
+        else
+        {
+            ret = cosem_arbitrator_slot(table, pos, (void **)&bits, sizeof(bitArray));
+            if (ret != 0 || (ret = bb_getUInt8(data, &type)) != 0)
+            {
+                return ret;
+            }
+            if (type != DLMS_DATA_TYPE_BIT_STRING)
+            {
+                return DLMS_ERROR_CODE_UNMATCH_TYPE;
+            }
+            if ((ret = hlp_getObjectCount2(data, &length)) != 0)
+            {
+                return ret;
+            }
+            if (length > 255 || length > ba_getCapacity(bits) || bits->size > ba_getCapacity(bits) ||
+                (length != 0 && bits->data == NULL))
+            {
+                return DLMS_ERROR_CODE_OUTOFMEMORY;
+            }
+            if (pos != 0 && length != width)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            width = length;
+            number = ba_getByteCount(length);
+            if (number > data->size - data->position)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            if (publish)
+            {
+                if (number != 0)
+                {
+                    memcpy(bits->data, data->data + data->position, number);
+                    if ((length & 7) != 0)
+                    {
+                        bits->data[number - 1] &= (unsigned char)(0xFF << (8 - (length & 7)));
+                    }
+                }
+                bits->size = length;
+#ifndef GX_DLMS_MICROCONTROLLER
+                bits->position = 0;
+#endif
+            }
+            data->position += number;
+        }
+    }
+    if (publish)
+    {
+        table->size = count;
+    }
+    return 0;
+}
+
+#ifndef DLMS_IGNORE_MALLOC
+static void cosem_arbitrator_owned_clear(gxArray *table, unsigned char index)
+{
+    if (index == 3 || index == 5)
+    {
+        (void)obj_clearBitArrayList(table);
+    }
+    else if (index == 4)
+    {
+        (void)obj_clearVariantList(table);
+    }
+    else
+    {
+        arr_clear(table);
+    }
+}
+
+/* Exact builds with owned tables retain their dynamic setter contract. Build
+ * the replacement separately so input/allocation failure cannot erase live data. */
+static int cosem_arbitrator_owned(dlmsSettings *settings, gxArray *table, unsigned char index, gxByteBuffer *data)
+{
+    gxArray replacement;
+    gxActionItem *action;
+    bitArray *bits;
+    dlmsVARIANT *row, *cell;
+    uint16_t count = 255, pos, columns, column, number, length, width = 0;
+    unsigned char type, ln[6];
+    int ret;
+#ifndef DLMS_IGNORE_OBJECT_POINTERS
+    gxObject *target;
+#endif
+    arr_init(&replacement);
+    ret = cosem_checkArray(data, &count);
+    if (ret != 0)
+    {
+        return ret;
+    }
+    if (count > 255)
+    {
+        return DLMS_ERROR_CODE_OUTOFMEMORY;
+    }
+    ret = arr_capacity(&replacement, count);
+    for (pos = 0; ret == 0 && pos < count; ++pos)
+    {
+        if (index == 2)
+        {
+            action = (gxActionItem *)gxcalloc(1, sizeof(gxActionItem));
+            if (action == NULL)
+            {
+                ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+                break;
+            }
+            ret = arr_push(&replacement, action);
+            if (ret != 0)
+            {
+                gxfree(action);
+                break;
+            }
+            if ((ret = cosem_checkStructure(data, 2)) != 0 ||
+                (ret = cosem_getOctetString2(data, ln, 6, &length)) != 0 ||
+                (ret = cosem_getUInt16(data, &action->scriptSelector)) != 0)
+            {
+                break;
+            }
+            if (length != 6)
+            {
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
+            }
+#ifndef DLMS_IGNORE_OBJECT_POINTERS
+            target = NULL;
+            if (memcmp(ln, EMPTY_LN, 6) != 0)
+            {
+                ret = oa_findByLN(&settings->objects, DLMS_OBJECT_TYPE_SCRIPT_TABLE, ln, &target);
+                if (ret == 0 && target == NULL)
+                {
+                    ret = DLMS_ERROR_CODE_UNDEFINED_OBJECT;
+                }
+            }
+            action->script = (gxScriptTable *)target;
+#else
+            (void)settings;
+            memcpy(action->logicalName, ln, 6);
+#endif
+        }
+        else if (index == 4)
+        {
+            row = (dlmsVARIANT *)gxcalloc(1, sizeof(dlmsVARIANT));
+            if (row == NULL)
+            {
+                ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+                break;
+            }
+            ret = arr_push(&replacement, row);
+            if (ret != 0)
+            {
+                gxfree(row);
+                break;
+            }
+            var_init(row);
+            row->vt = DLMS_DATA_TYPE_ARRAY;
+            row->Arr = (variantArray *)gxcalloc(1, sizeof(variantArray));
+            if (row->Arr == NULL)
+            {
+                ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+                break;
+            }
+            columns = 255;
+            if ((ret = cosem_checkArray(data, &columns)) != 0)
+            {
+                break;
+            }
+            if (columns > 255)
+            {
+                ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+                break;
+            }
+            if (pos != 0 && columns != width)
+            {
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
+            }
+            width = columns;
+            ret = va_capacity(row->Arr, columns);
+            for (column = 0; ret == 0 && column < columns; ++column)
+            {
+                if ((ret = cosem_getUInt16(data, &number)) != 0)
+                {
+                    break;
+                }
+                cell = (dlmsVARIANT *)gxcalloc(1, sizeof(dlmsVARIANT));
+                if (cell == NULL)
+                {
+                    ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+                    break;
+                }
+                var_init(cell);
+                cell->vt = DLMS_DATA_TYPE_UINT16;
+                cell->uiVal = number;
+                ret = va_push(row->Arr, cell);
+                if (ret != 0)
+                {
+                    gxfree(cell);
+                }
+            }
+        }
+        else
+        {
+            bits = (bitArray *)gxcalloc(1, sizeof(bitArray));
+            if (bits == NULL)
+            {
+                ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+                break;
+            }
+            ret = arr_push(&replacement, bits);
+            if (ret != 0)
+            {
+                gxfree(bits);
+                break;
+            }
+            ba_init(bits);
+            if ((ret = bb_getUInt8(data, &type)) != 0)
+            {
+                break;
+            }
+            if (type != DLMS_DATA_TYPE_BIT_STRING)
+            {
+                ret = DLMS_ERROR_CODE_UNMATCH_TYPE;
+                break;
+            }
+            if ((ret = hlp_getObjectCount2(data, &length)) != 0)
+            {
+                break;
+            }
+            number = ba_getByteCount(length);
+            if (length > 255 || number > data->size - data->position)
+            {
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
+            }
+            if (pos != 0 && length != width)
+            {
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
+            }
+            width = length;
+            ret = ba_capacity(bits, length);
+            if (ret != 0)
+            {
+                break;
+            }
+            if (number != 0)
+            {
+                memcpy(bits->data, data->data + data->position, number);
+                if ((length & 7) != 0)
+                {
+                    bits->data[number - 1] &= (unsigned char)(0xFF << (8 - (length & 7)));
+                }
+            }
+            bits->size = length;
+            data->position += number;
+        }
+    }
+    if (ret == 0 && data->position != data->size)
+    {
+        ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (ret == 0)
+    {
+        cosem_arbitrator_owned_clear(table, index);
+        *table = replacement;
+    }
+    else
+    {
+        cosem_arbitrator_owned_clear(&replacement, index);
+    }
+    return ret;
+}
+#endif
+
+/**
+ * @brief Decodes one AXDR Arbitrator attribute into provisioned storage.
+ * @param settings Object lookup context; client authorization is external.
+ * @param object Caller-owned Arbitrator and initialized table/row/cell storage.
+ * @param index Attribute 2/actions, 3/permissions, 4/weights, 5/requests or 6/outcome.
+ * @param value OCTET_STRING variant whose byteArr contains exactly one AXDR value.
+ * @return Zero on success, otherwise a DLMS error. Invalid/truncated input or
+ * insufficient capacity leaves the live configuration and input position unchanged.
+ * @note No callbacks or I/O. Static and attached-table decoding uses no allocation
+ * and requires provisioned gxArray/variantArray/bitArray records, including capacity
+ * for new rows and cells. At most 255 rows/actions and 255 columns/bits per row
+ * are accepted, matching the native actor/outcome identifiers.
+ * Attached exact tables require attached variant rows; owned exact tables are
+ * replaced transactionally using checked allocations and matching cleanup.
+ * Pointer builds resolve existing scripts only; no placeholder objects are created.
+ * Caller synchronizes access and keeps input storage separate from destination storage.
+ */
+int cosem_setArbitrator(dlmsSettings *settings, gxArbitrator *object, unsigned char index, dlmsVARIANT *value)
+{
+    gxByteBuffer data;
+    int ret;
+#ifndef DLMS_IGNORE_MALLOC
+    gxArray *table;
+#endif
+    if (settings == NULL || object == NULL || value == NULL || value->vt != DLMS_DATA_TYPE_OCTET_STRING ||
+        value->byteArr == NULL || value->byteArr->data == NULL ||
+        value->byteArr->size > bb_getCapacity(value->byteArr) || value->byteArr->position > value->byteArr->size)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    data = *value->byteArr;
+#ifndef DLMS_IGNORE_MALLOC
+    if (index >= 2 && index <= 5)
+    {
+        table = index == 2 ? &object->actions : (index == 3 ? &object->permissionsTable :
+                (index == 4 ? &object->weightingsTable : &object->mostRecentRequestsTable));
+        if (!arr_isAttached(table))
+        {
+            if (table->size > arr_getCapacity(table) || (table->size != 0 && table->data == NULL))
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            ret = cosem_arbitrator_owned(settings, table, index, &data);
+            if (ret == 0)
+            {
+                value->byteArr->position = data.position;
+            }
+            return ret;
+        }
+    }
+#endif
+    ret = cosem_arbitrator_table(settings, object, index, &data, 0);
+    if (ret != 0 || data.position != data.size)
+    {
+        return ret != 0 ? ret : DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    data = *value->byteArr;
+    ret = cosem_arbitrator_table(settings, object, index, &data, 1);
+    if (ret == 0)
+    {
+        value->byteArr->position = data.position;
     }
     return ret;
 }

@@ -2620,6 +2620,11 @@ int getSelectedColumns(gxArray *captureObjects, variantArray *cols,
 }
 #endif /* DLMS_IGNORE_MALLOC */
 
+/** Resolve selective-access columns into a caller-initialized array. Heap
+ * variants borrow capture descriptors. Entry column bounds are one-based and
+ * inclusive; a zero upper bound selects through the final capture object.
+ * Return a DLMS error for invalid bounds or insufficient storage.
+ */
 int cosem_getColumns(gxArray *captureObjects, unsigned char selector,
                      dlmsVARIANT *parameters, gxArray *columns)
 {
@@ -2807,9 +2812,17 @@ int cosem_getColumns(gxArray *captureObjects, unsigned char selector,
                 if (start != 1 || count != 0)
                 {
                     addAllColumns = 0;
+                    if (start == 0)
+                    {
+                        start = 1;
+                    }
                     if (count == 0)
                     {
-                        count = captureObjects->size - start;
+                        count = captureObjects->size;
+                    }
+                    if (start > captureObjects->size || count > captureObjects->size || count < start)
+                    {
+                        return DLMS_ERROR_CODE_INVALID_PARAMETER;
                     }
                     for (pos = start - 1; pos != count; ++pos)
                     {

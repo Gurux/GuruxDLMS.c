@@ -5515,7 +5515,8 @@ int cosem_setArrayManager(dlmsSettings *settings, gxArrayManager *object, unsign
                 {
                     break;
                 }
-                if (bb_size(tmp2->byteArr) != 6)
+                if (tmp3->vt != DLMS_DATA_TYPE_OCTET_STRING || tmp3->byteArr == NULL ||
+                    bb_size(tmp3->byteArr) != 6)
                 {
                     ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
                     break;
@@ -6711,6 +6712,9 @@ int setCaptureObjects(dlmsSettings *settings, gxArray *objects, dlmsVARIANT *val
 #endif /*!(defined(DLMS_IGNORE_PROFILE_GENERIC) && defined(DLMS_IGNORE_CONPACT_DATA)) */
 
 #ifndef DLMS_IGNORE_PROFILE_GENERIC
+/** Set profile attributes. Reducing the FIFO capacity releases oldest owned
+ * rows immediately and keeps entriesInUse synchronized with the buffer.
+ */
 int cosem_setProfileGeneric(dlmsSettings *settings, gxProfileGeneric *object, unsigned char index, dlmsVARIANT *value)
 {
     int ret = 0;
@@ -6933,6 +6937,16 @@ int cosem_setProfileGeneric(dlmsSettings *settings, gxProfileGeneric *object, un
     else if (index == 8)
     {
         object->profileEntries = var_toInteger(value);
+        while (object->buffer.size > object->profileEntries)
+        {
+            if ((ret = arr_removeByIndex(&object->buffer, 0, (void **)&va)) != 0)
+            {
+                return ret;
+            }
+            va_clear(va);
+            gxfree(va);
+        }
+        object->entriesInUse = object->buffer.size;
     }
     else
     {

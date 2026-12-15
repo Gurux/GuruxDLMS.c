@@ -51,6 +51,84 @@
 #include "../include/gxaes.h"
 #include "../include/gxecdsa.h"
 
+#ifdef USE_COMPRESSION
+#define CIP_COMPRESSED 0x80U
+#define CIP_GENERAL_RESERVED 0x40U
+
+/* Keep the flag local to the packet. Never apply the codec to raw GMAC. */
+static int cip_compress(ciphering *settings, gxByteBuffer *input, unsigned char *sc)
+{
+    gxByteBuffer view;
+    unsigned char compressed = 0;
+    int ret;
+    if (input->size == 0 || input->position != 0)
+    {
+        return 0;
+    }
+    if (input->data == NULL || input->size > bb_getCapacity(input))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    ret = bb_attach(&view, input->data, input->size, input->size);
+    if (ret == 0)
+    {
+        ret = dlms_compress(settings, &view, &compressed);
+    }
+    if (ret != 0)
+    {
+        return ret;
+    }
+    if (view.data != input->data || view.position != 0 || view.size == 0 ||
+        (compressed ? view.size >= input->size : view.size != input->size))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (compressed)
+    {
+        input->size = view.size;
+        *sc |= CIP_COMPRESSED;
+    }
+    return 0;
+}
+
+static int cip_decompress(ciphering *settings, gxByteBuffer *data, uint32_t offset, uint32_t *size)
+{
+    gxByteBuffer view;
+    uint32_t capacity = bb_getCapacity(data);
+    int ret;
+    if (offset >= capacity || *size == 0)
+    {
+        return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
+    }
+    capacity -= offset;
+    if (capacity > 65535UL)
+    {
+        capacity = 65535UL;
+    }
+    if (*size > capacity)
+    {
+        return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
+    }
+    ret = bb_attach(&view, data->data + offset, *size, capacity);
+    if (ret == 0)
+    {
+        ret = dlms_decompress(settings, &view);
+    }
+    if (ret == 0)
+    {
+        if (view.data != data->data + offset || view.position != 0 || view.size == 0 || view.size > capacity)
+        {
+            return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
+        }
+        *size = view.size;
+    }
+    return ret;
+}
+#else
+#define CIP_COMPRESSED 0U
+#define CIP_GENERAL_RESERVED 0xC0U
+#endif
+
 #if defined(DLMS_DEBUG) || defined(DLMS_NOTIFY_AUTHENTICATION_ERROR)
 #include "../include/serverevents.h"
 #endif /*defined(DLMS_DEBUG) || defined(DLMS_NOTIFY_AUTHENTICATION_ERROR) */
@@ -502,6 +580,7 @@ int cip_prepareGeneralKey(gxGeneralCipheringKeys *keys,
     return DLMS_ERROR_CODE_INVALID_PARAMETER;
 }
 
+#if !defined(USE_GENERAL_CIPHERING_KEY_RESOLVER) && !defined(DLMS_IGNORE_GENERAL_CIPHERING)
 static int cip_resolveGeneralKey(gxGeneralCipheringKeys *keys,
                                  const gxGeneralCiphering *m, DLMS_SECURITY_SUITE suite,
                                  unsigned char encrypt, unsigned char *key, unsigned char keySize)
@@ -628,6 +707,7 @@ static int cip_resolveGeneralKey(gxGeneralCipheringKeys *keys,
 #endif
     return DLMS_ERROR_CODE_INVALID_PARAMETER;
 }
+#endif
 
 #if !defined(DLMS_IGNORE_GENERAL_SIGNING) && (defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2))
 #define GX_GENERAL_SIGNING
@@ -844,22 +924,28 @@ static int cip_generalKey(ciphering *settings, const gxGeneralCiphering *m,
 #endif
     if (m->keyInfoPresent && m->keyInfoChoice != 0)
     {
-        if (settings->generalCipheringKeyResolver == NULL)
+#ifdef USE_GENERAL_CIPHERING_KEY_RESOLVER
+        return dlms_resolveGeneralKey(settings, m, suite, encrypt, effective, size);
+#else
+#ifndef DLMS_IGNORE_GENERAL_CIPHERING_KEY_RESOLVER
+        if (settings->generalCipheringKeyResolver != NULL)
         {
-            if (m->keyInfoChoice == 1 && settings->generalCipheringKek != NULL &&
-                (settings->generalCipheringKeys == NULL || settings->generalCipheringKeys->kek == NULL))
-            {
-                gxGeneralCipheringKeys temporary;
-                cip_initGeneralKeys(&temporary);
-                memcpy(temporary.localSystemTitle, encrypt ? m->originatorSystemTitle : m->recipientSystemTitle, 8);
-                memcpy(temporary.peerSystemTitle, encrypt ? m->recipientSystemTitle : m->originatorSystemTitle, 8);
-                temporary.kek = settings->generalCipheringKek;
-                return cip_resolveGeneralKey(&temporary, m, suite, encrypt, effective, size);
-            }
-            return cip_resolveGeneralKey(settings->generalCipheringKeys, m, suite, encrypt, effective, size);
+            return settings->generalCipheringKeyResolver(settings->generalCipheringKeyContext,
+                                                         m, suite, encrypt, effective, size);
         }
-        return settings->generalCipheringKeyResolver(settings->generalCipheringKeyContext,
-                                                     m, suite, encrypt, effective, size);
+#endif
+        if (m->keyInfoChoice == 1 && settings->generalCipheringKek != NULL &&
+            (settings->generalCipheringKeys == NULL || settings->generalCipheringKeys->kek == NULL))
+        {
+            gxGeneralCipheringKeys temporary;
+            cip_initGeneralKeys(&temporary);
+            memcpy(temporary.localSystemTitle, encrypt ? m->originatorSystemTitle : m->recipientSystemTitle, 8);
+            memcpy(temporary.peerSystemTitle, encrypt ? m->recipientSystemTitle : m->originatorSystemTitle, 8);
+            temporary.kek = settings->generalCipheringKek;
+            return cip_resolveGeneralKey(&temporary, m, suite, encrypt, effective, size);
+        }
+        return cip_resolveGeneralKey(settings->generalCipheringKeys, m, suite, encrypt, effective, size);
+#endif
     }
     if (m->keyInfoPresent)
     {
@@ -1016,11 +1102,7 @@ static int cip_generalCtr(DLMS_AES aes, unsigned char *key,
 #ifndef DLMS_IGNORE_GENERAL_CIPHERING
 int cip_encryptGeneral(ciphering *settings, const gxGeneralCiphering *m,
                        DLMS_SECURITY security, uint32_t frameCounter,
-#ifndef DLMS_IGNORE_MALLOC
-                       gxByteBuffer *key,
-#else
-                       unsigned char *key,
-#endif
+                       gxCipherKey *key,
                        gxByteBuffer *input)
 {
     unsigned char headerData[640], effective[32] = {0}, roundKeys[240], tag[12];
@@ -1052,7 +1134,14 @@ int cip_encryptGeneral(ciphering *settings, const gxGeneralCiphering *m,
     {
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
-    sc = (unsigned char)(security | settings->suite);
+    sc = (unsigned char)((unsigned char)security | (unsigned char)settings->suite);
+#ifdef USE_COMPRESSION
+    ret = cip_compress(settings, input, &sc);
+    if (ret != 0)
+    {
+        return ret;
+    }
+#endif
     keySize = settings->suite == DLMS_SECURITY_SUITE_V2 ? 32 : 16;
     aes = keySize == 32 ? DLMS_AES_256 : DLMS_AES_128;
 #ifndef DLMS_IGNORE_MALLOC
@@ -1148,7 +1237,7 @@ int cip_getGeneralCiphering(ciphering *settings, gxGeneralCiphering *metadata,
     }
     level = (DLMS_SECURITY)(sc & 0x30);
     receivedSuite = (DLMS_SECURITY_SUITE)(sc & 0x0F);
-    if ((sc & 0xC0) != 0 || receivedSuite > DLMS_SECURITY_SUITE_V2 ||
+    if ((sc & CIP_GENERAL_RESERVED) != 0 || receivedSuite > DLMS_SECURITY_SUITE_V2 ||
         level == DLMS_SECURITY_NONE ||
         (level != DLMS_SECURITY_ENCRYPTION && contentSize < 17) ||
         (settings->security != DLMS_SECURITY_NONE && receivedSuite != settings->suite))
@@ -1172,11 +1261,7 @@ int cip_getGeneralCiphering(ciphering *settings, gxGeneralCiphering *metadata,
 }
 
 int cip_decryptGeneral(ciphering *settings, gxGeneralCiphering *metadata,
-#ifndef DLMS_IGNORE_MALLOC
-                       gxByteBuffer *key,
-#else
-                       unsigned char *key,
-#endif
+                       gxCipherKey *key,
                        gxByteBuffer *data, DLMS_SECURITY *security,
                        DLMS_SECURITY_SUITE *suite, uint64_t *invocationCounter)
 {
@@ -1208,7 +1293,7 @@ int cip_decryptGeneral(ciphering *settings, gxGeneralCiphering *metadata,
     }
     level = (DLMS_SECURITY)(sc & 0x30);
     receivedSuite = (DLMS_SECURITY_SUITE)(sc & 0x0F);
-    if ((sc & 0xC0) != 0 || receivedSuite > DLMS_SECURITY_SUITE_V2 || level == DLMS_SECURITY_NONE ||
+    if ((sc & CIP_GENERAL_RESERVED) != 0 || receivedSuite > DLMS_SECURITY_SUITE_V2 || level == DLMS_SECURITY_NONE ||
         (settings->security != DLMS_SECURITY_NONE && receivedSuite != settings->suite))
     {
         return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
@@ -1262,6 +1347,15 @@ int cip_decryptGeneral(ciphering *settings, gxGeneralCiphering *metadata,
         if (ret == 0)
         {
             memmove(data->data + index, data->data + view.position, payloadSize);
+#ifdef USE_COMPRESSION
+            if ((sc & CIP_COMPRESSED) != 0)
+            {
+                ret = cip_decompress(settings, data, index, &payloadSize);
+            }
+#endif
+        }
+        if (ret == 0)
+        {
             data->size = index + payloadSize;
             data->position = index;
             if (metadata != NULL)
@@ -1300,11 +1394,7 @@ int cip_getGeneralCiphering(ciphering *settings, gxGeneralCiphering *metadata,
 
 int cip_encryptGeneral(ciphering *settings, const gxGeneralCiphering *metadata,
                        DLMS_SECURITY security, uint32_t frameCounter,
-#ifndef DLMS_IGNORE_MALLOC
-                       gxByteBuffer *key,
-#else
-                       unsigned char *key,
-#endif
+                       gxCipherKey *key,
                        gxByteBuffer *input)
 {
     (void)settings;
@@ -1317,11 +1407,7 @@ int cip_encryptGeneral(ciphering *settings, const gxGeneralCiphering *metadata,
 }
 
 int cip_decryptGeneral(ciphering *settings, gxGeneralCiphering *metadata,
-#ifndef DLMS_IGNORE_MALLOC
-                       gxByteBuffer *key,
-#else
-                       unsigned char *key,
-#endif
+                       gxCipherKey *key,
                        gxByteBuffer *data, DLMS_SECURITY *security,
                        DLMS_SECURITY_SUITE *suite, uint64_t *invocationCounter)
 {
@@ -1455,13 +1541,12 @@ static unsigned char cip_signedServiceTag(unsigned char service, unsigned char d
 /* Table 46 inner GCM service: no general-ciphering metadata in its AAD.
  * Check the tag before in-place decryption and keep AES scratch call-local. */
 static int cip_signedGcm(ciphering *settings, unsigned char dedicated, unsigned char encrypt,
-                         const unsigned char *title, uint32_t counter, unsigned char *payload,
+                         unsigned char sc, const unsigned char *title, uint32_t counter, unsigned char *payload,
                          uint16_t size, unsigned char *tag)
 {
     DLMS_AES aes = settings->suite == DLMS_SECURITY_SUITE_V2 ? DLMS_AES_256 : DLMS_AES_128;
     unsigned char check[12], diff = 0, pos;
     unsigned char *aesKey;
-    unsigned char sc = (unsigned char)(settings->security | settings->suite);
     int ret = 0;
 #ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
     unsigned char roundKeys[240];
@@ -1536,7 +1621,7 @@ int cip_signGeneral(ciphering *settings, const unsigned char *peer, const unsign
     gxGeneralCipheringKeys *keys;
     gxByteBuffer header, inner, length, preimage, signature;
     unsigned char headerRaw[30], innerRaw[9], lengthRaw[3];
-    unsigned char tag, tagSize, signatureSize;
+    unsigned char tag, tagSize, signatureSize, sc;
     uint16_t plainSize;
     uint32_t contentSize, total, signatureOffset;
     if (ret != 0)
@@ -1570,13 +1655,24 @@ int cip_signGeneral(ciphering *settings, const unsigned char *peer, const unsign
     {
         return ret;
     }
+    sc = (unsigned char)((unsigned char)settings->security | (unsigned char)settings->suite);
+#ifdef USE_COMPRESSION
+    if (settings->security != DLMS_SECURITY_NONE)
+    {
+        ret = cip_compress(settings, data, &sc);
+        if (ret != 0)
+        {
+            return ret;
+        }
+    }
+#endif
     plainSize = (uint16_t)data->size;
     tagSize = (settings->security & DLMS_SECURITY_AUTHENTICATION) != 0 ? 12 : 0;
     signatureSize = settings->suite == DLMS_SECURITY_SUITE_V1 ? 64 : 96;
     if (settings->security != DLMS_SECURITY_NONE &&
         ((ret = bb_setUInt8(&inner, tag)) != 0 ||
          (ret = hlp_setObjectCount(5UL + plainSize + tagSize, &inner)) != 0 ||
-         (ret = bb_setUInt8(&inner, (unsigned char)(settings->security | settings->suite))) != 0 ||
+         (ret = bb_setUInt8(&inner, sc)) != 0 ||
          (ret = bb_setUInt32(&inner, settings->invocationCounter)) != 0))
     {
         return ret;
@@ -1601,7 +1697,7 @@ int cip_signGeneral(ciphering *settings, const unsigned char *peer, const unsign
     if (inner.size != 0)
     {
         unsigned char *payload = data->data + header.size + inner.size;
-        ret = cip_signedGcm(settings, dedicated, 1, keys->localSystemTitle,
+        ret = cip_signedGcm(settings, dedicated, 1, sc, keys->localSystemTitle,
                             settings->invocationCounter, payload, plainSize, payload + plainSize);
     }
     if (ret == 0)
@@ -1699,7 +1795,7 @@ int cip_openGeneralSigning(ciphering *settings, const unsigned char *peer, unsig
     {
         if (bb_getUInt8(&body, &cmd) != 0 || cip_generalCount(&body, &cipherSize) != 0 ||
             cipherSize != bb_available(&body) || bb_getUInt8(&body, &sc) != 0 ||
-            sc != (unsigned char)(settings->security | settings->suite) || bb_getUInt32(&body, &ic) != 0)
+            (sc & ~CIP_COMPRESSED) != (unsigned char)((unsigned char)settings->security | (unsigned char)settings->suite) || bb_getUInt32(&body, &ic) != 0)
         {
             return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
         }
@@ -1712,11 +1808,23 @@ int cip_openGeneralSigning(ciphering *settings, const unsigned char *peer, unsig
         }
         plainSize = (uint16_t)(bb_available(&body) - tagSize);
         payload = body.data + body.position;
-        ret = cip_signedGcm(settings, allowedDedicated, 0, peer, ic, payload, plainSize, payload + plainSize);
+        ret = cip_signedGcm(settings, allowedDedicated, 0, sc, peer, ic, payload, plainSize, payload + plainSize);
         if (ret != 0)
         {
             return ret;
         }
+#ifdef USE_COMPRESSION
+        if ((sc & CIP_COMPRESSED) != 0)
+        {
+            uint32_t size = plainSize;
+            ret = cip_decompress(settings, data, (uint32_t)(payload - data->data), &size);
+            if (ret != 0)
+            {
+                return ret;
+            }
+            plainSize = (uint16_t)size;
+        }
+#endif
     }
     sc = cip_signedServiceTag(payload[0], allowedDedicated);
     if (sc == DLMS_COMMAND_NONE || (settings->security != DLMS_SECURITY_NONE && sc != cmd))
@@ -1748,8 +1856,10 @@ void cip_init(ciphering *target)
     target->generalCiphering = NULL;
     target->generalCipheringKeys = NULL;
     target->generalCipheringKek = NULL;
+#if !defined(USE_GENERAL_CIPHERING_KEY_RESOLVER) && !defined(DLMS_IGNORE_GENERAL_CIPHERING_KEY_RESOLVER)
     target->generalCipheringKeyResolver = NULL;
     target->generalCipheringKeyContext = NULL;
+#endif
     target->invocationCounter = 0;
     target->suite = DLMS_SECURITY_SUITE_V0;
     target->security = DLMS_SECURITY_NONE;
@@ -1784,8 +1894,10 @@ void cip_clear(ciphering *target)
     target->generalCiphering = NULL;
     target->generalCipheringKeys = NULL;
     target->generalCipheringKek = NULL;
+#if !defined(USE_GENERAL_CIPHERING_KEY_RESOLVER) && !defined(DLMS_IGNORE_GENERAL_CIPHERING_KEY_RESOLVER)
     target->generalCipheringKeyResolver = NULL;
     target->generalCipheringKeyContext = NULL;
+#endif
     target->invocationCounter = 1;
     target->security = DLMS_SECURITY_NONE;
     target->encrypt = 0;
@@ -1887,7 +1999,16 @@ int cip_crypt(
 #endif /*DLMS_USE_AES_HARDWARE_SECURITY_MODULE */
 #endif /*GX_DLMS_MICROCONTROLLER */
     int ret = 0;
+    unsigned char control = (unsigned char)(GET_TAG(settings));
     DLMS_AES aes = settings->suite == DLMS_SECURITY_SUITE_V2 ? DLMS_AES_256 : DLMS_AES_128;
+#ifdef USE_COMPRESSION
+    if (encrypt && type == DLMS_COUNT_TYPE_PACKET &&
+        tag != DLMS_COMMAND_GLO_INITIATE_REQUEST && tag != DLMS_COMMAND_GLO_INITIATE_RESPONSE &&
+        tag != DLMS_COMMAND_DED_INITIATE_REQUEST && tag != DLMS_COMMAND_DED_INITIATE_RESPONSE)
+    {
+        ret = cip_compress(settings, input, &control);
+    }
+#endif
     if (ret == 0)
     {
         switch (security)
@@ -1910,7 +2031,7 @@ int cip_crypt(
 #else
                                    settings->authenticationKey.data,
 #endif /*DLMS_IGNORE_MALLOC */
-                                   tag, input, input,
+                                   (control & CIP_COMPRESSED) != 0 ? control : tag, input, input,
 #ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
                                    gx_roundKeys
 #else
@@ -2018,7 +2139,7 @@ int cip_crypt(
 #else
                         settings->authenticationKey.data,
 #endif /*DLMS_IGNORE_MALLOC */
-                        GET_TAG(settings), input, input,
+                        control, input, input,
 #ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
                         gx_roundKeys
 #else
@@ -2057,7 +2178,7 @@ int cip_crypt(
                     hlp_setObjectCount(8, &nonse);
                     bb_set(&nonse, systemTitle, 8);
                 }
-                tag = (settings->broadcast ? 0x40 : 0) | settings->security | settings->suite;
+                tag = control;
                 if ((ret = hlp_setObjectCount(5 + input->size, &nonse)) == 0 &&
                     (ret = bb_setUInt8(&nonse, tag)) == 0 &&
                     (ret = bb_setUInt32(&nonse, frameCounter)) == 0 &&
@@ -2070,7 +2191,6 @@ int cip_crypt(
     return ret;
 }
 
-#ifndef DLMS_IGNORE_MALLOC
 int cip_encrypt(
     ciphering *settings,
     DLMS_SECURITY security,
@@ -2078,19 +2198,8 @@ int cip_encrypt(
     uint32_t frameCounter,
     unsigned char tag,
     const unsigned char *systemTitle,
-    gxByteBuffer *key,
+    gxCipherKey *key,
     gxByteBuffer *input)
-#else
-int cip_encrypt(
-    ciphering *settings,
-    DLMS_SECURITY security,
-    DLMS_COUNT_TYPE type,
-    uint32_t frameCounter,
-    unsigned char tag,
-    const unsigned char *systemTitle,
-    unsigned char *key,
-    gxByteBuffer *input)
-#endif /*DLMS_IGNORE_MALLOC */
 {
 #if !defined(DLMS_IGNORE_MALLOC)
     unsigned char keySize;
@@ -2160,25 +2269,14 @@ int cip_encrypt(
         1);
 }
 
-#ifndef DLMS_IGNORE_MALLOC
 int cip_decrypt(
     ciphering *settings,
     unsigned char *title,
-    gxByteBuffer *key,
+    gxCipherKey *key,
     gxByteBuffer *data,
     DLMS_SECURITY *security,
     DLMS_SECURITY_SUITE *suite,
     uint64_t *invocationCounter)
-#else
-int cip_decrypt(
-    ciphering *settings,
-    unsigned char *title,
-    unsigned char *key,
-    gxByteBuffer *data,
-    DLMS_SECURITY *security,
-    DLMS_SECURITY_SUITE *suite,
-    uint64_t *invocationCounter)
-#endif /*DLMS_IGNORE_MALLOC */
 {
 #ifdef GX_DLMS_MICROCONTROLLER
     static unsigned char systemTitle[8];
@@ -2310,6 +2408,12 @@ int cip_decrypt(
     {
         return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
     }
+#ifndef USE_COMPRESSION
+    if ((ch & 0x80) != 0)
+    {
+        return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
+    }
+#endif
     *security = (DLMS_SECURITY)(ch & 0x30);
     if (suite != NULL)
     {
@@ -2348,11 +2452,28 @@ int cip_decrypt(
         key,
         data,
         0);
+#ifdef USE_COMPRESSION
+    if (ret == 0 && (ch & CIP_COMPRESSED) != 0 && bb_available(data) == 0)
+    {
+        return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
+    }
+#endif
     if (ret == 0)
     {
         /*Remove ciphering part from the data. */
         ret = bb_move(data, data->position, index, bb_available(data));
         data->position = index;
+#ifdef USE_COMPRESSION
+        if (ret == 0 && (ch & CIP_COMPRESSED) != 0)
+        {
+            uint32_t size = bb_available(data);
+            ret = cip_decompress(settings, data, index, &size);
+            if (ret == 0)
+            {
+                data->size = index + size;
+            }
+        }
+#endif
     }
     return ret;
 }

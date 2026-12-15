@@ -261,3 +261,5 @@ GuruxDLMSClientExample/VS/.vs/
 /development/.vs
 /development/tests
 *.rej
+/development/regression
+/development/docs

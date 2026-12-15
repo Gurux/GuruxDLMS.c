@@ -3245,10 +3245,8 @@ int obj_getAttributeIndexToRead(gxObject *object, gxByteBuffer *ba)
     else if (object->objectType == DLMS_OBJECT_TYPE_EXTENDED_REGISTER)
     {
 #ifndef DLMS_IGNORE_EXTENDED_REGISTER
-        if (((gxExtendedRegister *)object)->unit != 0)
-        {
-            ret = bb_setUInt8(ba, 3);
-        }
+        /* Unit zero is valid. Read the scaler and unit before the value. */
+        ret = bb_setUInt8(ba, 3);
         if (ret == 0 && (ret = bb_setUInt8(ba, 2)) == 0 &&
             (ret = bb_setUInt8(ba, 4)) == 0 &&
             (ret = bb_setUInt8(ba, 5)) == 0)
@@ -3294,16 +3292,14 @@ int obj_getAttributeIndexToRead(gxObject *object, gxByteBuffer *ba)
                 }
                 else
                 {
+                    /* Read only attributes advertised as readable by the meter. */
+                    if (pos > object->access->attributeAccessModes.size) break;
                     ret = bb_getUInt8ByIndex(&object->access->attributeAccessModes, pos - 1, &ch);
-                    if (ret == 0 || ch != DLMS_ACCESS_MODE_NONE)
+                    if (ret != 0) break;
+                    if (ch == DLMS_ACCESS_MODE_READ || ch == DLMS_ACCESS_MODE_READ_WRITE ||
+                        ch == DLMS_ACCESS_MODE_AUTHENTICATED_READ || ch == DLMS_ACCESS_MODE_AUTHENTICATED_READ_WRITE)
                     {
-                        ret = bb_setUInt8(ba, pos);
-                    }
-                    else
-                    {
-#if !defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__))
-                        printf("Attribute access is denied.");
-#endif
+                        if ((ret = bb_setUInt8(ba, pos)) != 0) break;
                     }
                 }
             }

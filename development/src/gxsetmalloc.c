@@ -2868,13 +2868,37 @@ int cosem_setDisconnectControl(gxDisconnectControl *object, unsigned char index,
     return DLMS_ERROR_CODE_OK;
 }
 #endif /*DLMS_IGNORE_DISCONNECT_CONTROL */
+#if !defined(DLMS_IGNORE_LIMITER) || !defined(DLMS_IGNORE_ACCOUNT) || !defined(DLMS_IGNORE_CREDIT)
+static int setOptionalDateTime(gxtime *dest, dlmsVARIANT *value)
+{
+    int ret;
+    dlmsVARIANT parsed;
+    if (value->vt == DLMS_DATA_TYPE_NONE ||
+        (value->vt == DLMS_DATA_TYPE_OCTET_STRING && (!value->byteArr || !value->byteArr->size)))
+    {
+        time_clear(dest);
+        return 0;
+    }
+    if (value->vt == DLMS_DATA_TYPE_DATETIME && value->dateTime)
+    {
+        time_copy(dest, value->dateTime);
+        return 0;
+    }
+    if (value->vt != DLMS_DATA_TYPE_OCTET_STRING) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    var_init(&parsed);
+    ret = dlms_changeType2(value, DLMS_DATA_TYPE_DATETIME, &parsed);
+    if (!ret && parsed.dateTime) time_copy(dest, parsed.dateTime);
+    else if (!ret) ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+    var_clear(&parsed);
+    return ret;
+}
+#endif
 #ifndef DLMS_IGNORE_LIMITER
 int cosem_setLimiter(dlmsSettings *settings, gxLimiter *object, unsigned char index, dlmsVARIANT *value)
 {
     DLMS_OBJECT_TYPE ot;
     int ret = DLMS_ERROR_CODE_OK, pos;
     dlmsVARIANT *tmp, *tmp3;
-    dlmsVARIANT tmp2;
     if (index == 2)
     {
         if (value->vt != DLMS_DATA_TYPE_STRUCTURE)
@@ -2963,18 +2987,8 @@ int cosem_setLimiter(dlmsSettings *settings, gxLimiter *object, unsigned char in
         {
             return ret;
         }
-        ret = var_init(&tmp2);
-        if (ret != DLMS_ERROR_CODE_OK)
-        {
-            return ret;
-        }
-        ret = dlms_changeType2(tmp, DLMS_DATA_TYPE_DATETIME, &tmp2);
-        if (ret != DLMS_ERROR_CODE_OK)
-        {
-            return ret;
-        }
-        time_copy(&object->emergencyProfile.activationTime, tmp2.dateTime);
-        var_clear(&tmp2);
+        ret = setOptionalDateTime(&object->emergencyProfile.activationTime, tmp);
+        if (ret != 0) return ret;
         ret = va_getByIndex(value->Arr, 2, &tmp);
         if (ret != DLMS_ERROR_CODE_OK)
         {
@@ -3325,6 +3339,13 @@ int cosem_setPppSetup(dlmsSettings *settings, gxPppSetup *object, unsigned char 
     if (index == 2)
     {
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
+        if (value->vt != DLMS_DATA_TYPE_OCTET_STRING || value->byteArr == NULL ||
+            (value->byteArr->size && value->byteArr->size != 6)) return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        if (value->byteArr->size == 0 || !memcmp(value->byteArr->data, "\0\0\0\0\0\0", 6))
+        {
+            object->phy = NULL;
+            return 0;
+        }
         if ((ret = oa_findByLN(&settings->objects, DLMS_OBJECT_TYPE_NONE, value->byteArr->data, &object->phy)) != 0)
         {
             return ret;
@@ -3670,6 +3691,12 @@ int cosem_setRegisterMonitor(dlmsSettings *settings, gxRegisterMonitor *object, 
             return ret;
         }
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
+        if (type == DLMS_OBJECT_TYPE_NONE)
+        {
+            object->monitoredValue.target = NULL;
+            object->monitoredValue.attributeIndex = 0;
+            return 0;
+        }
         if ((ret = oa_findByLN(&settings->objects, type, tmp->byteArr->data, &object->monitoredValue.target)) != 0)
         {
             return ret;
@@ -6214,7 +6241,6 @@ int cosem_setCharge(dlmsSettings *settings, gxCharge *object, unsigned char inde
 int cosem_setCredit(gxCredit *object, unsigned char index, dlmsVARIANT *value)
 {
     int ret = 0;
-    dlmsVARIANT tmp;
     if (index == 2)
     {
         object->currentCreditAmount = var_toInteger(value);
@@ -6253,13 +6279,7 @@ int cosem_setCredit(gxCredit *object, unsigned char index, dlmsVARIANT *value)
     }
     else if (index == 11)
     {
-        var_init(&tmp);
-        ret = dlms_changeType(value->byteArr, DLMS_DATA_TYPE_DATETIME, &tmp);
-        if (ret == 0)
-        {
-            time_copy(&object->period, tmp.dateTime);
-        }
-        var_clear(&tmp);
+        ret = setOptionalDateTime(&object->period, value);
     }
     else
     {
@@ -6274,7 +6294,6 @@ int cosem_setAccount(gxAccount *object, unsigned char index, dlmsVARIANT *value)
     int ret = 0, pos;
     unsigned char *ba;
     dlmsVARIANT *it;
-    dlmsVARIANT tmp;
     dlmsVARIANT *tmp2;
     gxCreditChargeConfiguration *ccc;
     gxTokenGatewayConfiguration *gwc;
@@ -6459,25 +6478,9 @@ int cosem_setAccount(gxAccount *object, unsigned char index, dlmsVARIANT *value)
             gxfree(gwc);
         }
     }
-    else if (index == 13)
+    else if (index == 13 || index == 14)
     {
-        var_init(&tmp);
-        ret = dlms_changeType(value->byteArr, DLMS_DATA_TYPE_DATETIME, &tmp);
-        if (ret == 0)
-        {
-            time_copy(&object->accountActivationTime, tmp.dateTime);
-        }
-        var_clear(&tmp);
-    }
-    else if (index == 14)
-    {
-        var_init(&tmp);
-        ret = dlms_changeType(value->byteArr, DLMS_DATA_TYPE_DATETIME, &tmp);
-        if (ret == 0)
-        {
-            time_copy(&object->accountClosureTime, tmp.dateTime);
-        }
-        var_clear(&tmp);
+        ret = setOptionalDateTime(index == 13 ? &object->accountActivationTime : &object->accountClosureTime, value);
     }
     else if (index == 15)
     {
@@ -7481,6 +7484,12 @@ int cosem_setParameterMonitor(dlmsSettings *settings, gxParameterMonitor *object
                         return DLMS_ERROR_CODE_INVALID_PARAMETER;
                     }
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
+                    if (type == DLMS_OBJECT_TYPE_NONE)
+                    {
+                        object->changedParameter.attributeIndex = 0;
+                        var_clear(&object->changedParameter.value);
+                        return 0;
+                    }
                     if ((ret = oa_findByLN(&settings->objects, type, tmp3->byteArr->data,
                                            &object->changedParameter.target)) != 0)
                     {
@@ -8676,6 +8685,23 @@ int cosem_setLteMonitoring(dlmsSettings *settings, gxLteMonitoring *object, unsi
     int ret = 0;
     dlmsVARIANT *it;
     (void)settings;
+    if (index == 2 && object->base.version == 0)
+    {
+        dlmsVARIANT *fields[5];
+        unsigned char pos;
+        if (value->vt != DLMS_DATA_TYPE_STRUCTURE || !value->Arr || value->Arr->size != 5)
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        for (pos = 0; pos != 5; ++pos)
+        {
+            if ((ret = va_getByIndex(value->Arr, pos, &fields[pos])) != 0) return ret;
+        }
+        object->networkParameters.t3402 = var_toInteger(fields[0]);
+        object->networkParameters.t3412 = var_toInteger(fields[1]);
+        object->qualityOfService.signalQuality = var_toInteger(fields[2]);
+        object->qualityOfService.signalLevel = var_toInteger(fields[3]);
+        object->networkParameters.qRxlevMin = var_toInteger(fields[4]);
+        return 0;
+    }
     if (index == 2)
     {
         if (value->vt == DLMS_DATA_TYPE_STRUCTURE)

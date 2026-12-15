@@ -106,6 +106,16 @@ extern "C"
     */
     int gx509Certificate_validate(gx509Certificate *cert, uint32_t time);
 
+    /**
+     * Read the BasicConstraints cA flag without performing trust validation.
+     * @param encoded Borrowed X.509 v3 DER buffer starting at offset zero.
+     * Its size and position are preserved.
+     * @param ca Caller-owned output byte. One for cA TRUE, zero if absent or false.
+     * @return Zero on success, DLMS_ERROR_CODE_INVALID_PARAMETER on parsing errors.
+     * Synchronous, reentrant, no allocations or I/O. Use outside interrupts.
+     */
+    int gx509Certificate_getBasicConstraints(gxByteBuffer *encoded, unsigned char *ca);
+
     /* Verify a DER certificate signature using an explicitly trusted issuer key.
        Verifies the encoded TBSCertificate and matching ECDSA/SHA algorithm.
        Does not perform chain building, validity-time or key-usage policy checks.

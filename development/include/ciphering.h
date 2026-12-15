@@ -115,12 +115,15 @@ extern "C"
                               gxGeneralCiphering *metadata, DLMS_SECURITY_SUITE suite,
                               unsigned char mode, unsigned char agreement, gxByteBuffer *wrappedKey);
 
+#if !defined(USE_GENERAL_CIPHERING_KEY_RESOLVER) && !defined(DLMS_IGNORE_GENERAL_CIPHERING_KEY_RESOLVER)
     /* Optional custom resolution override. Native resolution is used when NULL. Return
        an error unless all checks succeed; keySize is 16 (suites 0/1) or 32 (2).
        The temporary effective key is erased after use. */
     typedef int (*gxGeneralCipheringKeyResolver)(void *context,
                                                  const gxGeneralCiphering *metadata, DLMS_SECURITY_SUITE suite,
                                                  unsigned char encrypt, unsigned char *key, unsigned char keySize);
+
+#endif
 
     typedef struct
     {
@@ -130,8 +133,10 @@ extern "C"
         gxGeneralCiphering *generalCiphering;
         gxGeneralCipheringKeys *generalCipheringKeys;
         gxByteBuffer *generalCipheringKek;
+#if !defined(USE_GENERAL_CIPHERING_KEY_RESOLVER) && !defined(DLMS_IGNORE_GENERAL_CIPHERING_KEY_RESOLVER)
         gxGeneralCipheringKeyResolver generalCipheringKeyResolver;
         void *generalCipheringKeyContext;
+#endif
         /* Used security.*/
         DLMS_SECURITY security;
 
@@ -203,6 +208,56 @@ extern "C"
         unsigned char generalSigning;
     } ciphering;
 
+#ifdef USE_COMPRESSION
+    /**
+     * Define USE_COMPRESSION to link both application codec functions.
+     * Called synchronously before service PDU protection. Agree on the codec
+     * and limits with the peer. Neither function may reenter the session.
+     * @param settings Borrowed session cipher, valid during this call.
+     * @param data Borrowed attached view at position zero. Encode in place,
+     * keep position zero and set size to the nonzero encoded length. Do not
+     * reattach, free or retain storage. Leave bytes and size intact to skip.
+     * @param compressed Initially zero. Set to one only for a smaller encoding.
+     * @return Zero for success or skip, otherwise a DLMS error. Discard failed PDUs.
+     */
+    extern int dlms_compress(ciphering *settings, gxByteBuffer *data, unsigned char *compressed);
+
+    /**
+     * Expand a flagged PDU synchronously after protection checks.
+     * @param settings Borrowed session cipher, valid during this call.
+     * @param data Borrowed attached view at position zero. Validate untrusted
+     * input, including encryption-only PDUs. Write in place within bb_getCapacity
+     * and negotiated limits. Set size to the nonzero decoded length and leave
+     * position zero. Do not reattach, free or retain storage.
+     * @return Zero on success or a DLMS error. Discard failed PDUs.
+     */
+    extern int dlms_decompress(ciphering *settings, gxByteBuffer *data);
+#endif
+
+#if defined(USE_GENERAL_CIPHERING_KEY_RESOLVER) && defined(DLMS_IGNORE_GENERAL_CIPHERING_KEY_RESOLVER)
+#error Conflicting general ciphering key resolver options
+#endif
+#if defined(USE_GENERAL_CIPHERING_KEY_RESOLVER) && !defined(DLMS_IGNORE_GENERAL_CIPHERING)
+    /**
+     * Define USE_GENERAL_CIPHERING_KEY_RESOLVER for this application function
+     * or DLMS_IGNORE_GENERAL_CIPHERING_KEY_RESOLVER for native resolution only.
+     * Both options remove the two callback fields. Rebuild all consumers with
+     * identical flags. With neither flag the legacy callback remains available.
+     * @param settings Borrowed cipher. Do not reenter this session.
+     * @param metadata Borrowed wrapped or agreed key information. Validate
+     * peer identity and key material before accepting untrusted metadata.
+     * @param suite Requested security suite.
+     * @param encrypt Nonzero for sending, zero for receiving.
+     * @param key Write exactly keySize bytes on success. The library wipes the
+     * temporary buffer. Do not retain any pointers after this synchronous call.
+     * @param keySize Key length in bytes, 16 for suites 0/1 or 32 for suite 2.
+     * @return Zero on success or a DLMS error. No automatic fallback on error.
+     */
+    extern int dlms_resolveGeneralKey(ciphering *settings, const gxGeneralCiphering *metadata,
+                                      DLMS_SECURITY_SUITE suite, unsigned char encrypt,
+                                      unsigned char *key, unsigned char keySize);
+#endif
+
     /**
      * Check the configured signing suite, trusted title bindings and key shape.
      * @param settings Initialized, session-owned cipher context.
@@ -245,10 +300,27 @@ extern "C"
 
     void cip_init(ciphering *target);
     void cip_clear(ciphering *target);
-    /**
-    * Encrypt data.
-    */
+    /** Cipher key storage. Static builds borrow raw key bytes and heap builds
+     * borrow a byte buffer. The security suite determines the key length. */
 #ifndef DLMS_IGNORE_MALLOC
+    typedef gxByteBuffer gxCipherKey;
+#else
+    typedef unsigned char gxCipherKey;
+#endif
+
+    /**
+     * Encrypt data. With USE_COMPRESSION the configured handler may shrink a
+     * service PDU before protection. Initiate packets and raw GMAC bypass it.
+     * @param settings Initialized session cipher and application codec, if enabled.
+     * @param security Protection level.
+     * @param type Packet, data or tag output mode.
+     * @param frameCounter Invocation counter for this operation.
+     * @param tag Outer command for packets or security control for GMAC.
+     * @param systemTitle Eight-byte sender title.
+     * @param key Borrowed cipher key for the configured suite.
+     * @param input In-place PDU starting at zero. Reserve room for protection.
+     * @return Zero on success or a DLMS or codec error. Discard input on failure.
+    */
     int cip_encrypt(
         ciphering *settings,
         DLMS_SECURITY security,
@@ -256,42 +328,29 @@ extern "C"
         uint32_t frameCounter,
         unsigned char tag,
         const unsigned char *systemTitle,
-        gxByteBuffer *key,
+        gxCipherKey *key,
         gxByteBuffer *input);
-#else
-int cip_encrypt(
-    ciphering *settings,
-    DLMS_SECURITY security,
-    DLMS_COUNT_TYPE type,
-    uint32_t frameCounter,
-    unsigned char tag,
-    const unsigned char *systemTitle,
-    unsigned char *key,
-    gxByteBuffer *input);
-#endif /*DLMS_IGNORE_MALLOC */
 
     /**
-    * Decrypt data.
+     * Decrypt data and expand compressed service PDUs after protection checks.
+     * @param settings Initialized session cipher and application codec, if enabled.
+     * @param title Expected eight-byte sender title.
+     * @param key Borrowed cipher key for the configured suite.
+     * @param data In-place packet. Reserve capacity for the expanded PDU.
+     * @param security Receives the security level.
+     * @param suite Optional received suite.
+     * @param invocationCounter Optional received invocation counter.
+     * @return Zero on success or a DLMS or codec error. Discard all outputs
+     * on failure. Compressed input requires USE_COMPRESSION.
     */
-#ifndef DLMS_IGNORE_MALLOC
     int cip_decrypt(
         ciphering *settings,
         unsigned char *title,
-        gxByteBuffer *key,
+        gxCipherKey *key,
         gxByteBuffer *data,
         DLMS_SECURITY *security,
         DLMS_SECURITY_SUITE *suite,
         uint64_t *invocationCounter);
-#else
-int cip_decrypt(
-    ciphering *settings,
-    unsigned char *title,
-    unsigned char *key,
-    gxByteBuffer *data,
-    DLMS_SECURITY *security,
-    DLMS_SECURITY_SUITE *suite,
-    uint64_t *invocationCounter);
-#endif /*DLMS_IGNORE_MALLOC */
 
     /* General-ciphering (0xDD). Decryption publishes metadata only after tag
        verification. The caller validates recipient/originator and replay policy. */
@@ -315,18 +374,10 @@ int cip_decrypt(
                                 DLMS_SECURITY_SUITE *suite, uint64_t *invocationCounter);
     int cip_encryptGeneral(ciphering *settings, const gxGeneralCiphering *metadata,
                            DLMS_SECURITY security, uint32_t frameCounter,
-#ifndef DLMS_IGNORE_MALLOC
-                           gxByteBuffer *key,
-#else
-                       unsigned char *key,
-#endif
+                           gxCipherKey *key,
                            gxByteBuffer *input);
     int cip_decryptGeneral(ciphering *settings, gxGeneralCiphering *metadata,
-#ifndef DLMS_IGNORE_MALLOC
-                           gxByteBuffer *key,
-#else
-                       unsigned char *key,
-#endif
+                           gxCipherKey *key,
                            gxByteBuffer *data, DLMS_SECURITY *security,
                            DLMS_SECURITY_SUITE *suite, uint64_t *invocationCounter);
 

@@ -184,6 +184,152 @@ static int gx509_derScalar(const unsigned char **p, const unsigned char *end, un
     return 0;
 }
 
+/* Parse the DER inside extnValue, never the outer critical flag. */
+static int gx509_basic_constraints(const gx509Der *octets, unsigned char *ca)
+{
+    const unsigned char *p = octets->value;
+    gx509Der seq, field;
+    if (gx509_derRead(&p, octets->end, &seq) || (p != octets->end) || (seq.tag != 0x30))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    p = seq.value;
+    if (p == seq.end)
+    {
+        /* cA DEFAULT FALSE is omitted in DER. */
+        *ca = 0;
+        return 0;
+    }
+    if (gx509_derRead(&p, seq.end, &field) || (field.tag != 1) ||
+        ((field.end - field.value) != 1) || (field.value[0] != 0xff))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (p != seq.end)
+    {
+        /* Optional non-negative pathLenConstraint. */
+        if (gx509_derRead(&p, seq.end, &field) || (field.tag != 2) ||
+            (field.value == field.end) || ((field.value[0] & 128) != 0) ||
+            (((field.end - field.value) > 1) && (field.value[0] == 0) && ((field.value[1] & 128) == 0)) ||
+            (p != seq.end))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+    }
+    *ca = 1;
+    return 0;
+}
+
+static int gx509_read_extensions(const gx509Der *extensions, unsigned char *ca)
+{
+    static const unsigned char basicConstraints[] = {0x55, 0x1d, 0x13};
+    const unsigned char *p = extensions->value;
+    const unsigned char *fields;
+    gx509Der list, extension, oid, value;
+    unsigned char found = 0;
+    if (gx509_derRead(&p, extensions->end, &list) || (p != extensions->end) || (list.tag != 0x30))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    p = list.value;
+    while (p < list.end)
+    {
+        if (gx509_derRead(&p, list.end, &extension) || (extension.tag != 0x30))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        fields = extension.value;
+        if (gx509_derRead(&fields, extension.end, &oid) || (oid.tag != 6) ||
+            gx509_derRead(&fields, extension.end, &value))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        if (value.tag == 1)
+        {
+            if (((value.end - value.value) != 1) || (value.value[0] != 0xff) ||
+                gx509_derRead(&fields, extension.end, &value))
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+        }
+        if ((value.tag != 4) || (fields != extension.end))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        if (((oid.end - oid.value) == sizeof(basicConstraints)) &&
+            (memcmp(oid.value, basicConstraints, sizeof(basicConstraints)) == 0))
+        {
+            if (found || gx509_basic_constraints(&value, ca))
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            found = 1;
+        }
+    }
+    return 0;
+}
+
+int gx509Certificate_getBasicConstraints(gxByteBuffer *encoded, unsigned char *ca)
+{
+    const unsigned char *p, *end;
+    gx509Der certificate, tbs, field;
+    unsigned char result = 0;
+    unsigned int index;
+    if (ca == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    *ca = 0;
+    if ((encoded == NULL) || (encoded->data == NULL) || (encoded->size == 0) ||
+        (encoded->size > bb_getCapacity(encoded)))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    p = encoded->data;
+    end = p + encoded->size;
+    if (gx509_derRead(&p, end, &certificate) || (certificate.tag != 0x30) || (p != end))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    p = certificate.value;
+    if (gx509_derRead(&p, certificate.end, &tbs) || (tbs.tag != 0x30) ||
+        gx509_derRead(&p, certificate.end, &field) || (field.tag != 0x30) ||
+        gx509_derRead(&p, certificate.end, &field) || (field.tag != 3) || (p != certificate.end))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    p = tbs.value;
+    /* Version, serial, signature, issuer, validity, subject and public key. */
+    for (index = 0; index != 7; ++index)
+    {
+        if (gx509_derRead(&p, tbs.end, &field) ||
+            (field.tag != (index == 0 ? 0xa0 : (index == 1 ? 2 : 0x30))))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+    }
+    while (p < tbs.end)
+    {
+        if (gx509_derRead(&p, tbs.end, &field))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        if (field.tag == 0xa3)
+        {
+            if ((p != tbs.end) || gx509_read_extensions(&field, &result))
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            *ca = result;
+        }
+        else if ((field.tag != 0x81) && (field.tag != 0x82))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+    }
+    return 0;
+}
+
 int gx509Certificate_isCertified(gxByteBuffer *encoded, gxPublicKey *issuer)
 {
     const unsigned char *p, *end, *fields;

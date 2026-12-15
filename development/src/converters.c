@@ -4250,7 +4250,7 @@ static int obj_MeasurementDataMonitoringToString(gxMeasurementDataMonitoring *ob
         e.value.byteArr = &wire;
         var_init(&value);
         di_init(&info);
-        if ((ret = cosem_getMeasurementDataMonitoring(&e)) == 0)
+        if ((ret = cosem_getMeasurementDataMonitoring(&e)) == 0 && index != 2)
         {
             ret = dlms_getData(&wire, &info, &value);
         }
@@ -4268,7 +4268,16 @@ static int obj_MeasurementDataMonitoringToString(gxMeasurementDataMonitoring *ob
         }
         if (ret == 0)
         {
-            ret = var_toString(&value, &text);
+            /* The waveform is a compact array. Keep its A-XDR type and contents. */
+            if (index == 2)
+            {
+                char *hex = bb_toHexString(&wire);
+                ret = hex == NULL ? DLMS_ERROR_CODE_OUTOFMEMORY : bb_attachString(&text, hex);
+            }
+            else
+            {
+                ret = var_toString(&value, &text);
+            }
         }
         if (ret == 0)
         {
@@ -6250,6 +6259,22 @@ int obj_toString(gxObject *object, char **buff)
     int ret = 0;
     switch (object->objectType)
     {
+#ifndef DLMS_IGNORE_IEC_61334_4_32_LLC_SETUP
+    case DLMS_OBJECT_TYPE_IEC_61334_4_32_LLC_SETUP:
+    {
+        gxByteBuffer text;
+        BYTE_BUFFER_INIT(&text);
+        if ((ret = bb_addString(&text, "Index: 2 Value: ")) == 0 &&
+            (ret = bb_addIntAsString(&text, ((gxIec61334432LlcSetup *)object)->maxFrameLength)) == 0 &&
+            (ret = bb_addString(&text, "\n")) == 0)
+        {
+            *buff = bb_toString(&text);
+            if (*buff == NULL) ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+        bb_clear(&text);
+        break;
+    }
+#endif
 #ifndef DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION
     case DLMS_OBJECT_TYPE_COMMUNICATION_PORT_PROTECTION:
         ret = obj_CommunicationPortProtectionToString((gxCommunicationPortProtection *)object, buff);

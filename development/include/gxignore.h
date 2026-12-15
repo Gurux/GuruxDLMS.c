@@ -72,8 +72,8 @@ extern "C"
 #else
 #define GX_DLMS_GBT_CONFORMANCE DLMS_CONFORMANCE_GENERAL_BLOCK_TRANSFER
 #endif
-#define GX_DLMS_CONFORMANCE_MASK \
-    (~((DLMS_CONFORMANCE_ACCESS ^ GX_DLMS_ACCESS_CONFORMANCE) | \
+#define GX_DLMS_CONFORMANCE_MASK                                                                                       \
+    (~((DLMS_CONFORMANCE_ACCESS ^ GX_DLMS_ACCESS_CONFORMANCE) |                                                        \
        (DLMS_CONFORMANCE_GENERAL_BLOCK_TRANSFER ^ GX_DLMS_GBT_CONFORMANCE)))
 
     /* #define GX_DLMS_MICROCONTROLLER */
@@ -321,6 +321,8 @@ extern "C"
 
     /* #define DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION */
 
+    /** Define to enable compression support. */
+    /* #define USE_COMPRESSION */
 #ifdef ARDUINO
 /*/////////////////////////////////////////////////////////////////////////// */
 /*If Arduino is used. */

@@ -1,0 +1,9 @@
+BasedOnStyle: Microsoft
+IndentWidth: 4
+BreakBeforeBraces: Allman
+InsertBraces: true
+ColumnLimit: 120
+ReflowComments: false
+SortIncludes: Never
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false

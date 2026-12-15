@@ -352,7 +352,7 @@ static int dlms_encryptPdu(dlmsSettings *settings, DLMS_COMMAND encryptedCommand
 }
 #endif
 
-unsigned char dlms_getGloMessage(dlmsSettings *settings, DLMS_COMMAND command, DLMS_COMMAND encryptedCommand)
+static unsigned char dlms_getGloMessage(dlmsSettings *settings, DLMS_COMMAND command, DLMS_COMMAND encryptedCommand)
 {
     unsigned char cmd;
     unsigned gp = ((settings->negotiatedConformance & DLMS_CONFORMANCE_GENERAL_PROTECTION) != 0 &&
@@ -535,7 +535,7 @@ unsigned char dlms_getGloMessage(dlmsSettings *settings, DLMS_COMMAND command, D
 #endif /*DLMS_IGNORE_HIGH_GMAC */
 #endif /*DLMS_IGNORE_HIGH_GMAC */
 
-unsigned char dlms_getInvokeIDPriority(dlmsSettings *settings, unsigned char increase)
+static unsigned char dlms_getInvokeIDPriority(dlmsSettings *settings, unsigned char increase)
 {
     unsigned char value = 0;
     if (settings->priority == DLMS_PRIORITY_HIGH)
@@ -561,7 +561,7 @@ unsigned char dlms_getInvokeIDPriority(dlmsSettings *settings, unsigned char inc
  *            DLMS settings->
  * @return Invoke ID and priority.
  */
-int32_t dlms_getLongInvokeIDPriority(dlmsSettings *settings)
+static int32_t dlms_getLongInvokeIDPriority(dlmsSettings *settings)
 {
     int32_t value = 0;
     if (settings->priority == DLMS_PRIORITY_HIGH)
@@ -575,26 +575,6 @@ int32_t dlms_getLongInvokeIDPriority(dlmsSettings *settings)
     value |= (settings->longInvokeID & 0xFFFFFF);
     ++settings->longInvokeID;
     return value;
-}
-
-int dlms_getMaxPduSize(dlmsSettings *settings, gxByteBuffer *data, gxByteBuffer *bb)
-{
-    int offset = 0;
-    int size = data->size - data->position;
-    if (bb != NULL)
-    {
-        offset = bb->size;
-    }
-    if (size + offset > settings->maxPduSize)
-    {
-        size = settings->maxPduSize - offset;
-        size -= hlp_getObjectCountSizeInBytes(size);
-    }
-    else if (size + hlp_getObjectCountSizeInBytes(size) > settings->maxPduSize)
-    {
-        size = (size - hlp_getObjectCountSizeInBytes(size));
-    }
-    return size;
 }
 
 #if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
@@ -715,7 +695,7 @@ static int dlms_pushDataItem(variantArray *array, dlmsVARIANT *value)
     return va_push(array, value);
 }
 
-int getCount(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getCount(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     int ret;
     if ((ret = dlms_getDataCount(buff, &info->count)) != 0)
@@ -806,15 +786,6 @@ static int dlms_getArray(gxByteBuffer *buff, gxDataInfo *info,
     info->index = pos;
     return 0;
 }
-
-/* Keep the existing exported helper's signature for binary compatibility. */
-int getArray(gxByteBuffer *buff, gxDataInfo *info, uint16_t index, dlmsVARIANT *value)
-{
-    gxDataDecodeContext context;
-    dlms_initDataContext(&context);
-    (void)index;
-    return dlms_getArray(buff, info, value, &context);
-}
 #endif /*DLMS_IGNORE_MALLOC */
 
 /**
@@ -826,7 +797,7 @@ int getArray(gxByteBuffer *buff, gxDataInfo *info, uint16_t index, dlmsVARIANT *
  *            Data info.
  * Returns  parsed UInt32 value.
  */
-int getUInt32(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getUInt32(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     int ret;
     /* If there is not enough data available. */
@@ -855,7 +826,7 @@ int getUInt32(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
  *            Data info.
  * Returns  parsed Int32 value.
  */
-int getInt32(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getInt32(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     int ret;
     /* If there is not enough data available. */
@@ -972,7 +943,7 @@ static int dlms_getRemainingLength(gxByteBuffer *data, uint16_t *length)
  *            Data info.
  * Returns  parsed std::string value.
  */
-int getString(gxByteBuffer *buff, gxDataInfo *info, unsigned char knownType, dlmsVARIANT *value)
+static int getString(gxByteBuffer *buff, gxDataInfo *info, unsigned char knownType, dlmsVARIANT *value)
 {
     int ret = 0;
     uint16_t len = 0;
@@ -1039,7 +1010,7 @@ int getString(gxByteBuffer *buff, gxDataInfo *info, unsigned char knownType, dlm
  *            Data info.
  * Returns  parsed UTF std::string value.
  */
-int getUtfString(gxByteBuffer *buff, gxDataInfo *info, unsigned char knownType, dlmsVARIANT *value)
+static int getUtfString(gxByteBuffer *buff, gxDataInfo *info, unsigned char knownType, dlmsVARIANT *value)
 {
     int ret = 0;
     uint16_t len = 0;
@@ -1096,7 +1067,7 @@ int getUtfString(gxByteBuffer *buff, gxDataInfo *info, unsigned char knownType, 
  *            Data info.
  * Returns  parsed octet string value.
  */
-int getOctetString(gxByteBuffer *buff, gxDataInfo *info, unsigned char knownType, dlmsVARIANT *value)
+static int getOctetString(gxByteBuffer *buff, gxDataInfo *info, unsigned char knownType, dlmsVARIANT *value)
 {
     uint16_t len;
     int ret = 0;
@@ -1164,7 +1135,7 @@ int getOctetString(gxByteBuffer *buff, gxDataInfo *info, unsigned char knownType
  *            Data info.
  * Returns  parsed BCD value.
  */
-int getBcd(gxByteBuffer *buff, gxDataInfo *info, unsigned char knownType, dlmsVARIANT *value)
+static int getBcd(gxByteBuffer *buff, gxDataInfo *info, unsigned char knownType, dlmsVARIANT *value)
 {
 #ifndef DLMS_IGNORE_MALLOC
     unsigned char idHigh, idLow;
@@ -1265,7 +1236,7 @@ int getBcd(gxByteBuffer *buff, gxDataInfo *info, unsigned char knownType, dlmsVA
  *            Data info.
  * Returns  parsed UInt8 value.
  */
-int getUInt8(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getUInt8(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     int ret;
     /* If there is not enough data available. */
@@ -1294,7 +1265,7 @@ int getUInt8(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
  *            Data info.
  * Returns  parsed Int16 value.
  */
-int getInt16(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getInt16(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     int ret;
     /* If there is not enough data available. */
@@ -1323,7 +1294,7 @@ int getInt16(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
  *            Data info.
  * Returns  parsed Int8 value.
  */
-int getInt8(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getInt8(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     int ret;
     /* If there is not enough data available. */
@@ -1352,7 +1323,7 @@ int getInt8(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
  *            Data info.
  * Returns  parsed UInt16 value.
  */
-int getUInt16(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getUInt16(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     int ret;
     /* If there is not enough data available. */
@@ -1381,7 +1352,7 @@ int getUInt16(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
  *            Data info.
  * Returns  parsed Int64 value.
  */
-int getInt64(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getInt64(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     int ret;
     /* If there is not enough data available. */
@@ -1410,7 +1381,7 @@ int getInt64(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
  *            Data info.
  * Returns  parsed UInt64 value.
  */
-int getUInt64(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getUInt64(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     int ret;
     /* If there is not enough data available. */
@@ -1439,7 +1410,7 @@ int getUInt64(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
  *            Data info.
  * Returns  parsed enumeration value.
  */
-int getEnum(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getEnum(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     int ret;
     /* If there is not enough data available. */
@@ -1469,7 +1440,7 @@ int getEnum(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
  *            Data info.
  * Returns  Parsed double value.
  */
-int getDouble(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getDouble(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     int ret;
     /* If there is not enough data available. */
@@ -1500,7 +1471,7 @@ int getDouble(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
  *            Data info.
  * Returns  Parsed float value.
  */
-int getFloat(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getFloat(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     int ret;
     /* If there is not enough data available. */
@@ -1531,7 +1502,7 @@ int getFloat(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
  *            Data info.
  * Returns  Parsed time.
  */
-int getTime(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getTime(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     int ret;
     unsigned char ch, hour, minute, second;
@@ -1607,7 +1578,7 @@ static void date_set_weekday(gxtime *value, unsigned char weekday)
  *            Data info.
  * Returns  Parsed date.
  */
-int getDate(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getDate(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     int ret;
     unsigned char month, day;
@@ -1666,7 +1637,7 @@ int getDate(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
  *            Data info.
  * Returns  Parsed date and time.
  */
-int getDateTime(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getDateTime(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
 {
     uint16_t year;
 #ifdef DLMS_USE_EPOCH_TIME
@@ -2034,13 +2005,6 @@ static int dlms_getCompactArrayItem(gxByteBuffer *buff, DLMS_DATA_TYPE dt,
     return ret;
 }
 
-int getCompactArrayItem(gxByteBuffer *buff, DLMS_DATA_TYPE dt, variantArray *list, uint32_t len)
-{
-    gxDataDecodeContext context;
-    dlms_initDataContext(&context);
-    return dlms_getCompactArrayItem(buff, dt, list, len, 0, &context);
-}
-
 /* Copy only a validated type-description tree. General var_copy also copies
  * runtime values and cannot provide this parser's allocation-failure contract. */
 static int dlms_copyDataType(dlmsVARIANT *source, dlmsVARIANT **result,
@@ -2234,13 +2198,6 @@ static int dlms_getDataTypes(gxByteBuffer *buff, variantArray *cols, int len,
     return 0;
 }
 
-int getDataTypes(gxByteBuffer *buff, variantArray *cols, int len)
-{
-    gxDataDecodeContext context;
-    dlms_initDataContext(&context);
-    return dlms_getDataTypes(buff, cols, len, &context);
-}
-
 /* Transfer an expanded ARRAY column into its outer row without deep copying
  * decoded data. Either all pointers move or the source retains ownership. */
 static int dlms_moveDataItems(variantArray *target, variantArray *source)
@@ -2357,16 +2314,8 @@ cleanup:
     return ret;
 }
 
-int getCompactArrayItem2(gxByteBuffer *buff, variantArray *dt, variantArray *list, int len)
-{
-    gxDataDecodeContext context;
-    (void)len;
-    dlms_initDataContext(&context);
-    return dlms_getCompactArrayItem2(buff, dt, list, 0, &context);
-}
-
 static int dlms_getCompactArray(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value,
-    unsigned char onlyDataTypes, gxDataDecodeContext *context)
+    gxDataDecodeContext *context)
 {
     int ret;
     uint16_t len;
@@ -2409,12 +2358,6 @@ static int dlms_getCompactArray(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIAN
     {
         if ((ret = dlms_getDataTypes(buff, &cols, len, context)) != 0)
         {
-            goto cleanup;
-        }
-        if (onlyDataTypes)
-        {
-            va_attach2(value->Arr, &cols);
-            ret = 0;
             goto cleanup;
         }
         if (buff->position == buff->size)
@@ -2462,15 +2405,6 @@ static int dlms_getCompactArray(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIAN
 cleanup:
     va_clear(&cols);
     return ret;
-}
-
-int getCompactArray(dlmsSettings *settings, gxByteBuffer *buff, gxDataInfo *info,
-    dlmsVARIANT *value, unsigned char onlyDataTypes)
-{
-    gxDataDecodeContext context;
-    (void)settings;
-    dlms_initDataContext(&context);
-    return dlms_getCompactArray(buff, info, value, onlyDataTypes, &context);
 }
 #endif /*DLMS_IGNORE_MALLOC */
 
@@ -2677,8 +2611,9 @@ static int dlms_getDataValue(gxByteBuffer *data, gxDataInfo *info, dlmsVARIANT *
 #endif /* DLMS_IGNORE_MALLOC */
         break;
     case DLMS_DATA_TYPE_BINARY_CODED_DESIMAL:
-        ret = getBcd(data, info, knownType, value);
-        break;
+        /* Keep the string storage type so var_clear releases the decoded digits.
+         * The original wire type remains available in info->type. */
+        return getBcd(data, info, knownType, value);
 
 #ifndef DLMS_IGNORE_DELTA_VALUE
     case DLMS_DATA_TYPE_DELTA_INT8:
@@ -2709,7 +2644,7 @@ static int dlms_getDataValue(gxByteBuffer *data, gxDataInfo *info, dlmsVARIANT *
         break;
     case DLMS_DATA_TYPE_COMPACT_ARRAY:
 #ifndef DLMS_IGNORE_MALLOC
-        ret = dlms_getCompactArray(data, info, value, 0, context);
+        ret = dlms_getCompactArray(data, info, value, context);
 #endif /*DLMS_IGNORE_MALLOC */
         break;
     case DLMS_DATA_TYPE_INT64:
@@ -2870,7 +2805,7 @@ int dlms_checkLLCBytes(dlmsSettings *settings, gxByteBuffer *data)
     return DLMS_ERROR_CODE_OK;
 }
 
-int dlms_getHDLCAddress(gxByteBuffer *buff, uint32_t *address, unsigned char checkClientAddress)
+static int dlms_getHDLCAddress(gxByteBuffer *buff, uint32_t *address, unsigned char checkClientAddress)
 {
     unsigned char ch;
     uint16_t s, pos;
@@ -2925,7 +2860,7 @@ int dlms_getHDLCAddress(gxByteBuffer *buff, uint32_t *address, unsigned char che
     return DLMS_ERROR_CODE_OK;
 }
 
-void dlms_getServerAddress(uint32_t address, uint32_t *logical, uint32_t *physical)
+static void dlms_getServerAddress(uint32_t address, uint32_t *logical, uint32_t *physical)
 {
     if (address < 0x4000)
     {
@@ -2952,7 +2887,7 @@ void dlms_getServerAddress(uint32_t address, uint32_t *logical, uint32_t *physic
  *            Position.
  * @return True, if client and server address match.
  */
-int dlms_checkHdlcAddress(unsigned char server, dlmsSettings *settings, gxByteBuffer *reply, uint16_t index)
+static int dlms_checkHdlcAddress(unsigned char server, dlmsSettings *settings, gxByteBuffer *reply, uint16_t index)
 {
     unsigned char ch;
     int ret;
@@ -3043,7 +2978,7 @@ int dlms_checkHdlcAddress(unsigned char server, dlmsSettings *settings, gxByteBu
     return DLMS_ERROR_CODE_OK;
 }
 
-int dlms_getAddress(int32_t value, uint32_t *address, int *size)
+static int dlms_getAddress(int32_t value, uint32_t *address, int *size)
 {
     if (value < 0x80)
     {
@@ -3073,7 +3008,7 @@ int dlms_getAddress(int32_t value, uint32_t *address, int *size)
 /**
  * Get HDLC address as bytes.
  */
-int dlms_getAddressBytes(uint32_t value, gxByteBuffer *bytes)
+static int dlms_getAddressBytes(uint32_t value, gxByteBuffer *bytes)
 {
     int ret, size;
     uint32_t address;
@@ -3252,7 +3187,7 @@ int dlms_getHdlcFrame(dlmsSettings *settings, int frame, gxByteBuffer *data, gxB
 #endif /*DLMS_IGNORE_HDLC */
 
 #ifndef DLMS_IGNORE_PLC
-int dlms_getPlcFrame(dlmsSettings *settings, unsigned char creditFields, gxByteBuffer *data, gxByteBuffer *reply)
+static int dlms_getPlcFrame(dlmsSettings *settings, unsigned char creditFields, gxByteBuffer *data, gxByteBuffer *reply)
 {
     int ret;
     int frameSize = bb_available(data);
@@ -3448,7 +3383,7 @@ int dlms_getMacFrame(dlmsSettings *settings, unsigned char frame, unsigned char 
 
 #endif /*DLMS_IGNORE_PLC */
 
-int dlms_getDataFromFrame(gxByteBuffer *reply, gxReplyData *data, unsigned char hdlc)
+static int dlms_getDataFromFrame(gxByteBuffer *reply, gxReplyData *data, unsigned char hdlc)
 {
 #if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
     (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
@@ -3469,7 +3404,9 @@ int dlms_getDataFromFrame(gxByteBuffer *reply, gxReplyData *data, unsigned char 
     if (cnt != 0)
     {
         int ret;
-        if ((ret = bb_capacity(&data->data, offset + cnt)) != 0 ||
+        /* Keep space reserved for in-place decompression. */
+        if ((offset + cnt > bb_getCapacity(&data->data) &&
+             (ret = bb_capacity(&data->data, offset + cnt)) != 0) ||
             (ret = bb_set2(&data->data, reply, reply->position, cnt)) != 0)
         {
             return ret;
@@ -3805,7 +3742,7 @@ int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer 
 #endif /*DLMS_IGNORE_HDLC */
 
 #ifndef DLMS_IGNORE_WRAPPER
-int dlms_checkWrapperAddress(dlmsSettings *settings, gxByteBuffer *buff, gxReplyData *data, gxReplyData *notify,
+static int dlms_checkWrapperAddress(dlmsSettings *settings, gxByteBuffer *buff, gxReplyData *data, gxReplyData *notify,
                              unsigned char *isNotify)
 {
     int ret;
@@ -3969,7 +3906,7 @@ int dlms_getTcpData(dlmsSettings *settings, gxByteBuffer *buff, gxReplyData *dat
 #endif /*DLMS_IGNORE_WRAPPER */
 
 #ifndef DLMS_IGNORE_WIRELESS_MBUS
-int dlms_getMBusData(dlmsSettings *settings, gxByteBuffer *buff, gxReplyData *data)
+static int dlms_getMBusData(dlmsSettings *settings, gxByteBuffer *buff, gxReplyData *data)
 {
     int ret;
     unsigned char len, ch;
@@ -4075,7 +4012,7 @@ int dlms_getMBusData(dlmsSettings *settings, gxByteBuffer *buff, gxReplyData *da
 
 #ifndef DLMS_IGNORE_PLC
 
-int dlms_getPlcData(dlmsSettings *settings, gxByteBuffer *buff, gxReplyData *data)
+static int dlms_getPlcData(dlmsSettings *settings, gxByteBuffer *buff, gxReplyData *data)
 {
     if (bb_available(buff) < 9)
     {
@@ -4230,7 +4167,7 @@ int dlms_getPlcData(dlmsSettings *settings, gxByteBuffer *buff, gxReplyData *dat
     }
 }
 
-int dlms_getPlcHdlcData(dlmsSettings *settings, gxByteBuffer *buff, gxReplyData *data, unsigned char *frame)
+static int dlms_getPlcHdlcData(dlmsSettings *settings, gxByteBuffer *buff, gxReplyData *data, unsigned char *frame)
 {
     if (bb_available(buff) < 2)
     {
@@ -4361,45 +4298,13 @@ int dlms_getPlcHdlcData(dlmsSettings *settings, gxByteBuffer *buff, gxReplyData 
         }
     }
 }
-
-/* Check is this PLC S-FSK message. */
-/* buff: Received data. */
-/* Returns True, if this is PLC message. */
-unsigned char dlms_isPlcSfskData(gxByteBuffer *buff)
-{
-    if (bb_available(buff) < 2)
-    {
-        return 0;
-    }
-    {
-        int ret;
-        uint16_t len;
-        if ((ret = bb_getUInt16ByIndex(buff, buff->position, &len)) != 0)
-        {
-            return (unsigned char)ret;
-        }
-        switch (len)
-        {
-        case DLMS_PLC_MAC_SUB_FRAMES_ONE:
-        case DLMS_PLC_MAC_SUB_FRAMES_TWO:
-        case DLMS_PLC_MAC_SUB_FRAMES_THREE:
-        case DLMS_PLC_MAC_SUB_FRAMES_FOUR:
-        case DLMS_PLC_MAC_SUB_FRAMES_FIVE:
-        case DLMS_PLC_MAC_SUB_FRAMES_SIX:
-        case DLMS_PLC_MAC_SUB_FRAMES_SEVEN:
-            return 1;
-        default:
-            return 0;
-        }
-    }
-}
 #endif /*DLMS_IGNORE_PLC */
 
 #if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
     (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-int dlms_getDataFromBlock(gxByteBuffer *data, uint32_t index)
+static int dlms_getDataFromBlock(gxByteBuffer *data, uint32_t index)
 #else
-int dlms_getDataFromBlock(gxByteBuffer *data, uint16_t index)
+static int dlms_getDataFromBlock(gxByteBuffer *data, uint16_t index)
 #endif
 {
 #if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
@@ -4448,6 +4353,7 @@ int dlms_receiverReady(dlmsSettings *settings, DLMS_DATA_REQUEST_TYPES type, gxB
 #endif /*DLMS_IGNORE_PLC */
 #ifndef DLMS_IGNORE_HDLC
         case DLMS_INTERFACE_TYPE_HDLC:
+        case DLMS_INTERFACE_TYPE_HDLC_WITH_MODE_E:
             ret = dlms_getHdlcFrame(settings, id, NULL, reply);
             break;
 #endif /*DLMS_IGNORE_HDLC */
@@ -4647,7 +4553,83 @@ int dlms_getWrapperFrame(dlmsSettings *settings, DLMS_COMMAND command, gxByteBuf
 }
 #endif /*DLMS_IGNORE_WRAPPER */
 
-int dlms_verifyInvokeId(dlmsSettings *settings, gxReplyData *reply)
+#if !defined(DLMS_IGNORE_MALLOC) && (!defined(DLMS_COSEM_EXACT_DATA_TYPES) || \
+    (!defined(DLMS_IGNORE_CLIENT) && !defined(DLMS_IGNORE_ASSOCIATION_SHORT_NAME)))
+static int dlms_getValueFromData(dlmsSettings *settings, gxReplyData *reply)
+{
+    uint16_t index;
+    int ret;
+    dlmsVARIANT value;
+    gxDataInfo info;
+    di_init(&info);
+    var_init(&value);
+    if (reply->dataValue.vt == DLMS_DATA_TYPE_ARRAY)
+    {
+        info.type = DLMS_DATA_TYPE_ARRAY;
+        info.count = (uint16_t)reply->totalCount;
+        info.index = reply->dataValue.Arr == NULL ? 0 : reply->dataValue.Arr->size;
+    }
+    index = (uint16_t)(reply->data.position);
+    reply->data.position = reply->readPosition;
+    if ((ret = dlms_getData(&reply->data, &info, &value)) != 0)
+    {
+        var_clear(&value);
+        return ret;
+    }
+    /* If new data. */
+    if (value.vt != DLMS_DATA_TYPE_NONE)
+    {
+        if (value.vt != DLMS_DATA_TYPE_ARRAY && value.vt != DLMS_DATA_TYPE_STRUCTURE)
+        {
+            reply->dataType = info.type;
+            reply->dataValue = value;
+            reply->totalCount = 0;
+            if (reply->command == DLMS_COMMAND_DATA_NOTIFICATION)
+            {
+                reply->readPosition = reply->data.position;
+            }
+        }
+        else
+        {
+            if (reply->dataValue.vt == DLMS_DATA_TYPE_NONE)
+            {
+                reply->dataValue = value;
+            }
+            else
+            {
+                ret = dlms_moveDataItems(reply->dataValue.Arr, value.Arr);
+                var_clear(&value);
+                if (ret != 0)
+                {
+                    return ret;
+                }
+            }
+        }
+        reply->readPosition = reply->data.position;
+        /* Element count. */
+        reply->totalCount = info.count;
+    }
+    else if (info.complete && reply->command == DLMS_COMMAND_DATA_NOTIFICATION)
+    {
+        /* If last item is null. This is a special case. */
+        reply->readPosition = reply->data.position;
+    }
+    reply->data.position = index;
+
+    /* If last data frame of the data block is read. */
+    if (reply->command != DLMS_COMMAND_DATA_NOTIFICATION && info.complete &&
+        reply->moreData == DLMS_DATA_REQUEST_TYPES_NONE)
+    {
+        /* If all blocks are read. */
+        resetBlockIndex(settings);
+        reply->data.position = 0;
+    }
+    return 0;
+}
+#endif
+
+#ifndef DLMS_IGNORE_CLIENT
+static int dlms_verifyInvokeId(dlmsSettings *settings, gxReplyData *reply)
 {
 #ifndef DLMS_IGNORE_HIGH_GMAC
     if (bb_available(&settings->signingReplies) >= 3)
@@ -4665,7 +4647,7 @@ int dlms_verifyInvokeId(dlmsSettings *settings, gxReplyData *reply)
     return 0;
 }
 
-int dlms_handleGetResponse(dlmsSettings *settings, gxReplyData *reply, uint32_t index)
+static int dlms_handleGetResponse(dlmsSettings *settings, gxReplyData *reply, uint32_t index)
 {
     int ret;
     uint16_t count;
@@ -4802,34 +4784,8 @@ int dlms_handleGetResponse(dlmsSettings *settings, gxReplyData *reply, uint32_t 
     return ret;
 }
 
-int handleWriteResponse(gxReplyData *data)
-{
-    unsigned char ch;
-    int ret;
-    uint16_t count, pos;
-    if (hlp_getObjectCount2(&data->data, &count) != 0)
-    {
-        return DLMS_ERROR_CODE_OUTOFMEMORY;
-    }
-    for (pos = 0; pos != count; ++pos)
-    {
-        if ((ret = bb_getUInt8(&data->data, &ch)) != 0)
-        {
-            return ret;
-        }
-        if (ch != 0)
-        {
-            if ((ret = bb_getUInt8(&data->data, &ch)) != 0)
-            {
-                return ret;
-            }
-            return ch;
-        }
-    }
-    return DLMS_ERROR_CODE_OK;
-}
-
-int dlms_handleWriteResponse(gxReplyData *data)
+#if !defined(DLMS_IGNORE_ASSOCIATION_SHORT_NAME) && !defined(DLMS_IGNORE_MALLOC)
+static int dlms_handleWriteResponse(gxReplyData *data)
 {
     unsigned char ch;
     int ret;
@@ -4856,81 +4812,7 @@ int dlms_handleWriteResponse(gxReplyData *data)
     return DLMS_ERROR_CODE_OK;
 }
 
-int dlms_getValueFromData(dlmsSettings *settings, gxReplyData *reply)
-{
-    uint16_t index;
-    int ret;
-    dlmsVARIANT value;
-    gxDataInfo info;
-    di_init(&info);
-    var_init(&value);
-    if (reply->dataValue.vt == DLMS_DATA_TYPE_ARRAY)
-    {
-        info.type = DLMS_DATA_TYPE_ARRAY;
-        info.count = (uint16_t)reply->totalCount;
-        info.index = reply->dataValue.Arr == NULL ? 0 : reply->dataValue.Arr->size;
-    }
-    index = (uint16_t)(reply->data.position);
-    reply->data.position = reply->readPosition;
-    if ((ret = dlms_getData(&reply->data, &info, &value)) != 0)
-    {
-        var_clear(&value);
-        return ret;
-    }
-    /* If new data. */
-    if (value.vt != DLMS_DATA_TYPE_NONE)
-    {
-        if (value.vt != DLMS_DATA_TYPE_ARRAY && value.vt != DLMS_DATA_TYPE_STRUCTURE)
-        {
-            reply->dataType = info.type;
-            reply->dataValue = value;
-            reply->totalCount = 0;
-            if (reply->command == DLMS_COMMAND_DATA_NOTIFICATION)
-            {
-                reply->readPosition = reply->data.position;
-            }
-        }
-        else
-        {
-            if (reply->dataValue.vt == DLMS_DATA_TYPE_NONE)
-            {
-                reply->dataValue = value;
-            }
-            else
-            {
-#ifndef DLMS_IGNORE_MALLOC
-                ret = dlms_moveDataItems(reply->dataValue.Arr, value.Arr);
-                var_clear(&value);
-                if (ret != 0)
-                {
-                    return ret;
-                }
-#endif /*DLMS_IGNORE_MALLOC */
-            }
-        }
-        reply->readPosition = reply->data.position;
-        /* Element count. */
-        reply->totalCount = info.count;
-    }
-    else if (info.complete && reply->command == DLMS_COMMAND_DATA_NOTIFICATION)
-    {
-        /* If last item is null. This is a special case. */
-        reply->readPosition = reply->data.position;
-    }
-    reply->data.position = index;
-
-    /* If last data frame of the data block is read. */
-    if (reply->command != DLMS_COMMAND_DATA_NOTIFICATION && info.complete &&
-        reply->moreData == DLMS_DATA_REQUEST_TYPES_NONE)
-    {
-        /* If all blocks are read. */
-        resetBlockIndex(settings);
-        reply->data.position = 0;
-    }
-    return 0;
-}
-
-int dlms_readResponseDataBlockResult(dlmsSettings *settings, gxReplyData *reply, uint16_t index)
+static int dlms_readResponseDataBlockResult(dlmsSettings *settings, gxReplyData *reply, uint16_t index)
 {
     int ret;
     uint16_t number;
@@ -4990,7 +4872,7 @@ int dlms_readResponseDataBlockResult(dlmsSettings *settings, gxReplyData *reply,
     }
     return ret;
 }
-#if !defined(DLMS_IGNORE_CLIENT) && !defined(DLMS_IGNORE_ASSOCIATION_SHORT_NAME) && !defined(DLMS_IGNORE_MALLOC)
+
 static int dlms_handleReadResponse(dlmsSettings *settings, gxReplyData *reply, uint16_t index)
 {
     int ret;
@@ -5147,7 +5029,7 @@ static int dlms_handleReadResponse(dlmsSettings *settings, gxReplyData *reply, u
 
 #endif /* Client short-name responses require heap allocation. */
 
-int dlms_handleMethodResponse(dlmsSettings *settings, gxReplyData *data)
+static int dlms_handleMethodResponse(dlmsSettings *settings, gxReplyData *data)
 {
     int ret;
     unsigned char ch, type;
@@ -5249,74 +5131,7 @@ int dlms_handleMethodResponse(dlmsSettings *settings, gxReplyData *data)
     return DLMS_ERROR_CODE_OK;
 }
 
-int dlms_handlePush(gxReplyData *reply)
-{
-    unsigned char ch;
-    uint32_t ul;
-    int ret;
-    uint16_t index = (uint16_t)(reply->data.position - 1);
-    /* Is last block */
-    if ((ret = bb_getUInt8(&reply->data, &ch)) != 0)
-    {
-        return ret;
-    }
-
-    if ((ch & 0x80) == 0)
-    {
-        reply->moreData = (DLMS_DATA_REQUEST_TYPES)(reply->moreData | DLMS_DATA_REQUEST_TYPES_BLOCK);
-    }
-    else
-    {
-        reply->moreData = (DLMS_DATA_REQUEST_TYPES)(reply->moreData & ~DLMS_DATA_REQUEST_TYPES_BLOCK);
-    }
-    /* Get block number sent. */
-    if ((ret = bb_getUInt8(&reply->data, &ch)) != 0)
-    {
-        return ret;
-    }
-    /* Get block number acknowledged */
-    if ((ret = bb_getUInt8(&reply->data, &ch)) != 0)
-    {
-        return ret;
-    }
-    /* Get APU tag. */
-    if ((ret = bb_getUInt8(&reply->data, &ch)) != 0)
-    {
-        return ret;
-    }
-    /* Addl fields */
-    if ((ret = bb_getUInt8(&reply->data, &ch)) != 0)
-    {
-        return ret;
-    }
-    /* Data-Notification */
-    if ((ret = bb_getUInt8(&reply->data, &ch)) != 0)
-    {
-        return ret;
-    }
-    if ((ch & 0x0F) == 0)
-    {
-        /*Invalid data. */
-        return DLMS_ERROR_CODE_INVALID_PARAMETER;
-    }
-    /* Long-Invoke-Id-And-Priority */
-    if ((ret = bb_getUInt32(&reply->data, &ul)) != 0)
-    {
-        return ret;
-    }
-    /* Get date time and skip it if used. */
-    if ((ret = bb_getUInt8(&reply->data, &ch)) != 0)
-    {
-        return ret;
-    }
-    if (ch != 0)
-    {
-        reply->data.position = reply->data.position + ch;
-    }
-    return dlms_getDataFromBlock(&reply->data, index);
-}
-
-int dlms_handleSetResponse(dlmsSettings *settings, gxReplyData *data)
+static int dlms_handleSetResponse(dlmsSettings *settings, gxReplyData *data)
 {
     unsigned char ch, type;
     int ret;
@@ -5374,6 +5189,8 @@ int dlms_handleSetResponse(dlmsSettings *settings, gxReplyData *data)
     }
     return ret;
 }
+
+#endif /* DLMS_IGNORE_CLIENT */
 
 int dlms_changeType2(dlmsVARIANT *value, DLMS_DATA_TYPE type, dlmsVARIANT *newValue)
 {
@@ -5448,7 +5265,7 @@ int dlms_changeType(gxByteBuffer *value, DLMS_DATA_TYPE type, dlmsVARIANT *newVa
  * @param reply
  *            Received data from the client.
  */
-int dlms_handleDataNotification(dlmsSettings *settings, gxReplyData *reply)
+static int dlms_handleDataNotification(dlmsSettings *settings, gxReplyData *reply)
 {
     uint32_t id;
     int ret;
@@ -5547,7 +5364,7 @@ int dlms_handleDataNotification(dlmsSettings *settings, gxReplyData *reply)
  *            received data.
  */
 #if !defined(DLMS_IGNORE_GENERAL_BLOCK_TRANSFER)
-int dlms_handleGbt(dlmsSettings *settings, gxReplyData *data)
+static int dlms_handleGbt(dlmsSettings *settings, gxReplyData *data)
 {
     unsigned char control;
     uint16_t number, acknowledged, length;
@@ -5649,13 +5466,6 @@ int dlms_handleGbt(dlmsSettings *settings, gxReplyData *data)
         settings->blockIndex = number;
     }
     return ret;
-}
-#else
-int dlms_handleGbt(dlmsSettings *settings, gxReplyData *data)
-{
-    (void)settings;
-    (void)data;
-    return DLMS_ERROR_CODE_NOT_IMPLEMENTED;
 }
 #endif
 
@@ -5809,12 +5619,9 @@ static int dlms_handleGloDedRequest(dlmsSettings *settings, gxReplyData *data)
 }
 #endif /* !defined(DLMS_IGNORE_SERVER) */
 
-#if !defined(DLMS_IGNORE_CLIENT)
-int dlms_handleGloDedResponse(dlmsSettings *settings, gxReplyData *data, uint32_t index)
+#if !defined(DLMS_IGNORE_CLIENT) && !defined(DLMS_IGNORE_HIGH_GMAC)
+static int dlms_handleGloDedResponse(dlmsSettings *settings, gxReplyData *data, uint32_t index)
 {
-#ifdef DLMS_IGNORE_HIGH_GMAC
-    return DLMS_ERROR_CODE_NOT_IMPLEMENTED;
-#else
     int ret = 0;
     DLMS_SECURITY_SUITE suite;
     uint64_t invocationCounter;
@@ -5880,12 +5687,11 @@ int dlms_handleGloDedResponse(dlmsSettings *settings, gxReplyData *data, uint32_
         data->cipherIndex = (uint16_t)data->data.size;
     }
     return ret;
-#endif /*DLMS_IGNORE_HIGH_GMAC */
 }
-#endif /*!defined(DLMS_IGNORE_CLIENT) */
+#endif /* Client ciphered responses. */
 
 #if !defined(DLMS_IGNORE_GENERAL_CIPHERING) && !defined(DLMS_IGNORE_HIGH_GMAC)
-int dlms_handleGeneralCiphering(dlmsSettings *settings, gxReplyData *data)
+static int dlms_handleGeneralCiphering(dlmsSettings *settings, gxReplyData *data)
 {
     int ret;
     DLMS_SECURITY security;
@@ -6013,7 +5819,7 @@ int dlms_handleGeneralCiphering(dlmsSettings *settings, gxReplyData *data)
           !defined(DLMS_IGNORE_HIGH_GMAC) */
 
 #ifndef DLMS_IGNORE_CLIENT
-int32_t dlms_handleConfirmedServiceError(gxByteBuffer *data)
+static int32_t dlms_handleConfirmedServiceError(gxByteBuffer *data)
 {
     int32_t ret;
     unsigned char ch;
@@ -6043,7 +5849,7 @@ int32_t dlms_handleConfirmedServiceError(gxByteBuffer *data)
     }
 }
 
-int dlms_handleExceptionResponse(gxByteBuffer *data)
+static int dlms_handleExceptionResponse(gxByteBuffer *data)
 {
     int ret;
     unsigned char ch;
@@ -6671,9 +6477,9 @@ int dlms_addLLCBytes(dlmsSettings *settings, gxByteBuffer *data)
 #endif /*DLMS_IGNORE_HDLC */
 
 #ifdef DLMS_USE_EPOCH_TIME
-int dlms_updateSendTime(uint32_t value, gxByteBuffer *reply)
+static int dlms_updateSendTime(uint32_t value, gxByteBuffer *reply)
 #else
-int dlms_updateSendTime(struct tm *value, gxByteBuffer *reply)
+static int dlms_updateSendTime(struct tm *value, gxByteBuffer *reply)
 #endif /* DLMS_USE_EPOCH_TIME */
 {
 #ifdef DLMS_USE_EPOCH_TIME
@@ -6688,8 +6494,8 @@ int dlms_updateSendTime(struct tm *value, gxByteBuffer *reply)
     {
         int ret;
         uint16_t pos = (uint16_t)reply->size;
-        dlmsVARIANT tmp;
-        gxtime t;
+        dlmsVARIANT tmp = {0};
+        gxtime t = {0};
 #ifndef DLMS_IGNORE_MALLOC
         tmp.dateTime = &t;
         tmp.vt = DLMS_DATA_TYPE_DATETIME;
@@ -6712,7 +6518,7 @@ int dlms_updateSendTime(struct tm *value, gxByteBuffer *reply)
 }
 
 #ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
-int dlms_appendMultipleSNBlocks(gxSNParameters *p, gxByteBuffer *reply)
+static int dlms_appendMultipleSNBlocks(gxSNParameters *p, gxByteBuffer *reply)
 {
     uint32_t maxSize;
 #ifndef DLMS_IGNORE_HIGH_GMAC
@@ -6948,7 +6754,7 @@ int dlms_getSNPdu(gxSNParameters *p, gxByteBuffer *reply)
  * @param reply
  *            Generated reply.
  */
-void dlms_multipleBlocks(gxLNParameters *p, gxByteBuffer *reply, unsigned char ciphering)
+static void dlms_multipleBlocks(gxLNParameters *p, gxByteBuffer *reply, unsigned char ciphering)
 {
     /* Check is all data fit to one message if data is given. */
     int len = bb_available(p->data);
@@ -7544,7 +7350,7 @@ static int dlms_getGbtMessages(gxLNParameters *p, gxByteBuffer *pdu, message *me
         {
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
-        memmove(pdu->data, pdu->data + llc, pdu->size - llc);
+        memmove(pdu->data, pdu->data + llc, (size_t)pdu->size - llc);
         pdu->size -= llc;
     }
     size = pdu->size;
@@ -8050,6 +7856,7 @@ int dlms_getData3(dlmsSettings *settings, gxByteBuffer *reply, gxReplyData *data
     {
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
+    *isNotify = 0;
     switch (settings->interfaceType)
     {
 #ifndef DLMS_IGNORE_HDLC

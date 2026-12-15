@@ -9104,35 +9104,33 @@ extern "C"
 
 #ifdef DLMS_ITALIAN_STANDARD
 
-    /*
-    ---------------------------------------------------------------------------
-    Online help:
-    http://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSTariffPlan
-    */
+    /** Recurring holiday masks for the Italian tariff plan (UNI/TS 11291-11-2:2017, Table I.4). */
     typedef enum
     {
-        /* 1st january of every year. */
-        DLMS_WEEKLY_ACTIVATION_JANUARY_1,
-        /* 6st january of every year. */
-        DLMS_WEEKLY_ACTIVATION_JANUARY_6,
-        /* Easter Monday of of every year. */
-        DLMS_WEEKLY_ACTIVATION_EASTER_MONDAY,
-        /* 25th April of every year */
-        DLMS_WEEKLY_ACTIVATION_APRIL_25,
-        /* 1st May of every year. */
-        DLMS_WEEKLY_ACTIVATION_MAY_1,
-        /* 2nd June of every year. */
-        DLMS_WEEKLY_ACTIVATION_JUNE_2,
-        /* 15th August of every year */
-        DLMS_WEEKLY_ACTIVATION_AUGUST_15,
-        /* 1st November of every year. */
-        DLMS_WEEKLY_ACTIVATION_NOVEMBER_1,
-        /* 8th December of every year */
-        DLMS_WEEKLY_ACTIVATION_DECEMBER_8,
-        /* 25th December of every year. */
-        DLMS_WEEKLY_ACTIVATION_DECEMBER_25,
-        /*  26th December of every year. */
-        DLMS_WEEKLY_ACTIVATION_DECEMBER_26
+        /** No holidays enabled. */
+        DLMS_WEEKLY_ACTIVATION_NONE = 0,
+        /** January 1. */
+        DLMS_WEEKLY_ACTIVATION_JANUARY_1 = 1 << 0,
+        /** January 6. */
+        DLMS_WEEKLY_ACTIVATION_JANUARY_6 = 1 << 1,
+        /** Easter Monday. */
+        DLMS_WEEKLY_ACTIVATION_EASTER_MONDAY = 1 << 2,
+        /** April 25. */
+        DLMS_WEEKLY_ACTIVATION_APRIL_25 = 1 << 3,
+        /** May 1. */
+        DLMS_WEEKLY_ACTIVATION_MAY_1 = 1 << 4,
+        /** June 2. */
+        DLMS_WEEKLY_ACTIVATION_JUNE_2 = 1 << 5,
+        /** August 15. */
+        DLMS_WEEKLY_ACTIVATION_AUGUST_15 = 1 << 6,
+        /** November 1. */
+        DLMS_WEEKLY_ACTIVATION_NOVEMBER_1 = 1 << 7,
+        /** December 8. */
+        DLMS_WEEKLY_ACTIVATION_DECEMBER_8 = 1 << 8,
+        /** December 25. */
+        DLMS_WEEKLY_ACTIVATION_DECEMBER_25 = 1 << 9,
+        /** December 26. */
+        DLMS_WEEKLY_ACTIVATION_DECEMBER_26 = 1 << 10
     } DLMS_WEEKLY_ACTIVATION;
 
     /*
@@ -9200,7 +9198,7 @@ extern "C"
         gxBandDescriptor winterSeason;
         /* Summer season. */
         gxBandDescriptor summerSeason;
-        /* Seasons. */
+        /** 16-bit recurring holiday string, B0 first. Empty selects no holidays. */
         bitArray weeklyActivation;
         /* Seasons. */
 #ifdef DLMS_IGNORE_MALLOC

@@ -6879,10 +6879,14 @@ int updateSeason(gxBandDescriptor *season, variantArray *value)
 int cosem_setIntervals(gxByteBuffer *byteArr, gxInterval *interval)
 {
     int ret;
-    uint16_t pos, count;
+    uint16_t pos, count = 5;
     unsigned char ch;
     if ((ret = cosem_checkArray(byteArr, &count)) == 0)
     {
+        if (count != 5)
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
         for (pos = 0; pos != count; ++pos)
         {
             if ((ret = cosem_getUInt8(byteArr, &ch)) != 0)
@@ -6912,11 +6916,54 @@ int cosem_setSeason(gxByteBuffer *byteArr, gxBandDescriptor *season)
     return ret;
 }
 
+/** Read the special-day array that follows the weekly holiday mask. */
+static int read_special_days(gxByteBuffer *data, gxPlan *plan)
+{
+    uint16_t count, pos;
+    int ret;
+#ifdef DLMS_IGNORE_MALLOC
+    uint16_t *day;
+    ret = cosem_verifyArray(data, &plan->specialDays, &count);
+    for (pos = 0; ret == 0 && pos < count; ++pos)
+    {
+        if ((ret = cosem_getArrayItem(&plan->specialDays, pos, (void **)&day, sizeof(uint16_t))) == 0)
+        {
+            ret = cosem_getUInt16(data, day);
+        }
+    }
+#else
+    /* gxPlan retains variantArray storage in all malloc builds. */
+    count = 0x7FFF;
+    va_clear(&plan->specialDays);
+    ret = cosem_checkArray(data, &count);
+    for (pos = 0; ret == 0 && pos < count; ++pos)
+    {
+        uint16_t code;
+        dlmsVARIANT *day;
+        if ((ret = cosem_getUInt16(data, &code)) != 0)
+        {
+            break;
+        }
+        day = (dlmsVARIANT *)gxmalloc(sizeof(dlmsVARIANT));
+        if (day == NULL)
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+        var_init(day);
+        if ((ret = var_setUInt16(day, code)) != 0 ||
+            (ret = va_push(&plan->specialDays, day)) != 0)
+        {
+            gxfree(day);
+        }
+    }
+#endif
+    return ret;
+}
+
 int cosem_setTariffPlan(gxTariffPlan *object, unsigned char index, dlmsVARIANT *value)
 {
     unsigned char h, m, s;
     int ret;
-    uint16_t pos;
     switch (index)
     {
     case 2:
@@ -6927,24 +6974,22 @@ int cosem_setTariffPlan(gxTariffPlan *object, unsigned char index, dlmsVARIANT *
         break;
     case 4:
     {
-        uint16_t count;
-        if ((ret = cosem_checkStructure(value->byteArr, 4)) == 0 &&
-            (ret = cosem_getUInt8(value->byteArr, &object->plan.defaultTariffBand)) == 0 &&
-            (ret = cosem_checkArray(value->byteArr, &count)) == 0 &&
-            (ret = cosem_setSeason(value->byteArr, &object->plan.winterSeason)) == 0 &&
-            (ret = cosem_setSeason(value->byteArr, &object->plan.summerSeason)) == 0 &&
-            (ret = cosem_getBitString(value->byteArr, &object->plan.weeklyActivation)) == 0 &&
-            (ret = cosem_verifyArray(value->byteArr, &object->plan.specialDays, &count)) == 0)
+        uint16_t count = 2;
+        if ((ret = cosem_checkStructure(value->byteArr, 4)) != 0 ||
+            (ret = cosem_getUInt8(value->byteArr, &object->plan.defaultTariffBand)) != 0 ||
+            (ret = cosem_checkArray(value->byteArr, &count)) != 0)
         {
-            uint16_t *it;
-            for (pos = 0; pos != count; ++pos)
-            {
-                if ((ret = cosem_getArrayItem(&object->plan.specialDays, pos, (void **)&it, sizeof(uint16_t))) != 0 ||
-                    (ret = cosem_getUInt16(value->byteArr, it)) != 0)
-                {
-                    break;
-                }
-            }
+            return ret;
+        }
+        if (count != 2)
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+        if ((ret = cosem_setSeason(value->byteArr, &object->plan.winterSeason)) == 0 &&
+            (ret = cosem_setSeason(value->byteArr, &object->plan.summerSeason)) == 0 &&
+            (ret = cosem_getBitString(value->byteArr, &object->plan.weeklyActivation)) == 0)
+        {
+            ret = read_special_days(value->byteArr, &object->plan);
         }
         break;
     }

@@ -4465,8 +4465,14 @@ int cosem_getUInt16Array(gxArray *arr, gxByteBuffer *byteArr)
     }
     return ret;
 }
+#endif
+
+#if !defined(DLMS_IGNORE_MALLOC) && (!defined(DLMS_COSEM_EXACT_DATA_TYPES) || defined(DLMS_ITALIAN_STANDARD))
+#ifdef DLMS_COSEM_EXACT_DATA_TYPES
+static int write_variant_uint16_array(variantArray *arr, gxByteBuffer *byteArr)
 #else
 int cosem_getUInt16Array(variantArray *arr, gxByteBuffer *byteArr)
+#endif
 {
     int ret;
     uint16_t pos;
@@ -12273,6 +12279,22 @@ int getSeason(gxBandDescriptor *season, gxByteBuffer *data)
     return ret;
 }
 
+/** Write a 16-bit all-disabled mask for an uninitialized holiday field. */
+static int write_weekly_activation(gxByteBuffer *data, const bitArray *activation)
+{
+    int ret;
+    if (activation->size == 0)
+    {
+        return cosem_setBitString(data, DLMS_WEEKLY_ACTIVATION_NONE, 16);
+    }
+    if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_BIT_STRING)) == 0 &&
+        (ret = hlp_setObjectCount(activation->size, data)) == 0)
+    {
+        ret = bb_set(data, activation->data, ba_getByteCount(activation->size));
+    }
+    return ret;
+}
+
 int cosem_getTariffPlan(gxValueEventArg *e)
 {
     int ret;
@@ -12295,11 +12317,13 @@ int cosem_getTariffPlan(gxValueEventArg *e)
             (ret = bb_setUInt8(e->value.byteArr, 2)) == 0 &&
             (ret = getSeason(&object->plan.winterSeason, e->value.byteArr)) == 0 &&
             (ret = getSeason(&object->plan.summerSeason, e->value.byteArr)) == 0 &&
-            (ret = bb_setUInt8(e->value.byteArr, DLMS_DATA_TYPE_BIT_STRING)) == 0 &&
-            (ret = hlp_setObjectCount(object->plan.weeklyActivation.size, e->value.byteArr)) == 0 &&
-            (ret = bb_set(e->value.byteArr, object->plan.weeklyActivation.data, ba_getByteCount(object->plan.weeklyActivation.size))) == 0)
+            (ret = write_weekly_activation(e->value.byteArr, &object->plan.weeklyActivation)) == 0)
         {
+#if defined(DLMS_COSEM_EXACT_DATA_TYPES) && !defined(DLMS_IGNORE_MALLOC)
+            ret = write_variant_uint16_array(&object->plan.specialDays, e->value.byteArr);
+#else
             ret = cosem_getUInt16Array(&object->plan.specialDays, e->value.byteArr);
+#endif
         }
     }
     break;

@@ -9009,31 +9009,31 @@ int cosem_setTariffPlan(gxTariffPlan *object, unsigned char index, dlmsVARIANT *
             {
                 return ret;
             }
-#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-            arr_clear(&object->plan.specialDays);
-            arr_capacity(&object->plan.specialDays, tmp->Arr->size);
-#else
             va_clear(&object->plan.specialDays);
-            va_capacity(&object->plan.specialDays, tmp->Arr->size);
-#endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
+            if ((ret = va_capacity(&object->plan.specialDays, tmp->Arr->size)) != 0)
+            {
+                return ret;
+            }
             for (pos = 0; pos != tmp->Arr->size; ++pos)
             {
+                dlmsVARIANT *day;
                 if ((ret = va_getByIndex(tmp->Arr, pos, &tmp2)) != 0)
                 {
                     return ret;
                 }
-#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-                arr_push(&object->plan.specialDays, (void *)tmp2->ulVal);
-#else
-                dlmsVARIANT *tmp3 = (dlmsVARIANT *)gxmalloc(sizeof(dlmsVARIANT));
-                var_init(tmp3);
-                ret = var_copy(tmp3, tmp2);
-                if (ret != 0)
+                day = (dlmsVARIANT *)gxmalloc(sizeof(dlmsVARIANT));
+                if (day == NULL)
                 {
+                    return DLMS_ERROR_CODE_OUTOFMEMORY;
+                }
+                var_init(day);
+                if ((ret = var_copy(day, tmp2)) != 0 ||
+                    (ret = va_push(&object->plan.specialDays, day)) != 0)
+                {
+                    var_clear(day);
+                    gxfree(day);
                     break;
                 }
-                va_push(&object->plan.specialDays, tmp3);
-#endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
             }
         }
         break;

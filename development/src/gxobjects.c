@@ -2622,11 +2622,11 @@ void obj_clear(gxObject *object)
         {
             bb_clear(&((gxTariffPlan *)object)->calendarName);
             ba_clear(&((gxTariffPlan *)object)->plan.weeklyActivation);
-#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+#ifdef DLMS_IGNORE_MALLOC
             arr_clear(&((gxTariffPlan *)object)->plan.specialDays);
 #else
             va_clear(&((gxTariffPlan *)object)->plan.specialDays);
-#endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
+#endif
             break;
         }
 #endif           /*DLMS_ITALIAN_STANDARD */

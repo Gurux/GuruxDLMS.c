@@ -32,6 +32,9 @@
 #endif
 
 #include "../include/communication.h"
+#ifdef USE_COMPRESSION
+#include "../include/client_v44.h"
+#endif
 #include "../../development/include/gxserializer.h"
 
 //Client don't need this.
@@ -410,7 +413,8 @@ int readTcpIpConnection(
     const int port,
     char* readObjects,
     const char* invocationCounter,
-    const char* outputFile)
+    const char* outputFile,
+    const char* generateLN)
 {
     int ret;
 #if defined(_WIN32) || defined(_WIN64)//Windows
@@ -433,7 +437,13 @@ int readTcpIpConnection(
         com_close(connection);
         return ret;
     }
-    if (readObjects != NULL)
+    if (!ret && generateLN != NULL)
+    {
+        if ((ret = com_updateInvocationCounter(connection, invocationCounter)) == 0 &&
+            (ret = com_initializeConnection(connection)) == 0)
+            ret = com_generateCertificates(connection, generateLN);
+    }
+    else if (readObjects != NULL)
     {
         if ((ret = com_updateInvocationCounter(connection, invocationCounter)) == 0 &&
             (ret = com_initializeConnection(connection)) == 0 &&
@@ -502,11 +512,18 @@ int readSerialPort(
     const char* port,
     char* readObjects,
     const char* invocationCounter,
-    const char* outputFile)
+    const char* outputFile,
+    const char* generateLN)
 {
     int ret;
     ret = com_open(connection, port);
-    if (ret == 0 && readObjects != NULL)
+    if (!ret && generateLN != NULL)
+    {
+        if ((ret = com_updateInvocationCounter(connection, invocationCounter)) == 0 &&
+            (ret = com_initializeConnection(connection)) == 0)
+            ret = com_generateCertificates(connection, generateLN);
+    }
+    else if (ret == 0 && readObjects != NULL)
     {
         if ((ret = com_updateInvocationCounter(connection, invocationCounter)) == 0 &&
             (ret = com_initializeConnection(connection)) == 0 &&
@@ -570,6 +587,7 @@ int readSerialPort(
 static void ShowHelp()
 {
     printf("GuruxDlmsSample reads data from the DLMS/COSEM device.\n");
+    printf(" -N <Security Setup LN> Generate and import P-256 certificates (requires PowerShell 7.4+).\n");
     printf("GuruxDlmsSample -h [Meter IP Address] -p [Meter Port No] -c 16 -s 1 -r SN\n");
     printf(" -h \t host name or IP address.\n");
     printf(" -p \t port number or name (Example: 1000).\n");
@@ -585,6 +603,10 @@ static void ShowHelp()
     printf(" -t \t Trace messages.\n");
     printf(" -g \t Get selected object(s) with given attribute index. Ex -g \"0.0.1.0.0.255:1; 0.0.1.0.0.255:2\" \n");
     printf(" -C \t Security Level. (None, Authentication, Encrypted, AuthenticationEncryption)\n");
+#ifdef USE_COMPRESSION
+    printf(" -Z v44   Enable V.44 compression (Suite1 or Suite2).\n");
+#endif
+    printf(" -F \t Initial invocation counter (default: 1).\n");
     printf(" -v \t Invocation counter data object Logical Name. Ex. 0.0.43.1.1.255\n");
     printf(" -I \t Auto increase invoke ID\n");
     printf(" -o \t Cache association view to make reading faster. Ex. -o C:\\device.bin");
@@ -617,14 +639,15 @@ int connectMeter(int argc, char* argv[])
     con_init(&con, GX_TRACE_LEVEL_INFO);
     //Initialize settings using Logical Name referencing and HDLC.
     cl_init(&con.settings, 1, 16, 1, DLMS_AUTHENTICATION_NONE, NULL, DLMS_INTERFACE_TYPE_HDLC);
+    con.settings.cipher.invocationCounter = 1;
     int ret, opt = 0;
     int port = 0;
     char* address = NULL;
     char* serialPort = NULL;
-    char* p, * readObjects = NULL, * outputFile = NULL;
+    char* p, * readObjects = NULL, * outputFile = NULL, * generateLN = NULL;
     int index, a, b, c, d, e, f;
     char* invocationCounter = NULL;
-    while ((opt = getopt(argc, argv, "h:p:c:s:r:i:It:a:p:P:g:S:C:v:T:A:B:D:l:F:o:V:M:b:R:w:f:")) != -1)
+    while ((opt = getopt(argc, argv, "N:Z:h:p:c:s:r:i:It:a:p:P:g:S:C:v:T:A:B:D:l:F:o:V:M:b:R:w:f:")) != -1)
     {
         switch (opt)
         {
@@ -679,7 +702,7 @@ int connectMeter(int argc, char* argv[])
                 con.settings.interfaceType = DLMS_INTERFACE_TYPE_HDLC;
             else  if (strcasecmp("WRAPPER", optarg) == 0)
                 con.settings.interfaceType = DLMS_INTERFACE_TYPE_WRAPPER;
-            else  if (strcasecmp("HdlcModeE", optarg) == 0)
+            else  if (strcasecmp("HdlcWithModeE", optarg) == 0 || strcasecmp("HdlcModeE", optarg) == 0)
                 con.settings.interfaceType = DLMS_INTERFACE_TYPE_HDLC_WITH_MODE_E;
             else  if (strcasecmp("Plc", optarg) == 0)
                 con.settings.interfaceType = DLMS_INTERFACE_TYPE_PLC;
@@ -691,7 +714,7 @@ int connectMeter(int argc, char* argv[])
                 con.settings.interfaceType = DLMS_INTERFACE_TYPE_PDU;
             else
             {
-                printf("Invalid interface option '%s'. (HDLC, WRAPPER, HdlcModeE, Plc, PlcHdlc)", optarg);
+                printf("Invalid interface option '%s'. (HDLC, WRAPPER, HdlcWithModeE, Plc, PlcHdlc)", optarg);
                 return 1;
             }
             //Update PLC settings.
@@ -726,6 +749,15 @@ int connectMeter(int argc, char* argv[])
                 return 1;
             }
             break;
+        case 'Z':
+#ifdef USE_COMPRESSION
+            if (strcasecmp(optarg, "v44") != 0) return 1;
+            useV44 = 1;
+            break;
+#else
+            fprintf(stderr, "Rebuild with USE_COMPRESSION for -Z v44.\n");
+            return 1;
+#endif
         case 'V':
             if (strcasecmp("Suite0", optarg) == 0)
             {
@@ -825,6 +857,9 @@ int connectMeter(int argc, char* argv[])
                 ShowHelp();
                 return 1;
             }
+            break;
+        case 'N':
+            generateLN = optarg;
             break;
         case 'g':
             //Get (read) selected objects.
@@ -983,6 +1018,9 @@ int connectMeter(int argc, char* argv[])
         }
     }
 
+#ifdef USE_COMPRESSION
+    if (useV44 && con.settings.cipher.suite == DLMS_SECURITY_SUITE_V0) return 1;
+#endif
     if (port != 0 || address != NULL)
     {
         if (port == 0)
@@ -995,11 +1033,11 @@ int connectMeter(int argc, char* argv[])
             printf("Missing mandatory host option.\n");
             return 1;
         }
-        ret = readTcpIpConnection(&con, address, port, readObjects, invocationCounter, outputFile);
+        ret = readTcpIpConnection(&con, address, port, readObjects, invocationCounter, outputFile, generateLN);
     }
     else if (serialPort != NULL)
     {
-        ret = readSerialPort(&con, serialPort, readObjects, invocationCounter, outputFile);
+        ret = readSerialPort(&con, serialPort, readObjects, invocationCounter, outputFile, generateLN);
     }
     else
     {
@@ -1017,7 +1055,7 @@ int connectMeter(int argc, char* argv[])
         printf("All items are read.\n");
     }
     cl_clear(&con.settings);
-    return 0;
+    return ret;
 }
 
 int main(int argc, char* argv[])

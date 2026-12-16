@@ -767,6 +767,16 @@ int readDLMSPacket(
         }
         else
         {
+#ifdef USE_COMPRESSION
+            // The cipher decodes in place. Reserve the negotiated PDU in addition to earlier blocks.
+            if (connection->settings.cipher.suite != DLMS_SECURITY_SUITE_V0)
+            {
+                unsigned long required = (unsigned long)reply->data.size + connection->settings.maxPduSize;
+                if (required > 65535UL) required = 65535UL;
+                if (required > bb_getCapacity(&reply->data) &&
+                    (ret = bb_capacity(&reply->data, (unsigned short)required)) != 0) break;
+            }
+#endif
             ret = cl_getData2(&connection->settings, &connection->data, reply, &notify, &isNotify);
             if (ret != 0 && ret != DLMS_ERROR_CODE_FALSE)
             {
@@ -1223,6 +1233,9 @@ int com_getAssociationView(connection* connection, const char* outputFile)
         printf("GetObjects failed %s\r\n", hlp_getErrorMessage(ret));
     }
     */
+    // cl_parseNextObject consumes raw AXDR. Avoid constructing an additional
+    // variant tree for the whole association view.
+    reply.ignoreValue = 1;
     // Parse object one at the time. This can be used if there is a limited amount of the memory available.
     // Only needed object can be created.
     if ((ret = cl_getObjectsRequest(&connection->settings, &data)) != 0 ||
@@ -1995,6 +2008,8 @@ int com_readValues(connection* connection)
             {
                 break;
             }
+            // The association secret is write-only.
+            if (object->objectType == DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME && ch == 7) continue;
             ret = com_read(connection, object, ch);
             if (ret != DLMS_ERROR_CODE_OK)
             {
@@ -2018,10 +2033,7 @@ int com_readValues(connection* connection)
         if (connection->trace > GX_TRACE_LEVEL_WARNING)
         {
             ret = obj_toString(object, &data);
-            if (ret != DLMS_ERROR_CODE_OK)
-            {
-                break;
-            }
+            if (ret != DLMS_ERROR_CODE_OK) break;
             if (data != NULL)
             {
                 printf("%s", data);

@@ -23,6 +23,8 @@
 #include "../../development/include/cosem.h"
 #include "connection.h"
 
+int com_generateCertificates(connection* con, const char* name);
+
 //Make connection using TCP/IP connection.
 int com_makeConnect(
     connection *connection,

@@ -710,6 +710,9 @@ int cosem_init4(void *object, const uint16_t expectedSize,
     if (type == DLMS_OBJECT_TYPE_IEC_61334_4_32_LLC_SETUP)
     {
         ((gxIec61334432LlcSetup *)object)->maxFrameLength = 134;
+#if defined(DLMS_IEC_61334_REPLY_STATUS_LIST)
+        var_init(&((gxIec61334432LlcSetup *)object)->replyStatusList);
+#endif
     }
 #endif
     /* Set default values, if any. */

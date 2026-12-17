@@ -48,7 +48,12 @@
 #endif /*DLMS_DEBUG */
 
 /*Serialization version is increased every time when structure of serialized data is changed. */
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+#define GX_SERIALIZER_AXDR_OBJECTS
+#define SERIALIZATION_VERSION 4
+#else
 #define SERIALIZATION_VERSION 2
+#endif
 
 #if defined(_WIN32) || defined(_WIN64) || defined(__linux__)
 #include <assert.h>
@@ -4618,10 +4623,10 @@ int ser_saveAssociationShortName(
         }
     }
     /*Security Setup Reference is from version 2. */
-    if (ret == 0 && object->base.version > 2)
+    if (ret == 0 && (object->base.version > 2 || (serializeSettings->version >= 3 && object->base.version > 0)))
     {
 #ifndef DLMS_IGNORE_SECURITY_SETUP
-        if (!isAttributeSet(serializeSettings, ignored, 9))
+        if (!isAttributeSet(serializeSettings, ignored, object->base.version > 2 ? 9 : 4))
         {
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
             ret = ser_set(serializeSettings, obj_getLogicalName((gxObject *)object->securitySetup), 6
@@ -4732,6 +4737,24 @@ int ser_saveProfileGeneric(
         (!isAttributeSet(serializeSettings, ignored, 8) && (ret = ser_saveUInt32(serializeSettings, object->profileEntries)) != 0))
     {
     }
+#ifdef GX_SERIALIZER_AXDR_OBJECTS
+    if (ret == 0 && serializeSettings->version >= 3 && !isAttributeSet(serializeSettings, ignored, 2))
+    {
+        uint16_t pos;
+        dlmsVARIANT row;
+        var_init(&row);
+        row.vt = DLMS_DATA_TYPE_STRUCTURE;
+        ret = ser_saveUInt16(serializeSettings, object->buffer.size);
+        for (pos = 0; ret == 0 && pos < object->buffer.size; ++pos)
+        {
+            ret = arr_getByIndex(&object->buffer, pos, (void **)&row.Arr);
+            if (ret == 0)
+            {
+                ret = ser_saveBytes(&row, serializeSettings);
+            }
+        }
+    }
+#endif
     return ret;
 }
 #endif /*DLMS_IGNORE_PROFILE_GENERIC */
@@ -4899,8 +4922,18 @@ int ser_saveGsmDiagnostic(
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
         ret = ser_saveOctetString(serializeSettings, &object->operatorName);
 #else
-        ret = ser_saveOctetString2(serializeSettings, object->operatorName, (uint16_t)strlen(object->operatorName));
+        /* An empty operator name is stored as NULL by cosem_setGsmDiagnostic. */
+        size_t length = object->operatorName == NULL ? 0 : strlen(object->operatorName);
+        if (length > 0xFFFFu)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        ret = ser_saveOctetString2(serializeSettings, object->operatorName, (uint16_t)length);
 #endif /*DLMS_IGNORE_MALLOC */
+        if (ret != 0)
+        {
+            return ret;
+        }
     }
     if ((!isAttributeSet(serializeSettings, ignored, 3) && (ret = ser_saveUInt8(serializeSettings, object->status)) != 0) ||
         (!isAttributeSet(serializeSettings, ignored, 4) && (ret = ser_saveUInt8(serializeSettings, object->circuitSwitchStatus)) != 0) ||
@@ -8389,6 +8422,292 @@ static int ser_saveCommunicationPortProtection(gxSerializerSettings *serializeSe
 
 #endif /*DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION */
 
+#ifdef GX_SERIALIZER_AXDR_OBJECTS
+/* Version 3 stores the previously empty records as length-prefixed A-XDR
+   attributes. Older streams still use their original object layouts. */
+static int ser_usesAxdrRecord(const gxObject *object)
+{
+    switch (object->objectType)
+    {
+#ifndef DLMS_IGNORE_IEC_61334_4_32_LLC_SETUP
+    case DLMS_OBJECT_TYPE_IEC_61334_4_32_LLC_SETUP:
+#ifdef DLMS_IEC_61334_REPLY_STATUS_LIST
+        return object->version == 1;
+#else
+        return 0;
+#endif
+#endif
+#ifndef DLMS_IGNORE_FUNCTION_CONTROL
+    case DLMS_OBJECT_TYPE_FUNCTION_CONTROL:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_PARAMETER_MONITOR
+    case DLMS_OBJECT_TYPE_PARAMETER_MONITOR:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_TOKEN_GATEWAY
+    case DLMS_OBJECT_TYPE_TOKEN_GATEWAY:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS
+    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP
+    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_SETUP:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS
+    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS
+    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_COUNTERS:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA
+    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION
+    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_ARBITRATOR
+    case DLMS_OBJECT_TYPE_ARBITRATOR:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP
+    case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE1_SETUP:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP
+    case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE2_SETUP:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP
+    case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE3_SETUP:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_SFSK_ACTIVE_INITIATOR
+    case DLMS_OBJECT_TYPE_SFSK_ACTIVE_INITIATOR:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_SFSK_MAC_COUNTERS
+    case DLMS_OBJECT_TYPE_SFSK_MAC_COUNTERS:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS
+    case DLMS_OBJECT_TYPE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_SFSK_PHY_MAC_SETUP
+    case DLMS_OBJECT_TYPE_SFSK_PHY_MAC_SETUP:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST
+    case DLMS_OBJECT_TYPE_SFSK_REPORTING_SYSTEM_LIST:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_LTE_MONITORING
+    case DLMS_OBJECT_TYPE_LTE_MONITORING:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_SCHEDULE
+    case DLMS_OBJECT_TYPE_SCHEDULE:
+        return 1;
+#endif
+#ifndef DLMS_IGNORE_ACCOUNT
+    case DLMS_OBJECT_TYPE_ACCOUNT:
+        return 1;
+#endif
+    default:
+        return 0;
+    }
+}
+
+/* v4 keeps client-side encoding details that have no equivalent in the
+ * scalar model. Filter them with the same attribute mask as the value. */
+static int ser_clientEncoding(gxSerializerSettings *s, gxObject *object, unsigned char loading)
+{
+    uint32_t ignored = ser_getIgnoredAttributes(s, object);
+    int ret = 0;
+    (void)ignored;
+    (void)loading;
+    switch (object->objectType)
+    {
+#ifndef DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
+    case DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME:
+    {
+        gxAssociationLogicalName *item = (gxAssociationLogicalName *)object;
+        if (ret == 0 && !isAttributeSet(s, ignored, 2))
+        {
+            if (!loading && item->clientView.size > 65535)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            ret = loading ? ser_loadOctetString(s, &item->clientView) : ser_saveOctetString(s, &item->clientView);
+        }
+        if (ret == 0 && !isAttributeSet(s, ignored, 4))
+        {
+            ret = loading ? ser_loadUInt8(s, &item->contextStructure) : ser_saveUInt8(s, item->contextStructure);
+        }
+        if (ret == 0 && !isAttributeSet(s, ignored, 6))
+        {
+            ret = loading ? ser_loadUInt8(s, &item->mechanismStructure) : ser_saveUInt8(s, item->mechanismStructure);
+        }
+        break;
+    }
+#endif
+#ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
+    case DLMS_OBJECT_TYPE_ASSOCIATION_SHORT_NAME:
+    {
+        gxAssociationShortName *item = (gxAssociationShortName *)object;
+        if (ret == 0 && !isAttributeSet(s, ignored, 3))
+        {
+            if (!loading && item->clientRights.size > 65535)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            ret = loading ? ser_loadOctetString(s, &item->clientRights) : ser_saveOctetString(s, &item->clientRights);
+        }
+        break;
+    }
+#endif
+#ifndef DLMS_IGNORE_CREDIT
+    case DLMS_OBJECT_TYPE_CREDIT:
+    {
+        gxCredit *item = (gxCredit *)object;
+        if (ret == 0 && !isAttributeSet(s, ignored, 7))
+        {
+            ret = loading ? ser_loadUInt8(s, &item->creditBits) : ser_saveUInt8(s, item->creditBits);
+        }
+        break;
+    }
+#endif
+#ifndef DLMS_IGNORE_CHARGE
+    case DLMS_OBJECT_TYPE_CHARGE:
+    {
+        gxCharge *item = (gxCharge *)object;
+        if (ret == 0 && !isAttributeSet(s, ignored, 9))
+        {
+            ret = loading ? ser_loadUInt8(s, &item->chargeBits) : ser_saveUInt8(s, item->chargeBits);
+        }
+        break;
+    }
+#endif
+#ifdef DLMS_ITALIAN_STANDARD
+    case DLMS_OBJECT_TYPE_TARIFF_PLAN:
+    {
+        gxTariffPlan *item = (gxTariffPlan *)object;
+        if (ret == 0 && !isAttributeSet(s, ignored, 5))
+        {
+            /* The Italian datetime encoding defaults hundredths to zero.
+             * An imported TIME octet string can specify FF (unspecified). */
+            unsigned char fraction = 0;
+            ret = loading ? ser_loadUInt8(s, &item->activationOctets) : ser_saveUInt8(s, item->activationOctets);
+            if (ret == 0 && item->activationOctets)
+            {
+                if (loading)
+                {
+                    ret = ser_loadUInt8(s, &fraction);
+                    if (ret == 0)
+                    {
+                        if (fraction == 0xFF)
+                        {
+                            item->activationTime.skip |= DATETIME_SKIPS_MS;
+                        }
+                        else if (fraction <= 99)
+                        {
+                            item->activationTime.skip &= ~DATETIME_SKIPS_MS;
+                            item->activationTime.millisecond = (uint16_t)(fraction * 10);
+                        }
+                        else
+                        {
+                            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+                        }
+                    }
+                }
+                else
+                {
+                    fraction = (item->activationTime.skip & DATETIME_SKIPS_MS) ? 0xFF :
+                               (unsigned char)(item->activationTime.millisecond / 10);
+                    ret = ser_saveUInt8(s, fraction);
+                }
+            }
+        }
+        break;
+    }
+#endif
+    default:
+        break;
+    }
+    return ret;
+}
+
+static int ser_axdrRecord(gxSerializerSettings *serializer, gxObject *object,
+                          dlmsSettings *settings, unsigned char loading)
+{
+    unsigned char index;
+    unsigned char count = obj_attributeCount(object);
+    uint32_t ignored = ser_getIgnoredAttributes(serializer, object);
+    gxValueEventArg event;
+    gxByteBuffer buffer;
+    gxDataInfo info;
+    int ret = 0;
+    for (index = 2; index <= count && ret == 0; ++index)
+    {
+        if (isAttributeSet(serializer, ignored, index))
+        {
+            continue;
+        }
+        BYTE_BUFFER_INIT(&buffer);
+        ve_init(&event);
+        event.target = object;
+        event.index = index;
+        if (loading)
+        {
+            ret = ser_loadOctetString(serializer, &buffer);
+            if (ret == 0)
+            {
+                di_init(&info);
+                ret = dlms_getData(&buffer, &info, &event.value);
+                if (ret == 0 && (!info.complete || buffer.position != buffer.size))
+                {
+                    ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                }
+            }
+            if (ret == 0)
+            {
+#ifdef DLMS_WELMEC
+                ret = cosem_setValue(settings, &event);
+#else
+                ret = cosem_setStoredAttribute(settings, &event);
+#endif
+            }
+        }
+        else
+        {
+            event.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+            event.value.byteArr = &buffer;
+            ret = cosem_getStoredAttribute(&event);
+            event.value.vt = DLMS_DATA_TYPE_NONE;
+            if (ret == 0 && (buffer.size == 0 || buffer.size > 65535))
+            {
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            if (ret == 0)
+            {
+                ret = ser_saveOctetString(serializer, &buffer);
+            }
+        }
+        ve_clear(&event);
+        bb_clear(&buffer);
+    }
+    return ret;
+}
+#endif
+
 int ser_saveObject(
     gxSerializerSettings *serializeSettings,
     gxObject *object)
@@ -8399,6 +8718,12 @@ int ser_saveObject(
         /*If object is ignored. */
         return 0;
     }
+#ifdef GX_SERIALIZER_AXDR_OBJECTS
+    if (serializeSettings->version >= 3 && ser_usesAxdrRecord(object))
+    {
+        return ser_axdrRecord(serializeSettings, object, NULL, 0);
+    }
+#endif
     switch (object->objectType)
     {
 #ifndef DLMS_IGNORE_IEC_61334_4_32_LLC_SETUP
@@ -8970,6 +9295,12 @@ int ser_saveObject(
     default: /*Unknown type. */
         ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
+#ifdef GX_SERIALIZER_AXDR_OBJECTS
+    if (ret == 0 && serializeSettings->version >= 4)
+    {
+        ret = ser_clientEncoding(serializeSettings, object, 0);
+    }
+#endif
     return ret;
 }
 
@@ -9015,6 +9346,7 @@ static int ser_saveObjectsFiltered(
     ver = 0;
     dataSize = 0;
     /*Serializer version number only if it's changed. */
+    serializeSettings->version = SERIALIZATION_VERSION;
     ret = ser_loadUInt8(serializeSettings, &ver);
     /*If version has changed. */
     if (ret != 0 || ver != SERIALIZATION_VERSION)
@@ -9118,6 +9450,7 @@ static int ser_saveObjectArrayFiltered(
 #endif /*DLMS_IGNORE_MALLOC */
     ver = 0;
     /*Serializer version number only if it's changed. */
+    serializeSettings->version = SERIALIZATION_VERSION;
     ret = ser_loadUInt8(serializeSettings, &ver);
     dataSize = 0;
     /*If version has changed. */
@@ -12051,9 +12384,16 @@ int ser_loadAssociationLogicalName(
                             break;
                         }
                         obj->version = version;
-                        oa_push(&object->objectList, obj);
 #endif /*DLMS_IGNORE_MALLOC */
                     }
+#ifndef DLMS_IGNORE_MALLOC
+                    /* Existing objects also belong to the restored association view. */
+                    ret = oa_push(&object->objectList, obj);
+                    if (ret != 0)
+                    {
+                        break;
+                    }
+#endif
                 }
             }
         }
@@ -12243,11 +12583,11 @@ int ser_loadAssociationShortName(
             return ret;
         }
     }
-    if (ret == 0 && !isAttributeSet(serializeSettings, ignored, 9))
+    if (ret == 0 && !isAttributeSet(serializeSettings, ignored, object->base.version > 2 ? 9 : 4))
     {
 #ifndef DLMS_IGNORE_SECURITY_SETUP
-        /*Security Setup Reference is from version 1. */
-        if (object->base.version > 0)
+        /* Versions 1 and 2 of the stream omitted the reference for class versions below 3. */
+        if (object->base.version > 2 || (serializeSettings->version >= 3 && object->base.version > 0))
         {
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
             unsigned char ln[6];
@@ -12276,7 +12616,7 @@ int ser_loadAssociationShortName(
     if (ret == 0 && !isAttributeSet(serializeSettings, ignored, 10))
     {
         obj_clearUserList(&object->userList);
-        if (object->base.version > 1)
+        if (object->base.version > 3)
         {
             if ((ret = ser_loadArray(serializeSettings, &object->userList, &count)) == 0)
             {
@@ -12394,6 +12734,43 @@ int ser_loadProfileGeneric(
         {
         }
     }
+#ifdef GX_SERIALIZER_AXDR_OBJECTS
+    if (ret == 0 && serializeSettings->version >= 3 && !isAttributeSet(serializeSettings, ignored, 2))
+    {
+        uint16_t pos, count = 0;
+        gxArray rows;
+        dlmsVARIANT row;
+        arr_init(&rows);
+        ret = ser_loadUInt16(serializeSettings, &count);
+        for (pos = 0; ret == 0 && pos < count; ++pos)
+        {
+            var_init(&row);
+            ret = ser_loadVariant(&row, serializeSettings);
+            if (ret == 0 && (row.vt != DLMS_DATA_TYPE_STRUCTURE || row.Arr == NULL ||
+                row.Arr->size != object->captureObjects.size))
+            {
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            if (ret == 0)
+            {
+                ret = arr_push(&rows, row.Arr);
+            }
+            if (ret != 0)
+            {
+                var_clear(&row);
+            }
+        }
+        if (ret == 0)
+        {
+            obj_clearProfileGenericBuffer(&object->buffer);
+            object->buffer = rows;
+        }
+        else
+        {
+            obj_clearProfileGenericBuffer(&rows);
+        }
+    }
+#endif
     return ret;
 }
 #endif /*DLMS_IGNORE_PROFILE_GENERIC */
@@ -17053,6 +17430,12 @@ int ser_loadObject(
         /*If object is ignored. */
         return 0;
     }
+#ifdef GX_SERIALIZER_AXDR_OBJECTS
+    if (serializeSettings->version >= 3 && ser_usesAxdrRecord(object))
+    {
+        return ser_axdrRecord(serializeSettings, object, settings, 1);
+    }
+#endif
     switch (object->objectType)
     {
 #ifndef DLMS_IGNORE_IEC_61334_4_32_LLC_SETUP
@@ -17622,6 +18005,12 @@ int ser_loadObject(
     default: /*Unknown type. */
         ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
+#ifdef GX_SERIALIZER_AXDR_OBJECTS
+    if (ret == 0 && serializeSettings->version >= 4)
+    {
+        ret = ser_clientEncoding(serializeSettings, object, 1);
+    }
+#endif
     return ret;
 }
 

@@ -54,6 +54,13 @@ extern "C"
      */
     int cosem_setValue(dlmsSettings *settings, gxValueEventArg *e);
 
+    /** Restore one decoded serializer attribute without invoking server operations.
+     * @param settings Session owning the referenced objects.
+     * @param e Event with the destination object, attribute index and decoded value.
+     * @return Zero on success, otherwise a DLMS error.
+     */
+    int cosem_setStoredAttribute(dlmsSettings *settings, gxValueEventArg *e);
+
     /*/////////////////////////////////////////////////////////////////////// */
     /* The season profile is sorted according to start date */
     /* (in increasing order). */

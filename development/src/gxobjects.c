@@ -1795,7 +1795,10 @@ void obj_clear(gxObject *object)
         {
 #ifndef DLMS_IGNORE_IEC_61334_4_32_LLC_SETUP
         case DLMS_OBJECT_TYPE_IEC_61334_4_32_LLC_SETUP:
-            break; /* Only common object/access state is owned. */
+#if defined(DLMS_IEC_61334_REPLY_STATUS_LIST)
+            var_clear(&((gxIec61334432LlcSetup *)object)->replyStatusList);
+#endif
+            break;
 #endif
 
 #ifndef DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION
@@ -2082,6 +2085,9 @@ void obj_clear(gxObject *object)
 #ifndef DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
         case DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME:
             oa_empty(&((gxAssociationLogicalName *)object)->objectList);
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+            bb_clear(&((gxAssociationLogicalName *)object)->clientView);
+#endif
             ((gxAssociationLogicalName *)object)->xDLMSContextInfo.conformance = (DLMS_CONFORMANCE)0;
             bb_clear(&((gxAssociationLogicalName *)object)->xDLMSContextInfo.cypheringInfo);
             bb_clear(&((gxAssociationLogicalName *)object)->secret);
@@ -2102,6 +2108,9 @@ void obj_clear(gxObject *object)
         case DLMS_OBJECT_TYPE_ASSOCIATION_SHORT_NAME:
 #ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
             oa_empty(&((gxAssociationShortName *)object)->objectList);
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+            bb_clear(&((gxAssociationShortName *)object)->clientRights);
+#endif
             bb_clear(&((gxAssociationShortName *)object)->secret);
 #endif /*DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
             break;
@@ -2651,6 +2660,12 @@ unsigned char obj_attributeCount(gxObject *object)
 #ifndef DLMS_IGNORE_IEC_61334_4_32_LLC_SETUP
     if (object->objectType == DLMS_OBJECT_TYPE_IEC_61334_4_32_LLC_SETUP)
     {
+#if defined(DLMS_IEC_61334_REPLY_STATUS_LIST)
+        if (object->version == 1)
+        {
+            return 3;
+        }
+#endif
         return 2;
     }
 #endif
@@ -3172,7 +3187,7 @@ unsigned char obj_attributeCount(gxObject *object)
 #endif /*DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS */
 #ifndef DLMS_IGNORE_SFSK_PHY_MAC_SETUP
     case DLMS_OBJECT_TYPE_SFSK_PHY_MAC_SETUP:
-        ret = 14;
+        ret = 15;
         break;
 #endif /*DLMS_IGNORE_SFSK_PHY_MAC_SETUP */
 #ifndef DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST

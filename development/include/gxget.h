@@ -192,6 +192,12 @@ extern "C"
         dlmsSettings *settings,
         gxValueEventArg *e);
 
+    /** Encode a serializer-backed attribute into an initialized event byte buffer.
+     * @param e Event with a valid target, attribute index and caller-owned output.
+     * @return Zero on success, or a DLMS error for unsupported objects or invalid data.
+     */
+    int cosem_getStoredAttribute(gxValueEventArg *e);
+
 #ifndef DLMS_IGNORE_G3_PLC_MAC_SETUP
     int cosem_getG3PlcMacSetupNeighbourTables(
         gxArray *tables,

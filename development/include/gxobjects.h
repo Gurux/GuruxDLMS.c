@@ -1234,6 +1234,9 @@ extern "C"
         * Date starting period in which the entry is valid.
         */
         gxtime endDate;
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        unsigned char weekdayBits;
+#endif
     } gxScheduleEntry;
 
     /*
@@ -1693,6 +1696,10 @@ extern "C"
 #else
         gxKey2 currentUser;
 #endif /*DLMS_IGNORE_MALLOC */
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        /* Access list can precede the SN object list. */
+        gxByteBuffer clientRights;
+#endif
     } gxAssociationShortName;
 #endif /*DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
 
@@ -1919,6 +1926,12 @@ extern "C"
          */
         gxKey2 currentUser;
 #endif /*DLMS_IGNORE_MALLOC */
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        unsigned char contextStructure;
+        unsigned char mechanismStructure;
+        /* Client view includes per-association access selectors and duplicate entries. */
+        gxByteBuffer clientView;
+#endif
     } gxAssociationLogicalName;
 
 #endif /*DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME */
@@ -4957,6 +4970,9 @@ extern "C"
         gxPushDelivery delivery;
         /*Executed time. This is for internal use. */
         uint32_t executedTime;
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        unsigned char emptyPortReference;
+#endif
     } gxPushSetup;
 #endif /*DLMS_IGNORE_PUSH_SETUP */
 
@@ -5491,6 +5507,9 @@ extern "C"
         unsigned char creditReference[6];
         unsigned char chargeReference[6];
         DLMS_CREDIT_COLLECTION_CONFIGURATION collectionConfiguration;
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        unsigned char collectionBits;
+#endif
     } gxCreditChargeConfiguration;
 
     /*
@@ -5820,6 +5839,9 @@ extern "C"
          * Attribute 19: Defines the period, in seconds, over which the maximum provision limit applies.
          */
         int32_t maxProvisionPeriod;
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        unsigned char statusBits;
+#endif
     } gxAccount;
 #endif /*DLMS_IGNORE_ACCOUNT */
 
@@ -5935,6 +5957,9 @@ extern "C"
          * time disables this reset.
          */
         gxtime period;
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        unsigned char creditBits;
+#endif
     } gxCredit;
 
 #endif /*DLMS_IGNORE_CREDIT */
@@ -6130,6 +6155,9 @@ extern "C"
          * Values from 0 to 10,000 represent 0 to 100 percent.
          */
         uint16_t proportion;
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        unsigned char chargeBits;
+#endif
     } gxCharge;
 #endif /*DLMS_IGNORE_CHARGE */
 
@@ -8795,10 +8823,11 @@ extern "C"
 
 #ifndef DLMS_IGNORE_IEC_61334_4_32_LLC_SETUP
     /**
-     * IEC 61334-4-32 LLC Setup, COSEM class 55, version 0.
+     * IEC 61334-4-32 LLC Setup, COSEM class 55, version 0 or 1.
      * Initialize with cosem_init2/INIT_OBJECT; maxFrameLength defaults to 134.
      * Attribute 1 is the logical name; attribute 2 is the maximum LLC frame
-     * length in octets, encoded as unsigned 16-bit. No methods or owned buffers.
+     * length in octets, encoded as unsigned 16-bit. Version 1 also owns the
+     * reply status list when DLMS_IEC_61334_REPLY_STATUS_LIST is enabled. No methods.
      * Access is nonblocking and requires caller synchronization. obj_clear
      * releases common object/access state; no transport is opened or closed.
      */
@@ -8808,6 +8837,10 @@ extern "C"
         gxObject base;
         /** Attribute 2: maximum frame length in octets; default 134. */
         uint16_t maxFrameLength;
+#if defined(DLMS_IEC_61334_REPLY_STATUS_LIST)
+        /** Attribute 3: pairs of LSAP selector and waiting LSDU length. */
+        dlmsVARIANT replyStatusList;
+#endif
     } gxIec61334432LlcSetup;
 #endif /*DLMS_IGNORE_IEC_61334_4_32_LLC_SETUP */
 
@@ -9271,6 +9304,9 @@ extern "C"
          * Attribute 5: Sets the date and time at which the tariff plan is activated.
          */
         gxtime activationTime;
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        unsigned char activationOctets;
+#endif
     } gxTariffPlan;
 
 #endif /*DLMS_ITALIAN_STANDARD */

@@ -386,6 +386,15 @@ extern "C"
 #define DLMS_PUSH_SETUP_VERSION 0
 #endif
 
+/**
+ * Define DLMS_IEC_61334_REPLY_STATUS_LIST consistently across the library and
+ * its consumers to enable class 55 version 1. This adds one owned variant to
+ * gxIec61334432LlcSetup. Leave undefined for the version 0 ABI.
+ */
+#if defined(DLMS_IEC_61334_REPLY_STATUS_LIST) && (defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES))
+#error DLMS_IEC_61334_REPLY_STATUS_LIST requires dynamic variant storage.
+#endif
+
 #if DLMS_PUSH_SETUP_VERSION < 0 || DLMS_PUSH_SETUP_VERSION > 2
 #error DLMS_PUSH_SETUP_VERSION must be 0, 1 or 2.
 #endif

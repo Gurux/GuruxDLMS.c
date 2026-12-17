@@ -1986,6 +1986,183 @@ int cosem_setCommunicationPortProtection(gxCommunicationPortProtection *object, 
 
 #endif /*DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION */
 
+/* Keep stored attributes independent of the server invocation handlers. */
+int cosem_setStoredAttribute(dlmsSettings *settings, gxValueEventArg *e)
+{
+    int ret = DLMS_ERROR_CODE_OK;
+    (void)settings;
+    switch (e->target->objectType)
+    {
+#ifndef DLMS_IGNORE_IEC_61334_4_32_LLC_SETUP
+    case DLMS_OBJECT_TYPE_IEC_61334_4_32_LLC_SETUP:
+    {
+        uint16_t length;
+#if defined(DLMS_IEC_61334_REPLY_STATUS_LIST)
+        if (e->target->version == 1 && e->index == 3)
+        {
+            uint16_t pos;
+            unsigned char col;
+            dlmsVARIANT *row;
+            dlmsVARIANT *cell;
+            if (e->value.vt != DLMS_DATA_TYPE_ARRAY || e->value.Arr == NULL)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            for (pos = 0; pos < e->value.Arr->size; ++pos)
+            {
+                if (va_getByIndex(e->value.Arr, pos, &row) != 0 ||
+                    row->vt != DLMS_DATA_TYPE_STRUCTURE || row->Arr == NULL || row->Arr->size != 2)
+                {
+                    return DLMS_ERROR_CODE_INVALID_PARAMETER;
+                }
+                for (col = 0; col < 2; ++col)
+                {
+                    if (va_getByIndex(row->Arr, col, &cell) != 0 || cell->vt != DLMS_DATA_TYPE_UINT8)
+                    {
+                        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+                    }
+                }
+            }
+            ret = var_copy(&((gxIec61334432LlcSetup *)e->target)->replyStatusList, &e->value);
+            break;
+        }
+        if (e->index != 2 || e->target->version > 1)
+#else
+        if (e->index != 2 || e->target->version != 0)
+#endif
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        ret = cosem_getUInt16(e->value.byteArr, &length);
+        if (ret != 0)
+        {
+            return ret;
+        }
+#else
+        if (e->value.vt != DLMS_DATA_TYPE_UINT16)
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+        length = e->value.uiVal;
+#endif
+        ((gxIec61334432LlcSetup *)e->target)->maxFrameLength = length;
+        break;
+    }
+#endif
+#ifndef DLMS_IGNORE_FUNCTION_CONTROL
+    case DLMS_OBJECT_TYPE_FUNCTION_CONTROL:
+        ret = cosem_setFunctionControl(settings,
+                                       (gxFunctionControl *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_FUNCTION_CONTROL */
+#ifndef DLMS_IGNORE_PARAMETER_MONITOR
+    case DLMS_OBJECT_TYPE_PARAMETER_MONITOR:
+        ret = cosem_setParameterMonitor(settings, (gxParameterMonitor *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_PARAMETER_MONITOR */
+#ifndef DLMS_IGNORE_TOKEN_GATEWAY
+    case DLMS_OBJECT_TYPE_TOKEN_GATEWAY:
+        ret = cosem_setTokenGateway((gxTokenGateway *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_TOKEN_GATEWAY */
+#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS
+    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS:
+        ret = cosem_setPrimeNbOfdmPlcPhysicalLayerCounters(settings, (gxPrimeNbOfdmPlcPhysicalLayerCounters *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS */
+#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP
+    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_SETUP:
+        ret = cosem_setPrimeNbOfdmPlcMacSetup(settings, (gxPrimeNbOfdmPlcMacSetup *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP */
+#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS
+    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS:
+        ret = cosem_setPrimeNbOfdmPlcMacFunctionalParameters(settings, (gxPrimeNbOfdmPlcMacFunctionalParameters *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS */
+#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS
+    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_COUNTERS:
+        ret = cosem_setPrimeNbOfdmPlcMacCounters(settings, (gxPrimeNbOfdmPlcMacCounters *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS */
+#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA
+    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA:
+        ret = cosem_setPrimeNbOfdmPlcMacNetworkAdministrationData(settings, (gxPrimeNbOfdmPlcMacNetworkAdministrationData *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA */
+#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION
+    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION:
+        ret = cosem_setPrimeNbOfdmPlcApplicationsIdentification(settings, (gxPrimeNbOfdmPlcApplicationsIdentification *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION */
+#ifndef DLMS_IGNORE_ARBITRATOR
+    case DLMS_OBJECT_TYPE_ARBITRATOR:
+        ret = cosem_setArbitrator(settings, (gxArbitrator *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_ARBITRATOR */
+#ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP
+    case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE1_SETUP:
+        ret = cosem_setIec8802LlcType1Setup(settings, (gxIec8802LlcType1Setup *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP */
+#ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP
+    case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE2_SETUP:
+        ret = cosem_setIec8802LlcType2Setup(settings, (gxIec8802LlcType2Setup *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP */
+#ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP
+    case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE3_SETUP:
+        ret = cosem_setIec8802LlcType3Setup(settings, (gxIec8802LlcType3Setup *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP */
+#ifndef DLMS_IGNORE_SFSK_ACTIVE_INITIATOR
+    case DLMS_OBJECT_TYPE_SFSK_ACTIVE_INITIATOR:
+        ret = cosem_setSFSKActiveInitiator(settings, (gxSFSKActiveInitiator *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_SFSK_ACTIVE_INITIATOR */
+#ifndef DLMS_IGNORE_SFSK_MAC_COUNTERS
+    case DLMS_OBJECT_TYPE_SFSK_MAC_COUNTERS:
+        ret = cosem_setFSKMacCounters(settings, (gxFSKMacCounters *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_SFSK_MAC_COUNTERS */
+#ifndef DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS
+    case DLMS_OBJECT_TYPE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS:
+        ret = cosem_setSFSKMacSynchronizationTimeouts(settings, (gxSFSKMacSynchronizationTimeouts *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS */
+#ifndef DLMS_IGNORE_SFSK_PHY_MAC_SETUP
+    case DLMS_OBJECT_TYPE_SFSK_PHY_MAC_SETUP:
+        ret = cosem_setSFSKPhyMacSetUp(settings, (gxSFSKPhyMacSetUp *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_SFSK_PHY_MAC_SETUP */
+#ifndef DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST
+    case DLMS_OBJECT_TYPE_SFSK_REPORTING_SYSTEM_LIST:
+        ret = cosem_setSFSKReportingSystemList(settings, (gxSFSKReportingSystemList *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST */
+#ifndef DLMS_IGNORE_LTE_MONITORING
+    case DLMS_OBJECT_TYPE_LTE_MONITORING:
+        ret = cosem_setLteMonitoring(settings, (gxLteMonitoring *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_LTE_MONITORING */
+#ifndef DLMS_IGNORE_SCHEDULE
+    case DLMS_OBJECT_TYPE_SCHEDULE:
+        ret = cosem_setSchedule(settings, (gxSchedule *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_SCHEDULE */
+#ifndef DLMS_IGNORE_ACCOUNT
+    case DLMS_OBJECT_TYPE_ACCOUNT:
+        ret = cosem_setAccount((gxAccount *)e->target, e->index, &e->value);
+        break;
+#endif /*DLMS_IGNORE_ACCOUNT */
+    default:
+        /*Unknown type. */
+        ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    return ret;
+}
+
 int cosem_setValue(dlmsSettings *settings, gxValueEventArg *e)
 {
     int ret = DLMS_ERROR_CODE_OK;
@@ -2014,31 +2191,6 @@ int cosem_setValue(dlmsSettings *settings, gxValueEventArg *e)
     }
     switch (e->target->objectType)
     {
-#ifndef DLMS_IGNORE_IEC_61334_4_32_LLC_SETUP
-    case DLMS_OBJECT_TYPE_IEC_61334_4_32_LLC_SETUP:
-    {
-        uint16_t length;
-        if (e->index != 2 || e->target->version != 0)
-        {
-            return DLMS_ERROR_CODE_INVALID_PARAMETER;
-        }
-#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-        ret = cosem_getUInt16(e->value.byteArr, &length);
-        if (ret != 0)
-        {
-            return ret;
-        }
-#else
-        if (e->value.vt != DLMS_DATA_TYPE_UINT16)
-        {
-            return DLMS_ERROR_CODE_UNMATCH_TYPE;
-        }
-        length = e->value.uiVal;
-#endif
-        ((gxIec61334432LlcSetup *)e->target)->maxFrameLength = length;
-        break;
-    }
-#endif
 
 #ifndef DLMS_IGNORE_COMMUNICATION_PORT_PROTECTION
     case DLMS_OBJECT_TYPE_COMMUNICATION_PORT_PROTECTION:
@@ -2374,11 +2526,6 @@ int cosem_setValue(dlmsSettings *settings, gxValueEventArg *e)
         ret = cosem_setSapAssignment((gxSapAssignment *)e->target, e->index, &e->value);
         break;
 #endif /*DLMS_IGNORE_SAP_ASSIGNMENT */
-#ifndef DLMS_IGNORE_SCHEDULE
-    case DLMS_OBJECT_TYPE_SCHEDULE:
-        ret = cosem_setSchedule(settings, (gxSchedule *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_SCHEDULE */
 #ifndef DLMS_IGNORE_SCRIPT_TABLE
     case DLMS_OBJECT_TYPE_SCRIPT_TABLE:
         ret = cosem_setScriptTable(settings, (gxScriptTable *)e->target, e->index, &e->value);
@@ -2425,12 +2572,6 @@ int cosem_setValue(dlmsSettings *settings, gxValueEventArg *e)
                                     e->index, &e->value);
         break;
 #endif /*DLMS_IGNORE_G3_PLC_6LO_WPAN */
-#ifndef DLMS_IGNORE_FUNCTION_CONTROL
-    case DLMS_OBJECT_TYPE_FUNCTION_CONTROL:
-        ret = cosem_setFunctionControl(settings,
-                                       (gxFunctionControl *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_FUNCTION_CONTROL */
 #ifndef DLMS_IGNORE_ARRAY_MANAGER
     case DLMS_OBJECT_TYPE_ARRAY_MANAGER:
         ret = cosem_setArrayManager(settings,
@@ -2460,11 +2601,6 @@ int cosem_setValue(dlmsSettings *settings, gxValueEventArg *e)
         ret = legacy_setDataProtection((gxDataProtection *)e->target, e->index, &e->value);
         break;
 #endif /*DLMS_IGNORE_DATA_PROTECTION */
-#ifndef DLMS_IGNORE_ACCOUNT
-    case DLMS_OBJECT_TYPE_ACCOUNT:
-        ret = cosem_setAccount((gxAccount *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_ACCOUNT */
 #ifndef DLMS_IGNORE_CREDIT
     case DLMS_OBJECT_TYPE_CREDIT:
         ret = cosem_setCredit((gxCredit *)e->target, e->index, &e->value);
@@ -2475,11 +2611,6 @@ int cosem_setValue(dlmsSettings *settings, gxValueEventArg *e)
         ret = cosem_setCharge(settings, (gxCharge *)e->target, e->index, &e->value);
         break;
 #endif /*DLMS_IGNORE_CHARGE */
-#ifndef DLMS_IGNORE_TOKEN_GATEWAY
-    case DLMS_OBJECT_TYPE_TOKEN_GATEWAY:
-        ret = cosem_setTokenGateway((gxTokenGateway *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_TOKEN_GATEWAY */
 #ifndef DLMS_IGNORE_GSM_DIAGNOSTIC
     case DLMS_OBJECT_TYPE_GSM_DIAGNOSTIC:
         ret = cosem_setGsmDiagnostic((gxGsmDiagnostic *)e->target, e->index, &e->value);
@@ -2491,96 +2622,11 @@ int cosem_setValue(dlmsSettings *settings, gxValueEventArg *e)
         ret = cosem_setCompactData(settings, (gxCompactData *)e->target, e->index, &e->value);
         break;
 #endif /*DLMS_IGNORE_COMPACT_DATA */
-#ifndef DLMS_IGNORE_PARAMETER_MONITOR
-    case DLMS_OBJECT_TYPE_PARAMETER_MONITOR:
-        ret = cosem_setParameterMonitor(settings, (gxParameterMonitor *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_PARAMETER_MONITOR */
 #ifndef DLMS_IGNORE_LLC_SSCS_SETUP
     case DLMS_OBJECT_TYPE_LLC_SSCS_SETUP:
         ret = cosem_setLlcSscsSetup(settings, (gxLlcSscsSetup *)e->target, e->index, &e->value);
         break;
 #endif /*DLMS_IGNORE_LLC_SSCS_SETUP */
-#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS
-    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS:
-        ret = cosem_setPrimeNbOfdmPlcPhysicalLayerCounters(settings, (gxPrimeNbOfdmPlcPhysicalLayerCounters *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_PHYSICAL_LAYER_COUNTERS */
-#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP
-    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_SETUP:
-        ret = cosem_setPrimeNbOfdmPlcMacSetup(settings, (gxPrimeNbOfdmPlcMacSetup *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_SETUP */
-#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS
-    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS:
-        ret = cosem_setPrimeNbOfdmPlcMacFunctionalParameters(settings, (gxPrimeNbOfdmPlcMacFunctionalParameters *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_FUNCTIONAL_PARAMETERS */
-#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS
-    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_COUNTERS:
-        ret = cosem_setPrimeNbOfdmPlcMacCounters(settings, (gxPrimeNbOfdmPlcMacCounters *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_COUNTERS */
-#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA
-    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA:
-        ret = cosem_setPrimeNbOfdmPlcMacNetworkAdministrationData(settings, (gxPrimeNbOfdmPlcMacNetworkAdministrationData *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_MAC_NETWORK_ADMINISTRATION_DATA */
-#ifndef DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION
-    case DLMS_OBJECT_TYPE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION:
-        ret = cosem_setPrimeNbOfdmPlcApplicationsIdentification(settings, (gxPrimeNbOfdmPlcApplicationsIdentification *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_PRIME_NB_OFDM_PLC_APPLICATIONS_IDENTIFICATION */
-#ifndef DLMS_IGNORE_ARBITRATOR
-    case DLMS_OBJECT_TYPE_ARBITRATOR:
-        ret = cosem_setArbitrator(settings, (gxArbitrator *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_ARBITRATOR */
-#ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP
-    case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE1_SETUP:
-        ret = cosem_setIec8802LlcType1Setup(settings, (gxIec8802LlcType1Setup *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE1_SETUP */
-#ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP
-    case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE2_SETUP:
-        ret = cosem_setIec8802LlcType2Setup(settings, (gxIec8802LlcType2Setup *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE2_SETUP */
-#ifndef DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP
-    case DLMS_OBJECT_TYPE_IEC_8802_LLC_TYPE3_SETUP:
-        ret = cosem_setIec8802LlcType3Setup(settings, (gxIec8802LlcType3Setup *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_IEC_8802_LLC_TYPE3_SETUP */
-#ifndef DLMS_IGNORE_SFSK_ACTIVE_INITIATOR
-    case DLMS_OBJECT_TYPE_SFSK_ACTIVE_INITIATOR:
-        ret = cosem_setSFSKActiveInitiator(settings, (gxSFSKActiveInitiator *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_SFSK_ACTIVE_INITIATOR */
-#ifndef DLMS_IGNORE_SFSK_MAC_COUNTERS
-    case DLMS_OBJECT_TYPE_SFSK_MAC_COUNTERS:
-        ret = cosem_setFSKMacCounters(settings, (gxFSKMacCounters *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_SFSK_MAC_COUNTERS */
-#ifndef DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS
-    case DLMS_OBJECT_TYPE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS:
-        ret = cosem_setSFSKMacSynchronizationTimeouts(settings, (gxSFSKMacSynchronizationTimeouts *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS */
-#ifndef DLMS_IGNORE_SFSK_PHY_MAC_SETUP
-    case DLMS_OBJECT_TYPE_SFSK_PHY_MAC_SETUP:
-        ret = cosem_setSFSKPhyMacSetUp(settings, (gxSFSKPhyMacSetUp *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_SFSK_PHY_MAC_SETUP */
-#ifndef DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST
-    case DLMS_OBJECT_TYPE_SFSK_REPORTING_SYSTEM_LIST:
-        ret = cosem_setSFSKReportingSystemList(settings, (gxSFSKReportingSystemList *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST */
-#ifndef DLMS_IGNORE_LTE_MONITORING
-    case DLMS_OBJECT_TYPE_LTE_MONITORING:
-        ret = cosem_setLteMonitoring(settings, (gxLteMonitoring *)e->target, e->index, &e->value);
-        break;
-#endif /*DLMS_IGNORE_LTE_MONITORING */
 #ifndef DLMS_IGNORE_NTP_SETUP
     case DLMS_OBJECT_TYPE_NTP_SETUP:
         ret = cosem_setNtpSetup((gxNtpSetup *)e->target, e->index, &e->value);
@@ -2593,8 +2639,7 @@ int cosem_setValue(dlmsSettings *settings, gxValueEventArg *e)
         break;
 #endif /*DLMS_ITALIAN_STANDARD */
     default:
-        /*Unknown type. */
-        ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+        ret = cosem_setStoredAttribute(settings, e);
     }
     return ret;
 }

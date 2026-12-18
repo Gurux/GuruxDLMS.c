@@ -2265,6 +2265,13 @@ int var_copy(dlmsVARIANT *target, dlmsVARIANT *source)
     dlmsVARIANT *item;
 #endif /*DLMS_IGNORE_MALLOC */
     int ret = DLMS_ERROR_CODE_OK;
+#ifndef DLMS_IGNORE_MALLOC
+    if (source->vt == DLMS_DATA_TYPE_BIT_STRING &&
+        (source->bitArr == NULL || (source->bitArr->size != 0 && source->bitArr->data == NULL)))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+#endif
     if ((source->vt & DLMS_DATA_TYPE_BYREF) != 0)
     {
         if (source->vt == (DLMS_DATA_TYPE_BYREF | DLMS_DATA_TYPE_ARRAY) ||
@@ -2439,6 +2446,11 @@ int var_copy(dlmsVARIANT *target, dlmsVARIANT *source)
     {
 #ifndef DLMS_IGNORE_MALLOC
         target->bitArr = (bitArray *)gxmalloc(sizeof(bitArray));
+        if (target->bitArr == NULL)
+        {
+            target->vt = DLMS_DATA_TYPE_NONE;
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
         ba_init(target->bitArr);
         ret = ba_copy(target->bitArr, source->bitArr->data, (uint16_t)source->bitArr->size);
 #else

@@ -280,6 +280,7 @@
     <ClCompile Include="..\src\dlmsSettings.c" />
     <ClCompile Include="..\src\eccPoint.c" />
     <ClCompile Include="..\src\gx509Certificate.c" />
+    <ClCompile Include="..\src\gx509Trust.c" />
     <ClCompile Include="..\src\gxaes.c" />
     <ClCompile Include="..\src\gxarray.c" />
     <ClCompile Include="..\src\gxecdsa.c" />
@@ -331,6 +332,7 @@
     <ClInclude Include="..\include\enums.h" />
     <ClInclude Include="..\include\errorCodes.h" />
     <ClInclude Include="..\include\gx509Certificate.h" />
+    <ClInclude Include="..\include\gx509Trust.h" />
     <ClInclude Include="..\include\gxaes.h" />
     <ClInclude Include="..\include\gxarray.h" />
     <ClInclude Include="..\include\gxdefine.h" />

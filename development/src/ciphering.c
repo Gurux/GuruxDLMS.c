@@ -133,10 +133,7 @@ static int cip_decompress(ciphering *settings, gxByteBuffer *data, uint32_t offs
 #include "../include/serverevents.h"
 #endif /*defined(DLMS_DEBUG) || defined(DLMS_NOTIFY_AUTHENTICATION_ERROR) */
 
-static unsigned char AUTHENTICATION_KEY_SIZE(DLMS_AES aes)
-{
-    return aes == DLMS_AES_128 ? 16 : 32;
-}
+#define AUTHENTICATION_KEY_SIZE(aes) ((aes) == DLMS_AES_128 ? 16 : 32)
 
 #ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
 
@@ -159,6 +156,22 @@ static void gxgcm_increaseBlockCounter(gxByteBuffer *nonceAndCounter,
     bb_setUInt32(nonceAndCounter, counter);
 }
 
+static int cip_generalAes(DLMS_AES aes, unsigned char* key, unsigned char* in, unsigned char* out)
+{
+#ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
+    gxaes_cipher(aes, 1, in, key, out);
+    return 0;
+#else
+    gxByteBuffer input, output, secret;
+    int ret;
+    bb_attach(&input, in, 16, 16);
+    bb_attach(&output, out, 0, 16);
+    bb_attach(&secret, key, aes == DLMS_AES_128 ? 16 : 32, aes == DLMS_AES_128 ? 16 : 32);
+    ret = gx_hsmAesEncrypt(aes, &input, &secret, &output);
+    return ret == 0 && output.size != 16 ? DLMS_ERROR_CODE_HARDWARE_FAULT : ret;
+#endif
+}
+
 static int gxgcm_transformBlock(
     const DLMS_AES aes,
     const unsigned char *systemTitle,
@@ -168,7 +181,7 @@ static int gxgcm_transformBlock(
     uint32_t algorithmInitialblockCounter,
     unsigned char *roundKeys)
 {
-    uint16_t inputOffset;
+    uint32_t inputOffset;
     uint32_t pos, pos2, count;
     unsigned char counterModeBlock[16];
 
@@ -184,15 +197,12 @@ static int gxgcm_transformBlock(
 
     for (pos = 0; pos < length; pos += 16)
     {
-#ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
-        gxaes_cipher(aes, 1, NONSE, roundKeys, counterModeBlock);
-#else
-        gxByteBuffer cbm, secret;
-        BB_ATTACH(cbm, counterModeBlock, 0);
-        bb_attach(&secret, roundKeys, aes == DLMS_AES_128 ? 16 : 32,
-                  aes == DLMS_AES_128 ? 16 : 32);
-        gx_hsmAesEncrypt(aes, &nonceAndCounter, &secret, &cbm);
-#endif /*DLMS_USE_AES_HARDWARE_SECURITY_MODULE */
+        int ret = cip_generalAes(aes, roundKeys, NONSE, counterModeBlock);
+        if (ret != 0)
+        {
+            memset(data, 0, length);
+            return ret;
+        }
         gxgcm_increaseBlockCounter(&nonceAndCounter, ++algorithmInitialblockCounter);
         count = length - pos < 16 ? length - pos : 16;
         for (pos2 = 0; pos2 != count; ++pos2)
@@ -204,6 +214,16 @@ static int gxgcm_transformBlock(
     return 0;
 }
 
+#ifdef DLMS_IGNORE_MALLOC
+#define GX_AUTH_KEY(s) ((s)->authenticationKey)
+#else
+#define GX_AUTH_KEY(s) ((s)->authenticationKey.data)
+#endif
+
+#ifdef DLMS_USE_GMAC_HARDWARE_SECURITY_MODULE
+#define GX_TAG_KEY(raw, expanded) (raw)
+#else
+#define GX_TAG_KEY(raw, expanded) (expanded)
 /* Make Xor for 128 bits. */
 static void gxgcm_xor(unsigned char *block, unsigned char *value)
 {
@@ -278,100 +298,86 @@ static void gxgcm_multiplyH(unsigned char *y, unsigned char *h)
 }
 
 /* Count GHASH. */
-static void gxgcm_getGHash(
-    const DLMS_SECURITY security,
-    const DLMS_AES aes,
-    unsigned char tag,
-    unsigned char *authenticationKey,
-    gxByteBuffer *value,
-    uint32_t lenA,
-    uint32_t lenC,
-    unsigned char *Y,
-    unsigned char *key)
+static void cip_generalHash(unsigned char* y, unsigned char* h, unsigned char* block, unsigned char* used,
+                            const unsigned char* p, uint32_t size)
 {
-    uint32_t cnt, pos;
-    unsigned char X[16];
-    uint32_t available;
-
-    unsigned char EMPTY[16] = {0};
-    unsigned char H[32] = {0};
-#ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
-    gxaes_cipher(aes, 1, EMPTY, key, H);
-#else
-    gxByteBuffer e, h, secret;
-    BB_ATTACH(e, EMPTY, sizeof(EMPTY));
-    BB_ATTACH(h, H, 0);
-    bb_attach(&secret, key, (aes == DLMS_AES_128) ? 16 : 32, (aes == DLMS_AES_128) ? 16 : 32);
-    gx_hsmAesEncrypt(aes, &e, &secret, &h);
-#endif /*DLMS_USE_AES_HARDWARE_SECURITY_MODULE */
-
-    /*Handle tag and authentication key. */
-    memset(X, 0, 16);
-    memset(Y, 0, 16);
-    X[0] = tag;
-    memcpy(X + 1, authenticationKey, 15);
-    gxgcm_xor(Y, X);
-    gxgcm_multiplyH(Y, H);
-    available = AUTHENTICATION_KEY_SIZE(aes);
-    if (available > 15)
+    while (size-- != 0)
     {
-        available -= 15;
-        if (available > 16)
+        block[(*used)++] = *p++;
+        if (*used == 16)
         {
-            /*If key size is 32 bytes. */
-            available = 16;
-            memcpy(&X[0], authenticationKey + 15, available);
-            gxgcm_xor(Y, X);
-            gxgcm_multiplyH(Y, H);
-            available = AUTHENTICATION_KEY_SIZE(aes) - 31;
-            /*Add the authentication key remaining. */
-            memcpy(&X[0], authenticationKey + 31, available);
-        }
-        else
-        {
-            /*Add the authentication key remaining. */
-            memcpy(&X[0], authenticationKey + 15, available);
+            gxgcm_xor(y, block);
+            gxgcm_multiplyH(y, h);
+            *used = 0;
+            memset(block, 0, 16);
         }
     }
-    /*Count appended zeroes to fill data to 128 bits. */
+}
+
+#endif
+
+static int cip_generalTag(const unsigned char* authenticationKey, DLMS_AES aes, unsigned char* key,
+                          DLMS_SECURITY security, unsigned char sc, uint32_t counter, const unsigned char* title,
+                          const unsigned char* header, uint32_t headerSize, const unsigned char* payload,
+                          uint32_t payloadSize, unsigned char* tag)
+{
+#ifdef DLMS_USE_GMAC_HARDWARE_SECURITY_MODULE
+    return gx_hsmGmac(aes, key, security, title, counter, sc, authenticationKey, header, headerSize, payload,
+                      payloadSize, tag);
+#else
+    unsigned char h[16], zero[16] = {0}, y[16] = {0}, block[16] = {0};
+    unsigned char used = 0, mask[16];
+    uint32_t aadSize = 1 + AUTHENTICATION_KEY_SIZE(aes) + headerSize;
+    uint32_t cipherSize = security == DLMS_SECURITY_AUTHENTICATION ? 0 : payloadSize;
+    int ret = cip_generalAes(aes, key, zero, h);
+    if (ret != 0)
+    {
+        return ret;
+    }
+    cip_generalHash(y, h, block, &used, &sc, 1);
+    cip_generalHash(y, h, block, &used, authenticationKey, AUTHENTICATION_KEY_SIZE(aes));
+    cip_generalHash(y, h, block, &used, header, headerSize);
     if (security == DLMS_SECURITY_AUTHENTICATION)
     {
-        /*Plain text. */
+        cip_generalHash(y, h, block, &used, payload, payloadSize);
+        aadSize += payloadSize;
     }
-    else
+    if (used != 0)
     {
-        /*Plain text. */
-        memset(X + available, 0, 16 - available);
-        available = 0;
-        gxgcm_xor(Y, X);
-        gxgcm_multiplyH(Y, H);
+        gxgcm_xor(y, block);
+        gxgcm_multiplyH(y, h);
     }
-    for (pos = 0; pos < bb_available(value);)
+    memset(block, 0, 16);
+    used = 0;
+    if (cipherSize != 0)
     {
-        memset(X + available, 0, 16 - available);
-        cnt = bb_available(value) - pos;
-        if (cnt > 16 - available)
+        cip_generalHash(y, h, block, &used, payload, cipherSize);
+    }
+    if (used != 0)
+    {
+        gxgcm_xor(y, block);
+        gxgcm_multiplyH(y, h);
+    }
+    memset(block, 0, 16);
+    PUT32(block, aadSize >> 29);
+    PUT32(block + 4, aadSize << 3);
+    PUT32(block + 8, cipherSize >> 29);
+    PUT32(block + 12, cipherSize << 3);
+    gxgcm_xor(y, block);
+    gxgcm_multiplyH(y, h);
+    memcpy(block, title, 8);
+    PUT32(block + 8, counter);
+    PUT32(block + 12, 1);
+    if ((ret = cip_generalAes(aes, key, block, mask)) == 0)
+    {
+        unsigned char pos;
+        for (pos = 0; pos != 12; ++pos)
         {
-            cnt = 16 - available;
+            tag[pos] = y[pos] ^ mask[pos];
         }
-        memcpy(X + available, value->data + value->position + pos, cnt);
-        gxgcm_xor(Y, X);
-        gxgcm_multiplyH(Y, H);
-        pos += cnt;
-        available = 0;
     }
-    if (available)
-    {
-        memset(X + available, 0, 16 - available);
-        gxgcm_xor(Y, X);
-        gxgcm_multiplyH(Y, H);
-    }
-    PUT32(X, 0L);
-    PUT32(X + 4, lenA);
-    PUT32(X + 8, 0L);
-    PUT32(X + 12, lenC);
-    gxgcm_xor(Y, X);
-    gxgcm_multiplyH(Y, H);
+    return ret;
+#endif
 }
 
 static int gxgcm_getTag(
@@ -386,27 +392,9 @@ static int gxgcm_getTag(
     gxByteBuffer *aTag,
     unsigned char *key)
 {
-    unsigned char hash[16];
-
-    int ret;
-    /*Length of the crypted data. */
-    uint32_t lenC = 0;
-    /*Length of the authenticated data. */
-    uint32_t lenA = (1 + AUTHENTICATION_KEY_SIZE(aes)) * 8;
-    if (security == DLMS_SECURITY_AUTHENTICATION)
-    {
-        /*If data is not ciphered. */
-        lenA += 8 * bb_available(value);
-    }
-    else
-    {
-        lenC = 8 * bb_available(value);
-    }
-    gxgcm_getGHash(security, aes, tag, authenticationKey,
-                   value, lenA, lenC, &hash[0], key);
-    ret = gxgcm_transformBlock(aes, systemTitle, frameCounter,
-                               hash, sizeof(hash), 1,
-                               key);
+    unsigned char hash[12];
+    int ret = cip_generalTag(authenticationKey, aes, key, security, tag, frameCounter, systemTitle, NULL, 0,
+                             value->data == NULL ? NULL : value->data + value->position, bb_available(value), hash);
     if (ret == 0)
     {
         if (type == DLMS_COUNT_TYPE_TAG)
@@ -974,102 +962,6 @@ static int cip_generalKey(ciphering *settings, const gxGeneralCiphering *m,
 #endif
 
 #if !defined(DLMS_IGNORE_GENERAL_CIPHERING) || defined(GX_GENERAL_SIGNING)
-static int cip_generalAes(DLMS_AES aes, unsigned char *key,
-                          unsigned char *in, unsigned char *out)
-{
-#ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
-    gxaes_cipher(aes, 1, in, key, out);
-    return 0;
-#else
-    gxByteBuffer input, output, secret;
-    bb_attach(&input, in, 16, 16);
-    bb_attach(&output, out, 0, 16);
-    bb_attach(&secret, key, aes == DLMS_AES_128 ? 16 : 32, aes == DLMS_AES_128 ? 16 : 32);
-    return gx_hsmAesEncrypt(aes, &input, &secret, &output);
-#endif
-}
-
-static void cip_generalHash(unsigned char *y, unsigned char *h,
-                            unsigned char *block, unsigned char *used, const unsigned char *p, uint32_t size)
-{
-    while (size-- != 0)
-    {
-        block[(*used)++] = *p++;
-        if (*used == 16)
-        {
-            gxgcm_xor(y, block);
-            gxgcm_multiplyH(y, h);
-            *used = 0;
-            memset(block, 0, 16);
-        }
-    }
-}
-
-static int cip_generalTag(ciphering *settings, DLMS_AES aes, unsigned char *key,
-                          unsigned char sc, uint32_t counter, const unsigned char *title,
-                          const unsigned char *header, uint32_t headerSize,
-                          const unsigned char *payload, uint32_t payloadSize, unsigned char *tag)
-{
-    unsigned char h[16], zero[16] = {0}, y[16] = {0}, block[16] = {0};
-    unsigned char used = 0, mask[16];
-    uint32_t aadSize = 1 + AUTHENTICATION_KEY_SIZE(aes) + headerSize;
-    uint32_t cipherSize = (sc & 0x30) == DLMS_SECURITY_AUTHENTICATION ? 0 : payloadSize;
-    int ret = cip_generalAes(aes, key, zero, h);
-    if (ret != 0)
-    {
-        return ret;
-    }
-    cip_generalHash(y, h, block, &used, &sc, 1);
-    cip_generalHash(y, h, block, &used,
-#ifndef DLMS_IGNORE_MALLOC
-                    settings->authenticationKey.data,
-#else
-                    settings->authenticationKey,
-#endif
-                    AUTHENTICATION_KEY_SIZE(aes));
-    cip_generalHash(y, h, block, &used, header, headerSize);
-    if ((sc & 0x30) == DLMS_SECURITY_AUTHENTICATION)
-    {
-        cip_generalHash(y, h, block, &used, payload, payloadSize);
-        aadSize += payloadSize;
-    }
-    if (used != 0)
-    {
-        gxgcm_xor(y, block);
-        gxgcm_multiplyH(y, h);
-    }
-    memset(block, 0, 16);
-    used = 0;
-    if (cipherSize != 0)
-    {
-        cip_generalHash(y, h, block, &used, payload, cipherSize);
-    }
-    if (used != 0)
-    {
-        gxgcm_xor(y, block);
-        gxgcm_multiplyH(y, h);
-    }
-    memset(block, 0, 16);
-    PUT32(block, aadSize >> 29);
-    PUT32(block + 4, aadSize << 3);
-    PUT32(block + 8, cipherSize >> 29);
-    PUT32(block + 12, cipherSize << 3);
-    gxgcm_xor(y, block);
-    gxgcm_multiplyH(y, h);
-    memcpy(block, title, 8);
-    PUT32(block + 8, counter);
-    PUT32(block + 12, 1);
-    if ((ret = cip_generalAes(aes, key, block, mask)) == 0)
-    {
-        unsigned char pos;
-        for (pos = 0; pos != 12; ++pos)
-        {
-            tag[pos] = y[pos] ^ mask[pos];
-        }
-    }
-    return ret;
-}
-
 static int cip_generalCtr(DLMS_AES aes, unsigned char *key,
                           const unsigned char *title, uint32_t counter, unsigned char *data, uint32_t size)
 {
@@ -1189,8 +1081,8 @@ int cip_encryptGeneral(ciphering *settings, const gxGeneralCiphering *m,
         }
         if (ret == 0 && security != DLMS_SECURITY_ENCRYPTION)
         {
-            ret = cip_generalTag(settings, aes, aesKey, sc, frameCounter, m->originatorSystemTitle,
-                                 header.data + 1, aadSize, input->data, input->size, tag);
+            ret = cip_generalTag(GX_AUTH_KEY(settings), aes, GX_TAG_KEY(effective, aesKey), security, sc, frameCounter,
+                                 m->originatorSystemTitle, header.data + 1, aadSize, input->data, input->size, tag);
         }
         if (ret == 0 && security != DLMS_SECURITY_ENCRYPTION)
         {
@@ -1325,8 +1217,9 @@ int cip_decryptGeneral(ciphering *settings, gxGeneralCiphering *metadata,
 #endif
         if (level != DLMS_SECURITY_ENCRYPTION)
         {
-            ret = cip_generalTag(settings, aes, aesKey, sc, counter, m.originatorSystemTitle,
-                                 data->data + aadStart, aadSize, data->data + view.position, payloadSize, expected);
+            ret = cip_generalTag(GX_AUTH_KEY(settings), aes, GX_TAG_KEY(effective, aesKey), level, sc, counter,
+                                 m.originatorSystemTitle, data->data + aadStart, aadSize, data->data + view.position,
+                                 payloadSize, expected);
             if (ret == 0)
             {
                 for (pos = 0; pos != 12; ++pos)
@@ -1546,7 +1439,7 @@ static int cip_signedGcm(ciphering *settings, unsigned char dedicated, unsigned 
 {
     DLMS_AES aes = settings->suite == DLMS_SECURITY_SUITE_V2 ? DLMS_AES_256 : DLMS_AES_128;
     unsigned char check[12], diff = 0, pos;
-    unsigned char *aesKey;
+    unsigned char *aesKey, *ctrKey;
     int ret = 0;
 #ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
     unsigned char roundKeys[240];
@@ -1571,11 +1464,14 @@ static int cip_signedGcm(ciphering *settings, unsigned char dedicated, unsigned 
     }
 #ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
     gxgcm_init(aes, aesKey, roundKeys);
-    aesKey = roundKeys;
+    ctrKey = roundKeys;
+#else
+    ctrKey = aesKey;
 #endif
     if (!encrypt && settings->security != DLMS_SECURITY_ENCRYPTION)
     {
-        ret = cip_generalTag(settings, aes, aesKey, sc, counter, title, NULL, 0, payload, size, check);
+        ret = cip_generalTag(GX_AUTH_KEY(settings), aes, GX_TAG_KEY(aesKey, ctrKey), settings->security, sc, counter,
+                             title, NULL, 0, payload, size, check);
         for (pos = 0; ret == 0 && pos != 12; ++pos)
         {
             diff |= check[pos] ^ tag[pos];
@@ -1587,11 +1483,12 @@ static int cip_signedGcm(ciphering *settings, unsigned char dedicated, unsigned 
     }
     if (ret == 0 && settings->security != DLMS_SECURITY_AUTHENTICATION)
     {
-        ret = cip_generalCtr(aes, aesKey, title, counter, payload, size);
+        ret = cip_generalCtr(aes, ctrKey, title, counter, payload, size);
     }
     if (ret == 0 && encrypt && settings->security != DLMS_SECURITY_ENCRYPTION)
     {
-        ret = cip_generalTag(settings, aes, aesKey, sc, counter, title, NULL, 0, payload, size, tag);
+        ret = cip_generalTag(GX_AUTH_KEY(settings), aes, GX_TAG_KEY(aesKey, ctrKey), settings->security, sc, counter,
+                             title, NULL, 0, payload, size, tag);
     }
 #ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
     cip_generalWipe(roundKeys, sizeof(roundKeys));
@@ -1998,6 +1895,14 @@ int cip_crypt(
     static unsigned char gx_roundKeys[240];
 #endif /*DLMS_USE_AES_HARDWARE_SECURITY_MODULE */
 #endif /*GX_DLMS_MICROCONTROLLER */
+#ifdef DLMS_IGNORE_MALLOC
+    unsigned char* rawKey = key;
+#else
+    unsigned char* rawKey = key->data;
+#endif
+#ifdef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
+    unsigned char* gx_roundKeys = rawKey;
+#endif
     int ret = 0;
     unsigned char control = (unsigned char)(GET_TAG(settings));
     DLMS_AES aes = settings->suite == DLMS_SECURITY_SUITE_V2 ? DLMS_AES_256 : DLMS_AES_128;
@@ -2014,143 +1919,55 @@ int cip_crypt(
         switch (security)
         {
         case DLMS_SECURITY_AUTHENTICATION:
-#ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
-#ifndef DLMS_IGNORE_MALLOC
-            gxgcm_init(aes, key->data, gx_roundKeys);
-#else
-            gxgcm_init(aes, key, gx_roundKeys);
-#endif /*DLMS_IGNORE_MALLOC */
+#if !defined(DLMS_USE_AES_HARDWARE_SECURITY_MODULE) && !defined(DLMS_USE_GMAC_HARDWARE_SECURITY_MODULE)
+            gxgcm_init(aes, rawKey, gx_roundKeys);
 #endif /*DLMS_USE_AES_HARDWARE_SECURITY_MODULE */
             if (encrypt)
             {
                 /*The authentication tag is validated in a prior step. */
-                ret = gxgcm_getTag(security, aes, type, systemTitle,
-                                   frameCounter,
+                ret = gxgcm_getTag(security, aes, type, systemTitle, frameCounter,
 #ifdef DLMS_IGNORE_MALLOC
                                    settings->authenticationKey,
 #else
                                    settings->authenticationKey.data,
 #endif /*DLMS_IGNORE_MALLOC */
-                                   (control & CIP_COMPRESSED) != 0 ? control : tag, input, input,
-#ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
-                                   gx_roundKeys
-#else
-#ifndef DLMS_IGNORE_MALLOC
-                                   key->data
-#else
-                                   key
-#endif /*DLMS_IGNORE_MALLOC */
-#endif /*DLMS_USE_AES_HARDWARE_SECURITY_MODULE */
-                );
+                                   type == DLMS_COUNT_TYPE_PACKET ? control : tag, input, input,
+                                   GX_TAG_KEY(rawKey, gx_roundKeys));
             }
             else
             {
                 /*Validate authentication tag. */
-                ret = cip_validateTag(
-                    settings,
-                    aes,
-                    tag,
-                    systemTitle,
-                    frameCounter,
-                    input,
-#ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
-                    gx_roundKeys
-#else
-#ifndef DLMS_IGNORE_MALLOC
-                    key->data
-#else
-                    key
-#endif /*DLMS_IGNORE_MALLOC */
-#endif /*DLMS_USE_AES_HARDWARE_SECURITY_MODULE */
-                );
+                ret = cip_validateTag(settings, aes, tag, systemTitle, frameCounter, input,
+                                      GX_TAG_KEY(rawKey, gx_roundKeys));
             }
             break;
         case DLMS_SECURITY_ENCRYPTION:
 #ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
-#ifndef DLMS_IGNORE_MALLOC
-            gxgcm_init(aes, key->data, gx_roundKeys);
-#else
-            gxgcm_init(aes, key, gx_roundKeys);
-#endif /*DLMS_IGNORE_MALLOC */
+            gxgcm_init(aes, rawKey, gx_roundKeys);
 #endif /*DLMS_USE_AES_HARDWARE_SECURITY_MODULE */
             ret = gxgcm_transformBlock(aes, systemTitle, frameCounter,
                                        input->data + input->position, bb_available(input), 2,
-#ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
                                        gx_roundKeys
-#else
-#ifndef DLMS_IGNORE_MALLOC
-                                       key->data
-#else
-                                       key
-#endif /*DLMS_IGNORE_MALLOC */
-#endif /*DLMS_USE_AES_HARDWARE_SECURITY_MODULE */
             );
             break;
         case DLMS_SECURITY_AUTHENTICATION_ENCRYPTION:
 #ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
-#ifndef DLMS_IGNORE_MALLOC
-            gxgcm_init(aes, key->data, gx_roundKeys);
-#else
-            gxgcm_init(aes, key, gx_roundKeys);
-#endif /*DLMS_IGNORE_MALLOC   */
-#endif /*DLMS_USE_AES_HARDWARE_SECURITY_MODULE */
-            /*Validate authentication tag. */
-            if (encrypt == 0)
+            gxgcm_init(aes, rawKey, gx_roundKeys);
+#endif
+            if (!encrypt)
             {
-                ret = cip_validateTag(
-                    settings,
-                    aes,
-                    tag,
-                    systemTitle,
-                    frameCounter,
-                    input,
-#ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
-                    gx_roundKeys
-#else
-#ifndef DLMS_IGNORE_MALLOC
-                    key->data
-#else
-                    key
-#endif /*DLMS_IGNORE_MALLOC */
-#endif /*DLMS_USE_AES_HARDWARE_SECURITY_MODULE */
-                );
+                ret = cip_validateTag(settings, aes, tag, systemTitle, frameCounter, input,
+                                      GX_TAG_KEY(rawKey, gx_roundKeys));
             }
-            if (ret == 0 &&
-                (ret = gxgcm_transformBlock(aes, systemTitle, frameCounter,
-                                            input->data + input->position, bb_available(input), 2,
-#ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
-                                            gx_roundKeys
-#else
-#ifndef DLMS_IGNORE_MALLOC
-                                            key->data
-#else
-                                            key
-#endif /*DLMS_IGNORE_MALLOC   */
-#endif /*DLMS_USE_AES_HARDWARE_SECURITY_MODULE */
-                                            )) == 0)
+            if (ret == 0)
             {
-                if (encrypt)
-                {
-                    /*The authentication tag is validated in a prior step. */
-                    ret = gxgcm_getTag(
-                        security, aes, type, systemTitle, frameCounter,
-#ifdef DLMS_IGNORE_MALLOC
-                        settings->authenticationKey,
-#else
-                        settings->authenticationKey.data,
-#endif /*DLMS_IGNORE_MALLOC */
-                        control, input, input,
-#ifndef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
-                        gx_roundKeys
-#else
-#ifndef DLMS_IGNORE_MALLOC
-                        key->data
-#else
-                        key
-#endif /*DLMS_IGNORE_MALLOC */
-#endif /*DLMS_USE_AES_HARDWARE_SECURITY_MODULE */
-                    );
-                }
+                ret = gxgcm_transformBlock(aes, systemTitle, frameCounter, input->data + input->position,
+                                           bb_available(input), 2, gx_roundKeys);
+            }
+            if (ret == 0 && encrypt)
+            {
+                ret = gxgcm_getTag(security, aes, type, systemTitle, frameCounter, GX_AUTH_KEY(settings), control,
+                                   input, input, GX_TAG_KEY(rawKey, gx_roundKeys));
             }
             break;
         default:

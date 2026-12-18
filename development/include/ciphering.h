@@ -409,6 +409,34 @@ extern "C"
         gxByteBuffer *pdu);
 #endif /*DLMS_TRACE_PDU */
 
+#ifdef DLMS_USE_GMAC_HARDWARE_SECURITY_MODULE
+    /**
+     * Compute a DLMS GCM authentication tag synchronously. All buffers are
+     * borrowed for this call only. Serialize access to shared hardware.
+     * The nonce is title followed by the big-endian counter. AAD consists of
+     * sc, authenticationKey and header, in order. For authentication only,
+     * append payload to AAD and use empty ciphertext. Otherwise authenticate
+     * payload as ciphertext. Do not encrypt or decrypt the payload here.
+     * @param aes AES key size (128 or 256 bits).
+     * @param key Raw AES key of the selected size.
+     * @param security Authentication or authenticated encryption.
+     * @param title Eight-byte originator system title.
+     * @param counter Invocation counter.
+     * @param sc Security control byte.
+     * @param authenticationKey Authentication key of the selected AES size.
+     * @param header Optional general ciphering header.
+     * @param headerSize Header length in bytes.
+     * @param payload Plaintext or ciphertext, optional when empty.
+     * @param payloadSize Payload length in bytes.
+     * @param tag Write the first 12 bytes of the computed tag.
+     * @return Zero on success or a DLMS error. No software retry.
+     */
+    extern int gx_hsmGmac(DLMS_AES aes, const unsigned char* key, DLMS_SECURITY security, const unsigned char* title,
+                          uint32_t counter, unsigned char sc, const unsigned char* authenticationKey,
+                          const unsigned char* header, uint32_t headerSize, const unsigned char* payload,
+                          uint32_t payloadSize, unsigned char* tag);
+#endif
+
 #ifdef DLMS_USE_AES_HARDWARE_SECURITY_MODULE
     /*Called to encrypt the data using external AES Hardware Security Module.*/
     extern int gx_hsmAesEncrypt(const DLMS_AES aes,

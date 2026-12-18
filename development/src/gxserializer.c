@@ -2209,6 +2209,15 @@ int saveObjectsInternal(gxSerializerSettings *serializeSettings, gxArray *object
 }
 #endif
 
+#if defined(GX_SERIALIZER_AXDR_OBJECTS) || \
+    (!defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_IGNORE_PUSH_SETUP) && DLMS_PUSH_SETUP_VERSION >= 2)
+/* These stored attributes retain a 16-bit length limit even with 32-bit byte buffers. */
+static int ser_lengthFitsUInt16(uint32_t size)
+{
+    return size <= 65535U;
+}
+#endif
+
 #ifndef DLMS_IGNORE_PUSH_SETUP
 /* GX_PUSH_V2_AXDR_SNAPSHOT: v0's seven-field serializer omits v2 state.
    Preserve selected v2 attributes through their actual AXDR getters and
@@ -2234,7 +2243,7 @@ static int gxgen_ser_save_push(gxSerializerSettings *serializer, gxPushSetup *ob
         event.value.vt = DLMS_DATA_TYPE_OCTET_STRING;
         event.value.byteArr = &value;
         ret = cosem_getPushSetup(&event);
-        if (!ret && value.size > 65535)
+        if (!ret && !ser_lengthFitsUInt16(value.size))
         {
             ret = DLMS_ERROR_CODE_OUTOFMEMORY;
         }
@@ -8542,7 +8551,7 @@ static int ser_clientEncoding(gxSerializerSettings *s, gxObject *object, unsigne
         gxAssociationLogicalName *item = (gxAssociationLogicalName *)object;
         if (ret == 0 && !isAttributeSet(s, ignored, 2))
         {
-            if (!loading && item->clientView.size > 65535)
+            if (!loading && !ser_lengthFitsUInt16(item->clientView.size))
             {
                 return DLMS_ERROR_CODE_INVALID_PARAMETER;
             }
@@ -8565,7 +8574,7 @@ static int ser_clientEncoding(gxSerializerSettings *s, gxObject *object, unsigne
         gxAssociationShortName *item = (gxAssociationShortName *)object;
         if (ret == 0 && !isAttributeSet(s, ignored, 3))
         {
-            if (!loading && item->clientRights.size > 65535)
+            if (!loading && !ser_lengthFitsUInt16(item->clientRights.size))
             {
                 return DLMS_ERROR_CODE_INVALID_PARAMETER;
             }
@@ -8692,7 +8701,7 @@ static int ser_axdrRecord(gxSerializerSettings *serializer, gxObject *object,
             event.value.byteArr = &buffer;
             ret = cosem_getStoredAttribute(&event);
             event.value.vt = DLMS_DATA_TYPE_NONE;
-            if (ret == 0 && (buffer.size == 0 || buffer.size > 65535))
+            if (ret == 0 && (buffer.size == 0 || !ser_lengthFitsUInt16(buffer.size)))
             {
                 ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
             }

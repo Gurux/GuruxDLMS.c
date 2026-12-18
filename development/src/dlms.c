@@ -5651,6 +5651,28 @@ static int dlms_handleGloDedResponse(dlmsSettings *settings, gxReplyData *data, 
                 return ret;
             }
         }
+        /* Compression can expand the PDU. Check the inner command, not the size difference. */
+        if (bb_available(&data->data) == 0)
+        {
+            return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
+        }
+        switch (data->data.data[data->data.position])
+        {
+        case DLMS_COMMAND_GLO_READ_RESPONSE:
+        case DLMS_COMMAND_GLO_WRITE_RESPONSE:
+        case DLMS_COMMAND_GLO_GET_RESPONSE:
+        case DLMS_COMMAND_GLO_SET_RESPONSE:
+        case DLMS_COMMAND_GLO_METHOD_RESPONSE:
+        case DLMS_COMMAND_DED_GET_RESPONSE:
+        case DLMS_COMMAND_DED_SET_RESPONSE:
+        case DLMS_COMMAND_DED_EVENT_NOTIFICATION:
+        case DLMS_COMMAND_DED_METHOD_RESPONSE:
+        case DLMS_COMMAND_GENERAL_GLO_CIPHERING:
+        case DLMS_COMMAND_GENERAL_DED_CIPHERING:
+            return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
+        default:
+            break;
+        }
 #ifdef DLMS_TRACE_PDU
         if (ret == 0)
         {

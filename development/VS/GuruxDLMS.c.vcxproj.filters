@@ -142,6 +142,9 @@
     <ClCompile Include="..\src\gx509Certificate.c">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\gx509Trust.c">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\asn1Parser.c">
       <Filter>src</Filter>
     </ClCompile>
@@ -307,6 +310,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\include\gx509Certificate.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\include\gx509Trust.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\include\asn1Parser.h">

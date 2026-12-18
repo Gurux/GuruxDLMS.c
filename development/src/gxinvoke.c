@@ -581,10 +581,16 @@ static int invoke_AssociationLogicalName(dlmsServerSettings *settings, gxValueEv
 #else
 #if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
     (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-        uint32_t size = bb_available(e->parameters.byteArr);
+        uint32_t size;
 #else
-        uint16_t size = bb_available(e->parameters.byteArr);
+        uint16_t size;
 #endif
+        if (e->parameters.vt != DLMS_DATA_TYPE_OCTET_STRING || e->parameters.byteArr == NULL ||
+            e->parameters.byteArr->position > e->parameters.byteArr->size || e->parameters.byteArr->data == NULL)
+        {
+            return DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
+        }
+        size = bb_available(e->parameters.byteArr);
         if (size == 0)
         {
             ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
@@ -2348,27 +2354,39 @@ int invoke_Clock(gxClock *object, unsigned char index, dlmsVARIANT *value)
 #ifdef DLMS_IGNORE_MALLOC
         ret = cosem_getDateFromOctetString(value->byteArr, &object->presetTime);
 #else
-        ret = var_init(&tmp);
-        if (ret != 0)
+        if (value->vt != DLMS_DATA_TYPE_STRUCTURE || value->Arr == NULL || value->Arr->size != 3 ||
+            va_getByIndex(value->Arr, 0, &it) != 0 || it == NULL || it->vt != DLMS_DATA_TYPE_OCTET_STRING ||
+            it->byteArr == NULL || it->byteArr->data == NULL || it->byteArr->size != 12 || it->byteArr->position != 0)
         {
-            return ret;
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
-        ret = va_getByIndex(value->Arr, 0, &it);
-        if (ret != 0)
-        {
-            return ret;
-        }
+        var_init(&tmp);
         ret = dlms_changeType2(it, DLMS_DATA_TYPE_DATETIME, &tmp);
-        if (ret != 0)
+        if (ret == 0)
         {
-            return ret;
+            if (tmp.vt != DLMS_DATA_TYPE_DATETIME || tmp.dateTime == NULL)
+            {
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            else
+            {
+                object->presetTime = *tmp.dateTime;
+            }
         }
-        object->presetTime = *tmp.dateTime;
+        var_clear(&tmp);
 #endif /*DLMS_IGNORE_MALLOC */
     }
     /* Shifts the time. */
     else if (index == 6)
     {
+#ifndef DLMS_IGNORE_MALLOC
+        if (value->vt != DLMS_DATA_TYPE_INT16 && value->vt != DLMS_DATA_TYPE_INT8 &&
+            value->vt != DLMS_DATA_TYPE_INT32 && value->vt != DLMS_DATA_TYPE_UINT8 &&
+            value->vt != DLMS_DATA_TYPE_UINT16 && value->vt != DLMS_DATA_TYPE_UINT32)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+#endif
         time_addTime(&object->time, 0, 0, var_toInteger(value));
     }
     else

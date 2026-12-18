@@ -2683,6 +2683,11 @@ int cosem_setIP6Setup(dlmsSettings *settings, gxIp6Setup *object, unsigned char 
     gxNeighborDiscoverySetup *it;
     if (index == 2)
     {
+        if (value->vt != DLMS_DATA_TYPE_OCTET_STRING || value->byteArr == NULL || value->byteArr->size != 6 ||
+            value->byteArr->data == NULL)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
         if ((ret = oa_findByLN(&settings->objects, DLMS_OBJECT_TYPE_NONE, value->byteArr->data,
                                &object->dataLinkLayer)) != 0)
@@ -3585,63 +3590,73 @@ int cosem_setRegisterActivation(dlmsSettings *settings, gxValueEventArg *e)
     {
         int pos2;
         gxByteBuffer *start, *end;
-        dlmsVARIANT *tmp, *tmp3;
+        gxKey* entry;
+        dlmsVARIANT *row, *name, *indexes, *item;
 
-        obj_clearRegisterActivationMaskList(&object->maskList);
-        start = NULL;
-        end = NULL;
-        if (value->Arr != NULL)
+        if (value->vt != DLMS_DATA_TYPE_ARRAY)
         {
-            for (pos = 0; pos != value->Arr->size; ++pos)
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        obj_clearRegisterActivationMaskList(&object->maskList);
+        for (pos = 0; value->Arr != NULL && pos < value->Arr->size; ++pos)
+        {
+            if (va_getByIndex(value->Arr, pos, &row) != 0 || row == NULL || row->vt != DLMS_DATA_TYPE_STRUCTURE ||
+                row->Arr == NULL || row->Arr->size != 2 || va_getByIndex(row->Arr, 0, &name) != 0 || name == NULL ||
+                name->vt != DLMS_DATA_TYPE_OCTET_STRING ||
+                (bb_size(name->byteArr) != 0 && name->byteArr->data == NULL) ||
+                va_getByIndex(row->Arr, 1, &indexes) != 0 || indexes == NULL || indexes->vt != DLMS_DATA_TYPE_ARRAY)
             {
-                if ((ret = va_getByIndex(value->Arr, pos, &tmp)) != DLMS_ERROR_CODE_OK)
-                {
-                    break;
-                }
-                ret = va_getByIndex(tmp->Arr, 0, &tmp3);
-                if (ret != DLMS_ERROR_CODE_OK)
-                {
-                    break;
-                }
-                start = (gxByteBuffer *)gxmalloc(sizeof(gxByteBuffer));
-                BYTE_BUFFER_INIT(start);
-                end = (gxByteBuffer *)gxmalloc(sizeof(gxByteBuffer));
-                BYTE_BUFFER_INIT(end);
-                bb_set(start, tmp3->byteArr->data, tmp3->byteArr->size);
-                ret = va_getByIndex(tmp->Arr, 1, &tmp3);
-                if (ret != DLMS_ERROR_CODE_OK)
-                {
-                    break;
-                }
-                for (pos2 = 0; pos2 != tmp3->Arr->size; ++pos2)
-                {
-                    if ((ret = va_getByIndex(tmp3->Arr, pos2, &tmp)) != 0 ||
-                        (ret = bb_setUInt8(end, (unsigned char)var_toInteger(tmp))) != 0)
-                    {
-                        break;
-                    }
-                }
-                if (ret != DLMS_ERROR_CODE_OK)
-                {
-                    break;
-                }
-                arr_push(&object->maskList, key_init(start, end));
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
             }
+            start = (gxByteBuffer*)gxmalloc(sizeof(gxByteBuffer));
+            end = (gxByteBuffer*)gxmalloc(sizeof(gxByteBuffer));
+            if (start == NULL || end == NULL)
+            {
+                gxfree(start);
+                gxfree(end);
+                return DLMS_ERROR_CODE_OUTOFMEMORY;
+            }
+            BYTE_BUFFER_INIT(start);
+            BYTE_BUFFER_INIT(end);
+            if (bb_size(name->byteArr) != 0)
+            {
+                ret = bb_set(start, name->byteArr->data, name->byteArr->size);
+            }
+            for (pos2 = 0; ret == 0 && indexes->Arr != NULL && pos2 < indexes->Arr->size; ++pos2)
+            {
+                if (va_getByIndex(indexes->Arr, pos2, &item) != 0 || item == NULL || item->vt != DLMS_DATA_TYPE_UINT8)
+                {
+                    ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                    break;
+                }
+                ret = bb_setUInt8(end, item->bVal);
+            }
+            if (ret == 0)
+            {
+                entry = key_init(start, end);
+                ret = entry == NULL ? DLMS_ERROR_CODE_OUTOFMEMORY : arr_push(&object->maskList, entry);
+                if (ret != 0)
+                {
+                    gxfree(entry);
+                }
+            }
+            /* Only successfully appended rows belong to the mask list. */
             if (ret != 0)
             {
-                if (start != NULL)
-                {
-                    gxfree(start);
-                }
-                if (end != NULL)
-                {
-                    gxfree(end);
-                }
+                bb_clear(start);
+                bb_clear(end);
+                gxfree(start);
+                gxfree(end);
+                break;
             }
         }
     }
     else if (index == 4)
     {
+        if (value->vt != DLMS_DATA_TYPE_OCTET_STRING || (bb_size(value->byteArr) != 0 && value->byteArr->data == NULL))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
         bb_clear(&object->activeMask);
         ret = bb_set2(&object->activeMask, value->byteArr, 0, bb_size(value->byteArr));
     }
@@ -4921,41 +4936,36 @@ int cosem_setG3PlcMacSetup(gxG3PlcMacSetup *object, unsigned char index, dlmsVAR
     else if (index == 25)
     {
         gxMacPosTable *it;
-        dlmsVARIANT *tmp, *tmp2;
+        dlmsVARIANT *row, *address, *lqi, *validTime;
 
-        arr_clear(&object->macPosTable);
-
-        if (value->Arr != NULL)
+        if (value->vt != DLMS_DATA_TYPE_ARRAY)
         {
-            for (pos = 0; pos != value->Arr->size; ++pos)
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        arr_clear(&object->macPosTable);
+        for (pos = 0; value->Arr != NULL && pos < value->Arr->size; ++pos)
+        {
+            if (va_getByIndex(value->Arr, pos, &row) != 0 || row == NULL || row->vt != DLMS_DATA_TYPE_STRUCTURE ||
+                row->Arr == NULL || row->Arr->size != 3 || va_getByIndex(row->Arr, 0, &address) != 0 ||
+                address == NULL || address->vt != DLMS_DATA_TYPE_UINT16 || va_getByIndex(row->Arr, 1, &lqi) != 0 ||
+                lqi == NULL || lqi->vt != DLMS_DATA_TYPE_UINT8 || va_getByIndex(row->Arr, 2, &validTime) != 0 ||
+                validTime == NULL || validTime->vt != DLMS_DATA_TYPE_UINT8)
             {
-                ret = va_getByIndex(value->Arr, pos, &tmp);
-                if (ret != DLMS_ERROR_CODE_OK)
-                {
-                    break;
-                }
-                it = (gxMacPosTable *)gxmalloc(sizeof(gxMacPosTable));
-                if (it == NULL)
-                {
-                    ret = DLMS_ERROR_CODE_OUTOFMEMORY;
-                    break;
-                }
-                if ((ret = va_getByIndex(tmp->Arr, 0, &tmp2)) != DLMS_ERROR_CODE_OK)
-                {
-                    break;
-                }
-                it->shortAddress = tmp2->uiVal;
-                if ((ret = va_getByIndex(tmp->Arr, 1, &tmp2)) != DLMS_ERROR_CODE_OK)
-                {
-                    break;
-                }
-                it->lqi = tmp2->cVal;
-                if ((ret = va_getByIndex(tmp->Arr, 2, &tmp2)) != DLMS_ERROR_CODE_OK)
-                {
-                    break;
-                }
-                it->validTime = tmp2->cVal;
-                arr_push(&object->macPosTable, it);
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            it = (gxMacPosTable*)gxmalloc(sizeof(gxMacPosTable));
+            if (it == NULL)
+            {
+                return DLMS_ERROR_CODE_OUTOFMEMORY;
+            }
+            it->shortAddress = address->uiVal;
+            it->lqi = lqi->bVal;
+            it->validTime = validTime->bVal;
+            ret = arr_push(&object->macPosTable, it);
+            if (ret != 0)
+            {
+                gxfree(it);
+                break;
             }
         }
     }
@@ -5026,6 +5036,10 @@ int cosem_setG3Plc6LoWPAN(gxG3Plc6LoWPAN *object, unsigned char index, dlmsVARIA
     {
         dlmsVARIANT *tmp;
 
+        if (value->vt != DLMS_DATA_TYPE_ARRAY)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
         bb_clear(&object->prefixTable);
         if (value->Arr != NULL)
         {
@@ -5034,6 +5048,10 @@ int cosem_setG3Plc6LoWPAN(gxG3Plc6LoWPAN *object, unsigned char index, dlmsVARIA
                 if ((ret = va_getByIndex(value->Arr, pos, &tmp)) != DLMS_ERROR_CODE_OK)
                 {
                     break;
+                }
+                if (tmp == NULL || tmp->vt != DLMS_DATA_TYPE_UINT8)
+                {
+                    return DLMS_ERROR_CODE_INVALID_PARAMETER;
                 }
                 if ((ret = bb_setUInt8(&object->prefixTable, tmp->bVal)) != 0)
                 {

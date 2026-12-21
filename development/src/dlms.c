@@ -82,6 +82,11 @@ unsigned char dlms_useHdlc(DLMS_INTERFACE_TYPE type)
 
 static int dlms_parsePdu(dlmsSettings *settings, gxReplyData *data, unsigned char first);
 
+int validateLogicalName(const dlmsVARIANT *name)
+{
+    return name != NULL && name->vt == DLMS_DATA_TYPE_OCTET_STRING && bb_size(name->byteArr) == 6;
+}
+
 /*Makes sure that the basic settings are set. */
 int dlms_checkInit(dlmsSettings *settings)
 {
@@ -5871,21 +5876,26 @@ static int32_t dlms_handleConfirmedServiceError(gxByteBuffer *data)
     }
 }
 
-static int dlms_handleExceptionResponse(gxByteBuffer *data)
+/** Clear only the application association when the peer reports an unassociated request. */
+static int dlms_handleExceptionResponse(dlmsSettings *settings, gxByteBuffer *data)
 {
     int ret;
-    unsigned char ch;
-    /* DLMS_EXCEPTION_STATE_ERROR */
-    if ((ret = bb_getUInt8(data, &ch)) != 0)
+    unsigned char state;
+    unsigned char service;
+    if ((ret = bb_getUInt8(data, &state)) != 0)
     {
         return ret;
     }
-    /*DLMS_EXCEPTION_STATE_ERROR */
-    if ((ret = bb_getUInt8(data, &ch)) != 0)
+    if ((ret = bb_getUInt8(data, &service)) != 0)
     {
         return ret;
     }
-    return DLMS_ERROR_TYPE_EXCEPTION_RESPONSE | ch;
+    if (!settings->server && state == DLMS_EXCEPTION_STATE_ERROR_SERVICE_NOT_ALLOWED &&
+        service == DLMS_EXCEPTION_SERVICE_ERROR_SERVICE_NOT_SUPPORTED)
+    {
+        settings->connected = (DLMS_CONNECTION_STATE)(settings->connected & ~DLMS_CONNECTION_STATE_DLMS);
+    }
+    return DLMS_ERROR_TYPE_EXCEPTION_RESPONSE | service;
 }
 #endif /*!defined(DLMS_IGNORE_SERVER) */
 
@@ -6234,7 +6244,7 @@ static int dlms_parsePdu(dlmsSettings *settings, gxReplyData *data, unsigned cha
             ret = dlms_handleConfirmedServiceError(&data->data);
             break;
         case DLMS_COMMAND_EXCEPTION_RESPONSE:
-            ret = dlms_handleExceptionResponse(&data->data);
+            ret = dlms_handleExceptionResponse(settings, &data->data);
             break;
 #endif /*!defined(DLMS_IGNORE_CLIENT) */
 #ifndef DLMS_IGNORE_CLIENT
@@ -8258,13 +8268,14 @@ int dlms_parseSnrmUaResponse(dlmsSettings *settings, gxByteBuffer *data)
     uint32_t value;
     unsigned char ch, id, len;
     uint16_t tmp;
-    int ret;
-    /*If default settings are used. */
+    int ret = 0;
+    unsigned char present = 0;
+    /* An empty information field selects the HDLC defaults. */
     if (data->size - data->position == 0)
     {
-        return 0;
+        goto defaults;
     }
-    /* Skip FromatID */
+    /* Skip FormatID */
     if ((ret = bb_getUInt8(data, &ch)) != 0)
     {
         return ret;
@@ -8310,33 +8321,54 @@ int dlms_parseSnrmUaResponse(dlmsSettings *settings, gxByteBuffer *data)
         switch (id)
         {
         case HDLC_INFO_MAX_INFO_TX:
+            present |= 1;
             if (value < settings->maxInfoRX)
             {
                 settings->maxInfoRX = (uint16_t)value;
             }
             break;
         case HDLC_INFO_MAX_INFO_RX:
+            present |= 2;
             if (value < settings->maxInfoTX)
             {
                 settings->maxInfoTX = (uint16_t)value;
             }
             break;
         case HDLC_INFO_WINDOW_SIZE_TX:
+            present |= 4;
             if (value < settings->windowSizeRX)
             {
                 settings->windowSizeRX = (unsigned char)value;
             }
             break;
         case HDLC_INFO_WINDOW_SIZE_RX:
+            present |= 8;
             if (value < settings->windowSizeTX)
             {
                 settings->windowSizeTX = (unsigned char)value;
             }
             break;
         default:
-            ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
-            break;
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
+    }
+defaults:
+    /* Missing parameters use the link defaults, bounded by local capabilities. */
+    if ((present & 1) == 0 && settings->maxInfoRX > 128)
+    {
+        settings->maxInfoRX = 128;
+    }
+    if ((present & 2) == 0 && settings->maxInfoTX > 128)
+    {
+        settings->maxInfoTX = 128;
+    }
+    if ((present & 4) == 0 && settings->windowSizeRX > 1)
+    {
+        settings->windowSizeRX = 1;
+    }
+    if ((present & 8) == 0 && settings->windowSizeTX > 1)
+    {
+        settings->windowSizeTX = 1;
     }
     return ret;
 }

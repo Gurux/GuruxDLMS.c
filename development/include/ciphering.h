@@ -142,6 +142,10 @@ extern "C"
 
         /* Used security suite.*/
         DLMS_SECURITY_SUITE suite;
+#ifdef USE_COMPRESSION
+        /** Nonzero when the active association permits application compression. */
+        unsigned char useCompression;
+#endif
         /*Used security policy.*/
         DLMS_SECURITY_POLICY securityPolicy;
 

@@ -1057,7 +1057,14 @@ int cosem_init4(void *object, const uint16_t expectedSize,
         ((gxObject *)object)->version = 1;
         break;
 #endif /* DLMS_IGNORE_PROFILE_GENERIC */
+    case DLMS_OBJECT_TYPE_PARAMETER_MONITOR:
+        ((gxObject *)object)->version = DLMS_PARAMETER_MONITOR_VERSION;
+        break;
+    case DLMS_OBJECT_TYPE_COMPACT_DATA:
+        ((gxObject *)object)->version = DLMS_COMPACT_DATA_VERSION;
+        break;
     case DLMS_OBJECT_TYPE_AUTO_ANSWER:
+        ((gxObject *)object)->version = DLMS_AUTO_ANSWER_VERSION;
         break;
     case DLMS_OBJECT_TYPE_AUTO_CONNECT:
         ((gxObject *)object)->version = 2;
@@ -1140,7 +1147,7 @@ int cosem_init4(void *object, const uint16_t expectedSize,
     case DLMS_OBJECT_TYPE_LIMITER:
         break;
     case DLMS_OBJECT_TYPE_MBUS_CLIENT:
-        ((gxObject *)object)->version = 1;
+        ((gxObject *)object)->version = DLMS_MBUS_CLIENT_VERSION;
         break;
     case DLMS_OBJECT_TYPE_MODEM_CONFIGURATION:
         ((gxObject *)object)->version = 1;
@@ -1280,10 +1287,28 @@ int cosem_init4(void *object, const uint16_t expectedSize,
         ((gxObject *)object)->version = 1;
         break;
     case DLMS_OBJECT_TYPE_G3_PLC_MAC_SETUP:
-        ((gxObject *)object)->version = 3;
+#if !defined(DLMS_IGNORE_G3_PLC_MAC_SETUP) && DLMS_G3_PLC_MAC_SETUP_VERSION >= 4
+        ((gxG3PlcMacSetup *)object)->macPosRecentEntryThreshold = 120;
+        ((gxG3PlcMacSetup *)object)->macPosRecentEntries = 1;
+        ((gxG3PlcMacSetup *)object)->macPreambleLength = 8;
+#endif
+        ((gxObject *)object)->version = DLMS_G3_PLC_MAC_SETUP_VERSION;
         break;
     case DLMS_OBJECT_TYPE_G3_PLC_6LO_WPAN:
-        ((gxObject *)object)->version = 3;
+#if !defined(DLMS_IGNORE_G3_PLC_6LO_WPAN) && DLMS_G3_PLC_6LO_WPAN_VERSION >= 4
+        ((gxG3Plc6LoWPAN *)object)->rreqJitterLowLqi = 52;
+        ((gxG3Plc6LoWPAN *)object)->rreqJitterHighLqi = 120;
+        ((gxG3Plc6LoWPAN *)object)->trickleLqiThresholdLow = 80;
+        ((gxG3Plc6LoWPAN *)object)->trickleStep = 1;
+        ((gxG3Plc6LoWPAN *)object)->trickleImin = 1200;
+        ((gxG3Plc6LoWPAN *)object)->trickleMaxKi = 3;
+        ((gxG3Plc6LoWPAN *)object)->trickleAdaptiveImin = 1;
+        ((gxG3Plc6LoWPAN *)object)->clusterMinLqi = 90;
+        ((gxG3Plc6LoWPAN *)object)->clusterTrickleK = 3;
+        ((gxG3Plc6LoWPAN *)object)->clusterRreqRouteCostDeviation = 4;
+        ((gxG3Plc6LoWPAN *)object)->trickleLqiThresholdHigh = 90;
+#endif
+        ((gxObject *)object)->version = DLMS_G3_PLC_6LO_WPAN_VERSION;
         break;
     case DLMS_OBJECT_TYPE_FUNCTION_CONTROL:
         break;

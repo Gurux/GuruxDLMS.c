@@ -1,18 +1,32 @@
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL:  $
-//
-// Version:         $Revision:  $,
-//                  $Date:  $
-//                  $Author: $
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
+/*
+ * --------------------------------------------------------------------------
+ * Gurux Ltd
+ *
+ * Copyright (c) Gurux Ltd.
+ *
+ * This file is part of Gurux Device Framework.
+ *
+ * Commit: $Format:%H$
+ * Date:   $Format:%cI$
+ *
+ * This software is available under either of the following licenses:
+ *
+ * 1. GNU General Public License, version 2 only (GPL-2.0-only).
+ *    See the LICENSE file included with this distribution.
+ *
+ * 2. A commercial license granted by Gurux Ltd under a separate written
+ *    agreement. Use under this option requires a valid commercial license
+ *    and is governed by the terms of that agreement.
+ *
+ * If you have not obtained a commercial license from Gurux Ltd,
+ * use of this software is governed by GPL-2.0-only.
+ *
+ * Commercial licensing: https://www.gurux.fi/
+ *
+ * SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+ * --------------------------------------------------------------------------
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <assert.h>
@@ -23,7 +37,7 @@
 #if _MSC_VER > 1000
 #include <crtdbg.h>
 #endif
-//Windows doesn't implement strcasecmp. It uses strcmpi.
+ //Windows doesn't implement strcasecmp. It uses strcmpi.
 #define strcasecmp _strcmpi
 #else
 #include <string.h> /* memset */
@@ -37,7 +51,7 @@
 #endif
 #include "../../development/include/gxserializer.h"
 
-//Client don't need this.
+ //Client don't need this.
 void svr_preGet(
     dlmsSettings* settings,
     gxValueEventCollection* args)
@@ -270,7 +284,7 @@ int execute(connection* connection, const unsigned char* ln, uint16_t scriptId)
 10. image_transfer_status is read.
 11. image_activate is called.
 */
-int imageUpdate(connection* connection, const unsigned char* identification, uint16_t identificationSize, unsigned char* image, uint32_t imageSize)
+int imageUpdate(connection* connection, const char* identification, uint16_t identificationSize, unsigned char* image, uint32_t imageSize)
 {
     int ret;
     gxByteBuffer bb;
@@ -291,7 +305,7 @@ int imageUpdate(connection* connection, const unsigned char* identification, uin
         (ret = bb_setInt8(&bb, 2)) == 0 &&
         (ret = bb_setInt8(&bb, DLMS_DATA_TYPE_OCTET_STRING)) == 0 &&
         (ret = hlp_setObjectCount(identificationSize, &bb)) == 0 &&
-        (ret = bb_set(&bb, identification, identificationSize)) == 0 &&
+        (ret = bb_set(&bb, (const unsigned char*)identification, identificationSize)) == 0 &&
         (ret = bb_setInt8(&bb, DLMS_DATA_TYPE_UINT32)) == 0 &&
         (ret = bb_setInt32(&bb, imageSize)) == 0 &&
         (ret = com_method3(connection, BASE(im), 1, &bb)) == 0)
@@ -628,8 +642,7 @@ static void ShowHelp()
 }
 
 void svr_trace(const char* str, const char* data)
-{
-}
+{}
 
 int connectMeter(int argc, char* argv[])
 {
@@ -640,14 +653,14 @@ int connectMeter(int argc, char* argv[])
     //Initialize settings using Logical Name referencing and HDLC.
     cl_init(&con.settings, 1, 16, 1, DLMS_AUTHENTICATION_NONE, NULL, DLMS_INTERFACE_TYPE_HDLC);
     con.settings.cipher.invocationCounter = 1;
-    int ret, opt = 0;
+    int ret = 0, opt = 0;
     int port = 0;
     char* address = NULL;
     char* serialPort = NULL;
     char* p, * readObjects = NULL, * outputFile = NULL, * generateLN = NULL;
     int index, a, b, c, d, e, f;
     char* invocationCounter = NULL;
-    while ((opt = getopt(argc, argv, "N:Z:h:p:c:s:r:i:It:a:p:P:g:S:C:v:T:A:B:D:l:F:o:V:M:b:R:w:f:")) != -1)
+    while (ret == 0 && (opt = getopt(argc, argv, "N:Z:h:p:c:s:r:i:It:a:p:P:g:S:C:v:T:A:B:D:l:F:o:V:M:b:R:w:f:")) != -1)
     {
         switch (opt)
         {
@@ -663,7 +676,8 @@ int connectMeter(int argc, char* argv[])
             else
             {
                 printf("Invalid reference option.\n");
-                return 1;
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
             }
             break;
         case 'h':
@@ -685,7 +699,8 @@ int connectMeter(int argc, char* argv[])
             else
             {
                 printf("Invalid trace option '%s'. (Error, Warning, Info, Verbose, Off)", optarg);
-                return 1;
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
             }
             break;
         case 'p':
@@ -715,7 +730,8 @@ int connectMeter(int argc, char* argv[])
             else
             {
                 printf("Invalid interface option '%s'. (HDLC, WRAPPER, HdlcWithModeE, Plc, PlcHdlc)", optarg);
-                return 1;
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
             }
             //Update PLC settings.
 #ifndef DLMS_IGNORE_PLC
@@ -746,17 +762,24 @@ int connectMeter(int argc, char* argv[])
             else
             {
                 printf("Invalid Ciphering option '%s'. (None, Authentication, Encryption, AuthenticationEncryption)", optarg);
-                return 1;
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
             }
             break;
         case 'Z':
 #ifdef USE_COMPRESSION
-            if (strcasecmp(optarg, "v44") != 0) return 1;
+            if (strcasecmp(optarg, "v44") != 0)
+            {
+                fprintf(stderr, "Invalid compression option '%s'. (v44)", optarg);
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
+            }
             useV44 = 1;
             break;
 #else
             fprintf(stderr, "Rebuild with USE_COMPRESSION for -Z v44.\n");
-            return 1;
+            ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+            break;
 #endif
         case 'V':
             if (strcasecmp("Suite0", optarg) == 0)
@@ -774,7 +797,8 @@ int connectMeter(int argc, char* argv[])
             else
             {
                 printf("Invalid Security suite option '%s'. (Suite0, Suite1, Suite2)", optarg);
-                return 1;
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
             }
             break;
         case 'T':
@@ -783,7 +807,8 @@ int connectMeter(int argc, char* argv[])
             if (con.settings.cipher.systemTitle.size != 8)
             {
                 printf("Invalid system title '%s'.", optarg);
-                return 1;
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
             }
             break;
         case 'M':
@@ -797,7 +822,8 @@ int connectMeter(int argc, char* argv[])
             if (con.settings.preEstablishedSystemTitle->size != 8)
             {
                 printf("Invalid pre-established system title '%s'.", optarg);
-                return 1;
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
             }
             break;
         case 'A':
@@ -807,7 +833,8 @@ int connectMeter(int argc, char* argv[])
                 con.settings.cipher.authenticationKey.size != 32)
             {
                 printf("Invalid authentication key '%s'.", optarg);
-                return 1;
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
             }
             break;
         case 'B':
@@ -817,7 +844,8 @@ int connectMeter(int argc, char* argv[])
                 con.settings.cipher.blockCipherKey.size != 32)
             {
                 printf("Invalid block cipher key '%s'.", optarg);
-                return 1;
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
             }
             break;
         case 'b':
@@ -827,7 +855,8 @@ int connectMeter(int argc, char* argv[])
                 con.settings.cipher.broadcastBlockCipherKey.size != 32)
             {
                 printf("Invalid broadcast block cipher key '%s'.", optarg);
-                return 1;
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
             }
             break;
         case 'D':
@@ -837,7 +866,8 @@ int connectMeter(int argc, char* argv[])
             if (con.settings.cipher.dedicatedKey->size != 16)
             {
                 printf("Invalid dedicated key '%s'.", optarg);
-                return 1;
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
             }
             break;
         case 'F':
@@ -854,8 +884,8 @@ int connectMeter(int argc, char* argv[])
             if ((ret = sscanf(optarg, "%d.%d.%d.%d.%d.%d", &a, &b, &c, &d, &e, &f)) != 6)
 #endif
             {
-                ShowHelp();
-                return 1;
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
             }
             break;
         case 'N':
@@ -876,7 +906,6 @@ int connectMeter(int argc, char* argv[])
                 if ((ret = sscanf(p, "%d.%d.%d.%d.%d.%d:%d", &a, &b, &c, &d, &e, &f, &index)) != 7)
 #endif
                 {
-                    ShowHelp();
                     return 1;
                 }
             } while ((p = strchr(p, ',')) != NULL);
@@ -917,7 +946,8 @@ int connectMeter(int argc, char* argv[])
             else
             {
                 printf("Invalid Authentication option. (None, Low, High, HighMd5, HighSha1, HighGmac, HighSha256)\n");
-                return 1;
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
             }
             break;
         case 'c':
@@ -953,7 +983,8 @@ int connectMeter(int argc, char* argv[])
             else
             {
                 printf("Invalid Broadcast type option. (UnConfirmed or Confirmed)\n");
-                return 1;
+                ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+                break;
             }
             break;
         case '?':
@@ -1009,13 +1040,19 @@ int connectMeter(int argc, char* argv[])
             }
             else
             {
-                return 1;
             }
+            ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
+            break;
         }
         break;
         default:
-            return 1;
+            ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
+    }
+    if (ret != 0)
+    {
+        ShowHelp();
+        return 1;
     }
 
 #ifdef USE_COMPRESSION
@@ -1061,10 +1098,6 @@ int connectMeter(int argc, char* argv[])
 int main(int argc, char* argv[])
 {
     int ret = connectMeter(argc, argv);
-    if (ret != 0)
-    {
-        ShowHelp();
-    }
 #if defined(_WIN32) || defined(_WIN64)//Windows
     WSACleanup();
 #if _MSC_VER > 1000

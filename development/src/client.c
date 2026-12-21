@@ -2070,6 +2070,39 @@ int cl_writeList(dlmsSettings *settings, gxArray *list, message *reply)
         return ret;
     }
 
+#ifndef DLMS_IGNORE_MBUS_CLIENT
+    int cl_mbusTransferSecurityInformation(dlmsSettings *settings, gxMBusClient *object,
+        unsigned char *command, uint16_t length, message *messages)
+    {
+        dlmsVARIANT value;
+        gxByteBuffer bytes;
+        if (settings == NULL || object == NULL || object->base.version < 2 ||
+            command == NULL || messages == NULL)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        var_init(&value);
+        bb_attach(&bytes, command, length, length);
+        value.vt = DLMS_DATA_TYPE_OCTET_STRING;
+        value.byteArr = &bytes;
+        return cl_method(settings, &object->base, 9, &value, messages);
+    }
+
+    int cl_mbusInvocationsReset(dlmsSettings *settings, gxMBusClient *object,
+        signed char selection, message *messages)
+    {
+        dlmsVARIANT value;
+        if (settings == NULL || object == NULL || object->base.version < 2 ||
+            selection < 0 || selection > 3 || messages == NULL)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        var_init(&value);
+        GX_INT8(value) = selection;
+        return cl_method(settings, &object->base, 10, &value, messages);
+    }
+#endif
+
     int cl_method2(dlmsSettings * settings, gxObject * object,
                    unsigned char index, unsigned char *value, uint32_t length,
                    message *messages)

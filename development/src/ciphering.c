@@ -1750,6 +1750,9 @@ int cip_openGeneralSigning(ciphering *settings, const unsigned char *peer, unsig
 void cip_init(ciphering *target)
 {
     target->generalSigning = 0;
+#ifdef USE_COMPRESSION
+    target->useCompression = 0;
+#endif
     target->generalCiphering = NULL;
     target->generalCipheringKeys = NULL;
     target->generalCipheringKek = NULL;
@@ -1788,6 +1791,9 @@ void cip_init(ciphering *target)
 void cip_clear(ciphering *target)
 {
     target->generalSigning = 0;
+#ifdef USE_COMPRESSION
+    target->useCompression = 0;
+#endif
     target->generalCiphering = NULL;
     target->generalCipheringKeys = NULL;
     target->generalCipheringKek = NULL;

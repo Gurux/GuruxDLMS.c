@@ -137,6 +137,24 @@ extern "C"
         gxValueEventCollection *args);
 
     /**
+     * Read one initialized event through the application hooks and default getter.
+     * @param settings Borrowed server context; no authentication fields are changed.
+     * @param event Caller-owned event initialized with ve_init. Set target/index,
+     * selectors and output storage as required by cosem_getValue. The caller sets
+     * internal for autonomous work; this function never grants access rights.
+     * @return Zero or the preRead, getter or postRead error. Successful handled
+     * reads also call postRead. Existing event errors stop dispatch.
+     * @note For application/background integrations, not a network request entry
+     * point: the caller enforces authorization before calling. Active WELMEC
+     * scope is checked before hooks. Calls are synchronous with a borrowed
+     * one-event collection; no collection allocation or transport I/O occurs.
+     * Output variants retain their normal ownership. The caller clears event
+     * afterwards, detaching any borrowed output workspace first. Serialize calls
+     * with the same meter/session lock as other server operations; not ISR safe.
+     */
+    int svr_read(dlmsSettings *settings, gxValueEventArg *event);
+
+    /**
         * Read selected item(s).
         *
         * @param args

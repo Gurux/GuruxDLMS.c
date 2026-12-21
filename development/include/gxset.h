@@ -42,6 +42,38 @@ extern "C"
 #endif /*DLMS_IGNORE_MALLOC */
 #include "gxobjects.h"
 #include "dlmssettings.h"
+#if (!defined(DLMS_IGNORE_COMPACT_DATA) && DLMS_COMPACT_DATA_VERSION >= 1) || (!defined(DLMS_IGNORE_PUSH_SETUP) && DLMS_PUSH_SETUP_VERSION >= 1)
+    /** Parse one capture descriptor suffix and copy non-default options to object storage.
+     * @param input Encoded bytes, advanced past the restriction and optional columns.
+     * @param storage Object-owned sparse list, attached by the caller in static builds.
+     * @param index Zero-based descriptor number.
+     * @param wide Nonzero requires UINT32 entry limits. Zero also accepts legacy UINT16 pairs.
+     * @param columns Nonzero if the restriction is followed by a column array.
+     * @return Zero for valid input, otherwise a DLMS format or storage error. */
+    int cosem_readCaptureOptions(gxByteBuffer *input, gxByteBuffer *storage, uint16_t index,
+        unsigned char wide, unsigned char columns);
+#endif
+
+#ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
+    /**
+     * Apply decoded SN access rows to matching objects without an association fallback.
+     * @param objectList Borrowed object list with initialized short names.
+     * @param data Borrowed array of short name, attribute list and method list rows.
+     * @return Zero on success, otherwise a DLMS validation, lookup or storage error.
+     * @note Earlier changes can remain on error. Serialize access to the objects.
+     */
+    int updateSNAccessRights(objectArray *objectList, variantArray *data);
+
+    /**
+     * Apply attribute 3, including rows for the association itself.
+     * @param association Borrowed SN association and object list.
+     * @param value Borrowed decoded rights or encoded input in static and exact builds.
+     * @return Zero on success, otherwise a DLMS decoding, lookup or storage error.
+     * @note Serialize updates. Errors may leave partial updates and advance encoded input.
+     */
+    int cosem_updateSNAccessRights(gxAssociationShortName *association, dlmsVARIANT *value);
+#endif /* DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
+
     /**
      * Dispatch an attribute update to the target COSEM class.
      * @param settings Initialized session used for object-reference lookup and active execution scope.

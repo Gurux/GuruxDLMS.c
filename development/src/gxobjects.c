@@ -380,6 +380,49 @@ int obj_clearScheduleEntries(gxArray *list)
 }
 #endif /*DLMS_IGNORE_SCHEDULE */
 
+#if !defined(DLMS_IGNORE_MBUS_CLIENT) && !defined(DLMS_IGNORE_MALLOC)
+void obj_clearMBusCaptureDefinition(gxArray *list)
+{
+    uint16_t pos;
+    gxKey *pair;
+    for (pos = 0; pos != list->size; ++pos)
+    {
+        pair = (gxKey *)list->data[pos];
+        bb_clear((gxByteBuffer *)pair->key);
+        bb_clear((gxByteBuffer *)pair->value);
+    }
+    arr_clearKeyValuePair(list);
+}
+
+int obj_addMBusCaptureDefinition(gxArray *list, gxByteBuffer **dib, gxByteBuffer **vib)
+{
+    int ret = DLMS_ERROR_CODE_OUTOFMEMORY;
+    gxKey *pair = key_init(NULL, NULL);
+    if (pair == NULL)
+    {
+        return ret;
+    }
+    pair->key = gxmalloc(sizeof(gxByteBuffer));
+    pair->value = gxmalloc(sizeof(gxByteBuffer));
+    if (pair->key != NULL && pair->value != NULL)
+    {
+        ret = arr_push(list, pair);
+        if (ret == 0)
+        {
+            *dib = (gxByteBuffer *)pair->key;
+            *vib = (gxByteBuffer *)pair->value;
+            BYTE_BUFFER_INIT(*dib);
+            BYTE_BUFFER_INIT(*vib);
+            return 0;
+        }
+    }
+    gxfree(pair->key);
+    gxfree(pair->value);
+    gxfree(pair);
+    return ret;
+}
+#endif
+
 int obj_clearByteBufferList(gxArray *list)
 {
 #ifdef DLMS_IGNORE_MALLOC
@@ -2117,6 +2160,9 @@ void obj_clear(gxObject *object)
 #endif /*DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
 #ifndef DLMS_IGNORE_AUTO_ANSWER
         case DLMS_OBJECT_TYPE_AUTO_ANSWER:
+#if DLMS_AUTO_ANSWER_VERSION >= 2
+            var_clear(&((gxAutoAnswer *)object)->allowedCallers);
+#endif
             arr_clearKeyValuePair(&((gxAutoAnswer *)object)->listeningWindow);
             break;
 #endif /*DLMS_IGNORE_AUTO_ANSWER */
@@ -2266,12 +2312,19 @@ void obj_clear(gxObject *object)
 #endif /*DLMS_IGNORE_LIMITER */
 #ifndef DLMS_IGNORE_MBUS_CLIENT
         case DLMS_OBJECT_TYPE_MBUS_CLIENT:
+#if DLMS_MBUS_CLIENT_VERSION >= 2
+            var_clear(&((gxMBusClient *)object)->invocationStatus);
+#endif
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
             ((gxMBusClient *)object)->mBusPort = NULL;
 #else
             memset(((gxMBusClient *)object)->mBusPortReference, 0, 6);
 #endif /*DLMS_IGNORE_OBJECT_POINTERS */
-            arr_clearKeyValuePair(&((gxMBusClient *)object)->captureDefinition);
+#ifdef DLMS_IGNORE_MALLOC
+            arr_clear(&((gxMBusClient *)object)->captureDefinition);
+#else
+            obj_clearMBusCaptureDefinition(&((gxMBusClient *)object)->captureDefinition);
+#endif
             break;
 #endif /*DLMS_IGNORE_MBUS_CLIENT */
 #ifndef DLMS_IGNORE_MODEM_CONFIGURATION
@@ -2461,6 +2514,9 @@ void obj_clear(gxObject *object)
             ((gxPushSetup *)object)->delivery.status = DLMS_PUSH_STATUS_IDLE;
             ((gxPushSetup *)object)->delivery.managed = 0;
             ((gxPushSetup *)object)->delivery.awaitingSendResult = 0;
+#if DLMS_PUSH_SETUP_VERSION >= 1
+            bb_clear(&((gxPushSetup *)object)->captureOptions);
+#endif
             obj_clearPushObjectList(&((gxPushSetup *)object)->pushObjectList);
             obj_clearPushProtectionParameters(&((gxPushSetup *)object)->pushProtectionParameters);
 #ifdef DLMS_IGNORE_MALLOC
@@ -2518,12 +2574,20 @@ void obj_clear(gxObject *object)
 #ifndef DLMS_IGNORE_COMPACT_DATA
         case DLMS_OBJECT_TYPE_COMPACT_DATA:
             bb_clear(&((gxCompactData *)object)->buffer);
+#if DLMS_COMPACT_DATA_VERSION >= 1
+            bb_clear(&((gxCompactData *)object)->captureOptions);
+#endif
             obj_clearProfileGenericCaptureObjects(&((gxCompactData *)object)->captureObjects);
             bb_clear(&((gxCompactData *)object)->templateDescription);
             break;
 #endif /*DLMS_IGNORE_COMPACT_DATA */
 #ifndef DLMS_IGNORE_PARAMETER_MONITOR
         case DLMS_OBJECT_TYPE_PARAMETER_MONITOR:
+#if DLMS_PARAMETER_MONITOR_VERSION >= 1
+            var_clear(&((gxParameterMonitor *)object)->parameterListName);
+            var_clear(&((gxParameterMonitor *)object)->parameterValueDigest);
+            var_clear(&((gxParameterMonitor *)object)->parameterValues);
+#endif
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
             ((gxParameterMonitor *)object)->changedParameter.target = NULL;
 #else
@@ -2878,6 +2942,12 @@ unsigned char obj_attributeCount(gxObject *object)
         }
         break;
     case DLMS_OBJECT_TYPE_AUTO_ANSWER:
+#if DLMS_AUTO_ANSWER_VERSION >= 2
+        if (object->version >= 2)
+        {
+            return 7;
+        }
+#endif
         ret = 6;
         break;
     case DLMS_OBJECT_TYPE_AUTO_CONNECT:
@@ -2936,6 +3006,18 @@ unsigned char obj_attributeCount(gxObject *object)
         ret = 11;
         break;
     case DLMS_OBJECT_TYPE_MBUS_CLIENT:
+#if DLMS_MBUS_CLIENT_VERSION >= 2
+        if (object->version >= 2)
+        {
+            return 16;
+        }
+#endif
+#if DLMS_MBUS_CLIENT_VERSION >= 1
+        if (object->version >= 1)
+        {
+            return 14;
+        }
+#endif
         ret = 12;
         break;
     case DLMS_OBJECT_TYPE_MODEM_CONFIGURATION:
@@ -3017,6 +3099,12 @@ unsigned char obj_attributeCount(gxObject *object)
         ret = 10;
         break;
     case DLMS_OBJECT_TYPE_G3_PLC_MAC_SETUP:
+#if DLMS_G3_PLC_MAC_SETUP_VERSION >= 4
+        if (object->version >= 4)
+        {
+            return 29;
+        }
+#endif
         if (object->version > 2)
         {
             ret = 26;
@@ -3032,6 +3120,12 @@ unsigned char obj_attributeCount(gxObject *object)
         }
         break;
     case DLMS_OBJECT_TYPE_G3_PLC_6LO_WPAN:
+#if DLMS_G3_PLC_6LO_WPAN_VERSION >= 4
+        if (object->version >= 4)
+        {
+            return 40;
+        }
+#endif
         if (object->version > 2)
         {
             /*Version #3. */
@@ -3113,6 +3207,12 @@ unsigned char obj_attributeCount(gxObject *object)
         ret = 8;
         break;
     case DLMS_OBJECT_TYPE_PARAMETER_MONITOR:
+#if DLMS_PARAMETER_MONITOR_VERSION >= 1
+        if (object->version >= 1)
+        {
+            return 8;
+        }
+#endif
         ret = 4;
         break;
 #ifndef DLMS_IGNORE_LLC_SSCS_SETUP
@@ -3580,12 +3680,18 @@ unsigned char obj_methodCount(gxObject *object)
         ret = 4;
         break;
     case DLMS_OBJECT_TYPE_DISCONNECT_CONTROL:
-        ret = 2;
+        ret = object->version >= 2 ? 4 : 2;
         break;
     case DLMS_OBJECT_TYPE_LIMITER:
         ret = 0;
         break;
     case DLMS_OBJECT_TYPE_MBUS_CLIENT:
+#if DLMS_MBUS_CLIENT_VERSION >= 2
+        if (object->version >= 2)
+        {
+            return 10;
+        }
+#endif
         ret = 8;
         break;
     case DLMS_OBJECT_TYPE_MODEM_CONFIGURATION:

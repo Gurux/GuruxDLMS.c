@@ -3101,14 +3101,28 @@ int invoke_DisconnectControl(dlmsServerSettings *settings, gxDisconnectControl *
     int ret;
     DLMS_CONTROL_STATE state;
     unsigned char output;
+    GX_DISCONNECT_CONTROL_TRIGGER trigger;
     (void)settings;
-    if (index != 1 && index != 2)
+    if (object == NULL || index < 1 || index > (object->base.version >= 2 ? 4 : 2))
     {
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
-    ret = cosem_getNextDisconnectControlState(object,
-        index == 1 ? GX_DISCONNECT_CONTROL_REMOTE_DISCONNECT : GX_DISCONNECT_CONTROL_REMOTE_RECONNECT,
-        &state, &output);
+    switch (index)
+    {
+    case 1:
+        trigger = GX_DISCONNECT_CONTROL_REMOTE_DISCONNECT;
+        break;
+    case 2:
+        trigger = GX_DISCONNECT_CONTROL_REMOTE_RECONNECT;
+        break;
+    case 3:
+        trigger = GX_DISCONNECT_CONTROL_MANUAL_DISCONNECT;
+        break;
+    default:
+        trigger = GX_DISCONNECT_CONTROL_MANUAL_RECONNECT;
+        break;
+    }
+    ret = cosem_getNextDisconnectControlState(object, trigger, &state, &output);
     if (ret == 0)
     {
         object->controlState = state;
@@ -3435,9 +3449,13 @@ int invoke_RegisterActivation(dlmsServerSettings *settings, gxRegisterActivation
 #endif /*!(defined(DLMS_IGNORE_OBJECT_POINTERS) || defined(DLMS_IGNORE_MALLOC)) */
         if ((ret = cosem_checkStructure(e->parameters.byteArr, 2)) != 0 ||
             (ret = cosem_getUInt16(e->parameters.byteArr, &ot)) != 0 ||
-            (ret = cosem_getOctetString2(e->parameters.byteArr, ln, 6, NULL)) != 0)
+            (ret = cosem_getOctetString2(e->parameters.byteArr, ln, 6, &count)) != 0)
         {
             return ret;
+        }
+        if (count != 6)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
 #ifdef DLMS_IGNORE_OBJECT_POINTERS
         if ((ret = arr_getByIndex4(&object->registerAssignment, object->registerAssignment.size, (void **)&it,
@@ -3479,7 +3497,7 @@ int invoke_RegisterActivation(dlmsServerSettings *settings, gxRegisterActivation
         {
             return ret;
         }
-        if (tmp->vt != DLMS_DATA_TYPE_OCTET_STRING || tmp->byteArr == NULL || tmp->byteArr->size != 6)
+        if (!validateLogicalName(tmp))
         {
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }

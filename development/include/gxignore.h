@@ -288,7 +288,7 @@ extern "C"
     /* #define DLMS_IGNORE_SFSK_MAC_COUNTERS */
     /* #define DLMS_IGNORE_SFSK_MAC_SYNCHRONIZATION_TIMEOUTS */
     /* #define DLMS_IGNORE_SFSK_PHY_MAC_SETUP */
-    /** Define to exclude IEC 61334-4-32 LLC Setup (class 55, version 0). */
+    /** Define to exclude IEC 61334-4-32 LLC Setup (class 55, versions 0 and 1). */
     /* #define DLMS_IGNORE_IEC_61334_4_32_LLC_SETUP */
     /* #define DLMS_IGNORE_SFSK_REPORTING_SYSTEM_LIST */
 
@@ -374,29 +374,80 @@ extern "C"
 /*/////////////////////////////////////////////////////////////////////////// */
 #endif /*ARDUINO_ARCH_ESP8266 */
 
+/* Use the same class versions in all translation units. Lower versions omit
+ * newer fields from public structures. Rebuild consumers after changing them. */
+/** Default Auto Answer version (0-2). Version 2 enables allowed callers. */
+#ifndef DLMS_AUTO_ANSWER_VERSION
+#define DLMS_AUTO_ANSWER_VERSION 2
+#endif
+#if DLMS_AUTO_ANSWER_VERSION < 0 || DLMS_AUTO_ANSWER_VERSION > 2
+#error DLMS_AUTO_ANSWER_VERSION must be in the range 0-2.
+#endif
+
+/** Default M-Bus Client version (0-2). Version 2 enables invocation status and configuration extension. */
+#ifndef DLMS_MBUS_CLIENT_VERSION
+#define DLMS_MBUS_CLIENT_VERSION 2
+#endif
+#if DLMS_MBUS_CLIENT_VERSION < 0 || DLMS_MBUS_CLIENT_VERSION > 2
+#error DLMS_MBUS_CLIENT_VERSION must be in the range 0-2.
+#endif
+
+/** Default G3-PLC MAC Setup version (0-4). Version 4 enables attributes 27-29. */
+#ifndef DLMS_G3_PLC_MAC_SETUP_VERSION
+#define DLMS_G3_PLC_MAC_SETUP_VERSION 4
+#endif
+#if DLMS_G3_PLC_MAC_SETUP_VERSION < 0 || DLMS_G3_PLC_MAC_SETUP_VERSION > 4
+#error DLMS_G3_PLC_MAC_SETUP_VERSION must be in the range 0-4.
+#endif
+
+/** Default G3-PLC 6LoWPAN version (0-4). Version 4 enables attributes 24-40. */
+#ifndef DLMS_G3_PLC_6LO_WPAN_VERSION
+#define DLMS_G3_PLC_6LO_WPAN_VERSION 4
+#endif
+#if DLMS_G3_PLC_6LO_WPAN_VERSION < 0 || DLMS_G3_PLC_6LO_WPAN_VERSION > 4
+#error DLMS_G3_PLC_6LO_WPAN_VERSION must be in the range 0-4.
+#endif
+
+/** Default Parameter Monitor version (0-1). Version 1 enables attributes 5-8. */
+#ifndef DLMS_PARAMETER_MONITOR_VERSION
+#define DLMS_PARAMETER_MONITOR_VERSION 1
+#endif
+#if DLMS_PARAMETER_MONITOR_VERSION < 0 || DLMS_PARAMETER_MONITOR_VERSION > 1
+#error DLMS_PARAMETER_MONITOR_VERSION must be in the range 0-1.
+#endif
+
+/** Default Compact Data version (0-1). Version 1 enables capture restrictions. */
+#ifndef DLMS_COMPACT_DATA_VERSION
+#define DLMS_COMPACT_DATA_VERSION 1
+#endif
+#if DLMS_COMPACT_DATA_VERSION < 0 || DLMS_COMPACT_DATA_VERSION > 1
+#error DLMS_COMPACT_DATA_VERSION must be in the range 0-1.
+#endif
+
 /**
- * Highest compiled Push Setup version and default version of new objects (0-2).
+ * Highest compiled Push Setup version and default version of new objects (0-3).
  * Version 0 includes attributes 1-7; version 1 adds 8-10 and capture restrictions;
  * version 2 adds 11-13, capture columns and structured repetition delay.
+ * Version 3 requires 32-bit entry indices. Versions 1 and 2 also accept legacy 16-bit pairs.
  * Older object versions remain usable. Newer versions return INVALID_PARAMETER
  * from COSEM GET/SET. Select independently of Association Logical Name.
- * Public structure layouts are retained in every configuration.
+ * Version 0 omits capture option storage from gxPushSetup.
  */
 #ifndef DLMS_PUSH_SETUP_VERSION
-#define DLMS_PUSH_SETUP_VERSION 0
+#define DLMS_PUSH_SETUP_VERSION 3
 #endif
 
 /**
  * Define DLMS_IEC_61334_REPLY_STATUS_LIST consistently across the library and
- * its consumers to enable class 55 version 1. This adds one owned variant to
- * gxIec61334432LlcSetup. Leave undefined for the version 0 ABI.
+ * its consumers to enable attribute 3 of class 55 version 1. This adds one
+ * owned variant to gxIec61334432LlcSetup. Attribute 2 works without it.
  */
 #if defined(DLMS_IEC_61334_REPLY_STATUS_LIST) && (defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES))
 #error DLMS_IEC_61334_REPLY_STATUS_LIST requires dynamic variant storage.
 #endif
 
-#if DLMS_PUSH_SETUP_VERSION < 0 || DLMS_PUSH_SETUP_VERSION > 2
-#error DLMS_PUSH_SETUP_VERSION must be 0, 1 or 2.
+#if DLMS_PUSH_SETUP_VERSION < 0 || DLMS_PUSH_SETUP_VERSION > 3
+#error DLMS_PUSH_SETUP_VERSION must be 0, 1, 2 or 3.
 #endif
 
 /**

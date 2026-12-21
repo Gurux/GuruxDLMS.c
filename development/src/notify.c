@@ -1065,8 +1065,7 @@ int notify_parsePush(dlmsSettings *settings, variantArray *data,
             {
                 return ret;
             }
-            if (tmp->vt != DLMS_DATA_TYPE_OCTET_STRING ||
-                bb_size(tmp->byteArr) != 6)
+            if (!validateLogicalName(tmp))
             {
                 return DLMS_ERROR_CODE_INVALID_PARAMETER;
             }

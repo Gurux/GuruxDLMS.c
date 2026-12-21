@@ -66,50 +66,6 @@
 #include "../include/gxserializer.h"
 #include "../include/notify.h"
 
-int svr_read(dlmsSettings *settings, gxValueEventArg *event)
-{
-    gxValueEventCollection args;
-#ifndef DLMS_IGNORE_MALLOC
-    gxValueEventArg *reference;
-#endif
-    int ret;
-    if (settings == NULL || event == NULL || event->target == NULL || event->index == 0)
-    {
-        return DLMS_ERROR_CODE_INVALID_PARAMETER;
-    }
-    if (event->error != 0)
-    {
-        return event->error;
-    }
-#ifdef DLMS_WELMEC
-    if ((ret = svr_checkObjectScope(settings, event->target)) != 0)
-    {
-        return ret;
-    }
-#endif
-    vec_init(&args);
-#ifdef DLMS_IGNORE_MALLOC
-    vec_attach(&args, event, 1, 1);
-#else
-    reference = event;
-    args.data = &reference;
-    args.capacity = 0x81;
-    args.size = 1;
-#endif
-    svr_preRead(settings, &args);
-    ret = event->error;
-    if (ret == 0 && !event->handled)
-    {
-        ret = cosem_getValue(settings, event);
-    }
-    if (ret == 0)
-    {
-        svr_postRead(settings, &args);
-        ret = event->error;
-    }
-    return ret;
-}
-
 typedef struct
 {
     /**

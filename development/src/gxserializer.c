@@ -183,7 +183,13 @@ int ser_save(gxSerializerSettings *serializeSettings, const void *item, uint16_t
 #ifdef DLMS_IGNORE_MALLOC
     if (!ser_serialize(serializeSettings))
     {
+#if !defined(GX_DLMS_SERIALIZER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__))
         return ser_seek(serializeSettings, count);
+#else
+        /* A static capacity may exceed INT_MAX on 16-bit targets. */
+        serializeSettings->position += (uint32_t)count;
+        return 0;
+#endif
     }
 #endif /*DLMS_IGNORE_MALLOC */
 #if !defined(GX_DLMS_SERIALIZER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__))
@@ -247,7 +253,13 @@ int ser_set(
     }
     if (!ser_serialize(serializeSettings))
     {
+#if !defined(GX_DLMS_SERIALIZER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__))
         return ser_seek(serializeSettings, capacity);
+#else
+        /* A static capacity may exceed INT_MAX on 16-bit targets. */
+        serializeSettings->position += (uint32_t)capacity;
+        return 0;
+#endif
     }
 #endif /*DLMS_IGNORE_MALLOC */
     ret = 0;
@@ -9330,6 +9342,54 @@ void ResetPosition(gxSerializerSettings *serializeSettings)
 }
 #endif /*!(!defined(GX_DLMS_SERIALIZER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__))) */
 
+/**
+ * @brief Update the payload length without narrowing a static offset to int.
+ * @param settings Destination positioned after the last object.
+ * @param previousSize Payload size read from the existing header.
+ * @return Zero on success, otherwise a DLMS error code.
+ */
+static int ser_finishObjectList(gxSerializerSettings *settings, uint32_t previousSize)
+{
+    int ret;
+    uint32_t size;
+#if !defined(GX_DLMS_SERIALIZER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__))
+    long end = ftell(settings->stream);
+    if (end < 5)
+    {
+        return DLMS_ERROR_CODE_HARDWARE_FAULT;
+    }
+    size = (uint32_t)(end - 5);
+#else
+    if (settings->position < 5)
+    {
+        return DLMS_ERROR_CODE_HARDWARE_FAULT;
+    }
+    size = settings->position - 5u;
+#endif
+    if (previousSize != 0 && previousSize == size)
+    {
+        return 0;
+    }
+#if !defined(GX_DLMS_SERIALIZER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__))
+    if (fseek(settings->stream, 1, SEEK_SET) != 0)
+    {
+        return DLMS_ERROR_CODE_HARDWARE_FAULT;
+    }
+#else
+    settings->position = 1u;
+#endif
+    ret = ser_saveUInt32(settings, size);
+#if !defined(GX_DLMS_SERIALIZER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__))
+    if (fseek(settings->stream, end, SEEK_SET) != 0 && ret == 0)
+    {
+        ret = DLMS_ERROR_CODE_HARDWARE_FAULT;
+    }
+#else
+    settings->position = size + 5u;
+#endif
+    return ret;
+}
+
 /*Serialize objects to bytebuffer. */
 static int ser_saveObjectsFiltered(
     gxSerializerSettings *serializeSettings,
@@ -9416,22 +9476,7 @@ static int ser_saveObjectsFiltered(
 #endif /*DLMS_IGNORE_MALLOC */
     if (ret == 0)
     {
-#if !defined(GX_DLMS_SERIALIZER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__))
-        int index = ftell(serializeSettings->stream);
-        uint32_t size = (uint32_t)(index - 5);
-#else
-        int index = serializeSettings->position;
-        uint32_t size = serializeSettings->position - 5;
-#endif /*#!defined(GX_DLMS_SERIALIZER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)) */
-        if (dataSize == 0 || dataSize != size)
-        {
-            --index;
-            ret = ser_seek(serializeSettings, -index);
-            /*Data size. */
-            ret = ser_saveUInt32(serializeSettings, size);
-            /*Seek to end. */
-            ret = ser_seek(serializeSettings, size);
-        }
+        ret = ser_finishObjectList(serializeSettings, dataSize);
     }
     return ret;
 }
@@ -9517,22 +9562,7 @@ static int ser_saveObjectArrayFiltered(
 #endif /*DLMS_IGNORE_MALLOC */
     if (ret == 0)
     {
-#if !defined(GX_DLMS_SERIALIZER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__))
-        int index = ftell(serializeSettings->stream);
-        uint32_t size = (uint32_t)(index - 5);
-#else
-        int index = serializeSettings->position;
-        uint32_t size = serializeSettings->position - 5;
-#endif /*#!defined(GX_DLMS_SERIALIZER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)) */
-        if (dataSize == 0 || dataSize != size)
-        {
-            --index;
-            ret = ser_seek(serializeSettings, -index);
-            /*Data size. */
-            ret = ser_saveUInt32(serializeSettings, size);
-            /*Seek to end. */
-            ret = ser_seek(serializeSettings, size);
-        }
+        ret = ser_finishObjectList(serializeSettings, dataSize);
     }
     return ret;
 }

@@ -78,6 +78,18 @@ extern "C"
 
 #ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
     int cosem_parseSNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray *objects);
+    /**
+     * Set a short-name association attribute synchronously without transport I/O.
+     * @param settings Initialized DLMS context.
+     * @param object Borrowed association. Access buffers are owned by their target
+     *               objects or supplied by the caller in no-malloc builds.
+     * @param index 2 for the object list, 3 for access rights, 4 for security setup.
+     * @param value Borrowed attribute input. For index 3, each row contains the
+     *              short name, attribute rights and method rights. Null data
+     *              revokes attribute rights. An empty array preserves rights.
+     * @return Zero on success or a DLMS input, lookup or storage error.
+     * @note Serialize updates. On failure, earlier changes may remain.
+     */
     int cosem_setAssociationShortName(dlmsSettings *settings, gxAssociationShortName *object, unsigned char index, dlmsVARIANT *value);
 #endif /*DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
 

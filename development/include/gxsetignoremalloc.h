@@ -82,18 +82,20 @@ extern "C"
 #ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
     int cosem_parseSNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray *objects);
     /**
-     * Set a short-name association attribute from caller-owned input.
-     * @param settings Initialized context used to resolve object references.
-     * @param object Initialized association to update; ownership is unchanged.
-     * @param index Attribute index. Index 2 is currently a successful no-op;
-     *              index 3 updates access rights and index 4 sets the security reference.
-     * @param value Attribute input. Index 4 requires an encoded six-byte logical
-     *              name octet string in byteArr and advances its read position.
-     * @return Zero on success, or a decoding, object-lookup or invalid-index error.
-     * @note Synchronous, without transport I/O. Failed decoding may consume input;
-     *       reset its position before retrying. Callers must serialize updates.
-     *       Errors may leave partial object updates; validate or restore the
-     *       object before retrying.
+     * Set a short-name association attribute synchronously without transport I/O.
+     * @param settings Initialized DLMS context.
+     * @param object Borrowed association. Access buffers are owned by their target
+     *               objects or supplied by the caller in no-malloc builds.
+     * @param index 2 for the object list, 3 for access rights, 4 for security setup.
+     * @param value Borrowed attribute input. For index 3, each row contains the
+     *              short name, attribute rights and method rights. Null data
+     *              revokes attribute rights. An empty array preserves rights.
+     * @note Index 2 remains a no-op. Index 3 also accepts encoded bytes in
+     *       byteArr. Index 4 expects an encoded logical name. Decoding advances
+     *       the buffer position. Reset it before retrying. In no-malloc builds
+     *       attach gxAccess buffers sized for the attribute and method counts.
+     * @return Zero on success or a DLMS input, lookup or storage error.
+     * @note Serialize updates. On failure, earlier changes may remain.
      */
     int cosem_setAssociationShortName(dlmsSettings *settings, gxAssociationShortName *object, unsigned char index, dlmsVARIANT *value);
 #endif /*DLMS_IGNORE_ASSOCIATION_SHORT_NAME */

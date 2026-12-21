@@ -1209,14 +1209,14 @@ int getSNAccessRights(
             return ret;
         }
     }
-    /*Add mthod access modes. */
+    /* Method entries contain only the method ID and access mode. */
     cnt = obj_methodCount(object);
     if ((ret = cosem_setArray(ba, cnt)) == 0)
     {
         for (pos = 1; pos != cnt + 1; ++pos)
         {
             ch = (unsigned char)svr_getMethodAccess(settings, object, pos);
-            if ((ret = cosem_setStructure(ba, 3)) != 0 ||
+            if ((ret = cosem_setStructure(ba, 2)) != 0 ||
                 /*Add index. */
                 (ret = cosem_setInt8(ba, pos)) != 0 ||
                 /*Add access. */
@@ -1287,6 +1287,23 @@ int cosem_getAutoAnswer(
     uint16_t pos;
     gxAutoAnswer *object = (gxAutoAnswer *)e->target;
     gxByteBuffer *data = e->value.byteArr;
+#if DLMS_AUTO_ANSWER_VERSION >= 2
+    if (object->base.version >= 2)
+    {
+        switch (e->index)
+        {
+        case 7:
+            if (object->allowedCallers.vt == DLMS_DATA_TYPE_NONE)
+            {
+                ret = bb_setUInt8(e->value.byteArr, DLMS_DATA_TYPE_ARRAY);
+                return ret == 0 ? bb_setUInt8(e->value.byteArr, 0) : ret;
+            }
+            return var_getBytes(&object->allowedCallers, e->value.byteArr);
+        default:
+            break;
+        }
+    }
+#endif
     if (e->index == 2)
     {
         ret = cosem_setEnum(data, object->mode);
@@ -2300,6 +2317,31 @@ int cosem_getImageTransfer(
 }
 #endif /*DLMS_IGNORE_IMAGE_TRANSFER */
 
+#if (!defined(DLMS_IGNORE_COMPACT_DATA) && DLMS_COMPACT_DATA_VERSION >= 1) || (!defined(DLMS_IGNORE_PUSH_SETUP) && DLMS_PUSH_SETUP_VERSION >= 1)
+/* Replay an explicit selection. Unrestricted descriptors need no backing store. */
+static int write_capture_options(gxByteBuffer *out, gxByteBuffer *options, uint16_t index, unsigned char columns)
+{
+    static const unsigned char empty[] = {2, 2, 22, 0, 0, 1, 0};
+    gxByteBuffer view = *options;
+    uint16_t item, length;
+    view.position = 0;
+    while (view.position < view.size)
+    {
+        if (bb_getUInt16(&view, &item) != 0 || bb_getUInt16(&view, &length) != 0 ||
+            length > view.size - view.position)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        if (item == index)
+        {
+            return bb_set(out, view.data + view.position, length);
+        }
+        view.position += length;
+    }
+    return bb_set(out, empty, columns ? 7 : 5);
+}
+#endif
+
 #if !(defined(DLMS_IGNORE_PROFILE_GENERIC) && defined(DLMS_IGNORE_COMPACT_DATA))
 /**
  * Encode capture descriptors incrementally into a caller-owned output buffer.
@@ -2307,7 +2349,8 @@ int cosem_getImageTransfer(
  * @param list Capture descriptors owned by the caller.
  * @param ba Initialized output buffer. Attached storage is never grown to fit
  * the whole list; completed rows are retained when a block fills.
- * @param e Transfer state; transactionStartIndex advances for complete rows.
+ * @param e Transfer state. A null target selects standard four-field descriptors.
+ *          transactionStartIndex advances only for complete rows.
  * @return Zero for a completed/partial block, or an array/buffer error.
  * @note Nonblocking; caller synchronizes list, event and buffer access.
  */
@@ -2317,6 +2360,8 @@ int getColumns(
     gxByteBuffer *ba,
     gxValueEventArg *e)
 {
+    unsigned char compact = e->target != NULL && e->target->objectType == DLMS_OBJECT_TYPE_COMPACT_DATA &&
+                            e->target->version != 0;
     uint16_t pduSize = 0;
     int ret = 0;
     uint32_t pos;
@@ -2325,7 +2370,7 @@ int getColumns(
 #else
     gxKey *it;
     /* Attached PDU buffers stream one descriptor at a time. */
-    if (!bb_isAttached(ba) && (ret = bb_capacity(ba, (list->size * 19) + 2)) != 0)
+    if (!bb_isAttached(ba) && (ret = bb_capacity(ba, (list->size * (compact ? 24 : 19)) + 2)) != 0)
     {
         return ret;
     }
@@ -2356,7 +2401,7 @@ int getColumns(
 #endif /*DLMS_COSEM_EXACT_DATA_TYPES */
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
         if ((ret = bb_setUInt8(ba, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
-            (ret = bb_setUInt8(ba, 4)) != 0 ||
+            (ret = bb_setUInt8(ba, compact ? 5 : 4)) != 0 ||
             /*ClassID */
             (ret = bb_setUInt8(ba, DLMS_DATA_TYPE_UINT16)) != 0 ||
             (ret = bb_setUInt16(ba, OBJECT_TYPE)) != 0 ||
@@ -2380,7 +2425,7 @@ int getColumns(
 #else
         if ((ret = arr_getByIndex(list, (uint16_t)pos, (void **)&it)) != 0 ||
             (ret = bb_setUInt8(ba, DLMS_DATA_TYPE_STRUCTURE)) != 0 ||
-            (ret = bb_setUInt8(ba, 4)) != 0 ||
+            (ret = bb_setUInt8(ba, compact ? 5 : 4)) != 0 ||
             /*ClassID */
             (ret = bb_setUInt8(ba, DLMS_DATA_TYPE_UINT16)) != 0 ||
             (ret = bb_setUInt16(ba, ((gxObject *)it->key)->objectType)) != 0 ||
@@ -2398,6 +2443,13 @@ int getColumns(
             break;
         }
 #endif /*defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES) */
+#if !defined(DLMS_IGNORE_COMPACT_DATA) && DLMS_COMPACT_DATA_VERSION >= 1
+        if (compact && (ret = write_capture_options(ba, &((gxCompactData *)e->target)->captureOptions,
+            (uint16_t)pos, 0)) != 0)
+        {
+            break;
+        }
+#endif
         if (settings->server)
         {
             /*If PDU is full. */
@@ -3101,6 +3153,25 @@ int cosem_getmMbusClient(
 #else
     gxKey *it;
 #endif /*DLMS_IGNORE_MALLOC */
+#if DLMS_MBUS_CLIENT_VERSION >= 2
+    if (object->base.version >= 2)
+    {
+        switch (e->index)
+        {
+        case 15:
+            return cosem_setUInt8(e->value.byteArr, object->configurationExtension);
+        case 16:
+            if (object->invocationStatus.vt == DLMS_DATA_TYPE_NONE)
+            {
+                ret = bb_setUInt8(e->value.byteArr, DLMS_DATA_TYPE_ARRAY);
+                return ret == 0 ? bb_setUInt8(e->value.byteArr, 0) : ret;
+            }
+            return var_getBytes(&object->invocationStatus, e->value.byteArr);
+        default:
+            break;
+        }
+    }
+#endif
     if (e->index == 2)
     {
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
@@ -4378,6 +4449,22 @@ int cosem_getG3PlcMacSetup(
     int ret;
     uint16_t pos;
     gxG3PlcMacSetup *object = (gxG3PlcMacSetup *)e->target;
+#if DLMS_G3_PLC_MAC_SETUP_VERSION >= 4
+    if (object->base.version >= 4)
+    {
+        switch (e->index)
+        {
+        case 27:
+            return cosem_setUInt8(e->value.byteArr, object->macPosRecentEntryThreshold);
+        case 28:
+            return cosem_setUInt16(e->value.byteArr, object->macPosRecentEntries);
+        case 29:
+            return cosem_setUInt8(e->value.byteArr, object->macPreambleLength);
+        default:
+            break;
+        }
+    }
+#endif
     if (e->index == 2)
     {
         ret = cosem_setUInt16(e->value.byteArr, object->shortAddress);
@@ -4588,6 +4675,50 @@ int cosem_getG3Plc6LoWPAN(
 #endif
     int ret = 0;
     gxG3Plc6LoWPAN *object = (gxG3Plc6LoWPAN *)e->target;
+#if DLMS_G3_PLC_6LO_WPAN_VERSION >= 4
+    if (object->base.version >= 4)
+    {
+        switch (e->index)
+        {
+        case 24:
+            return cosem_setUInt16(e->value.byteArr, object->delayLowLqi);
+        case 25:
+            return cosem_setUInt16(e->value.byteArr, object->delayHighLqi);
+        case 26:
+            return cosem_setUInt8(e->value.byteArr, object->rreqJitterLowLqi);
+        case 27:
+            return cosem_setUInt8(e->value.byteArr, object->rreqJitterHighLqi);
+        case 28:
+            return cosem_setBoolean(e->value.byteArr, object->trickleDataEnabled);
+        case 29:
+            return cosem_setUInt8(e->value.byteArr, object->trickleLqiThresholdLow);
+        case 30:
+            return cosem_setUInt8(e->value.byteArr, object->trickleStep);
+        case 31:
+            return cosem_setUInt16(e->value.byteArr, object->trickleImin);
+        case 32:
+            return cosem_setUInt8(e->value.byteArr, object->trickleMaxKi);
+        case 33:
+            return cosem_setBoolean(e->value.byteArr, object->trickleAdaptiveImin);
+        case 34:
+            return cosem_setBoolean(e->value.byteArr, object->trickleAdaptiveKi);
+        case 35:
+            return cosem_setBoolean(e->value.byteArr, object->clusterTrickleEnabled);
+        case 36:
+            return cosem_setUInt8(e->value.byteArr, object->clusterMinLqi);
+        case 37:
+            return cosem_setUInt8(e->value.byteArr, object->clusterTrickleK);
+        case 38:
+            return cosem_setUInt8(e->value.byteArr, object->clusterRreqRouteCostDeviation);
+        case 39:
+            return cosem_setUInt16(e->value.byteArr, object->clusterTrickleI);
+        case 40:
+            return cosem_setUInt8(e->value.byteArr, object->trickleLqiThresholdHigh);
+        default:
+            break;
+        }
+    }
+#endif
     if (e->index == 2)
     {
         ret = cosem_setUInt8(e->value.byteArr, object->maxHops);
@@ -5134,20 +5265,8 @@ int cosem_getPushSetup(
                 }
 #endif /*DLMS_IGNORE_MALLOC */
 #if DLMS_PUSH_SETUP_VERSION >= 1
-                /* gxTarget represents an unrestricted capture descriptor. */
-                if (object->base.version >= 1)
-                {
-                    if ((ret = cosem_setStructure(data, 2)) != 0 ||
-                        (ret = cosem_setEnum(data, 0)) != 0 ||
-                        (ret = bb_setUInt8(data, DLMS_DATA_TYPE_NONE)) != 0)
-                    {
-                        break;
-                    }
-                }
-#endif
-#if DLMS_PUSH_SETUP_VERSION >= 2
-                if (object->base.version >= 2 &&
-                    (ret = cosem_setArray(data, 0)) != 0)
+                if (object->base.version >= 1 &&
+                    (ret = write_capture_options(data, &object->captureOptions, (uint16_t)pos, object->base.version >= 2)) != 0)
                 {
                     break;
                 }
@@ -5870,6 +5989,10 @@ int cosem_getCompactData(
 {
     gxCompactData *object = (gxCompactData *)e->target;
     int ret = 0;
+    if (object->base.version > DLMS_COMPACT_DATA_VERSION)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     switch (e->index)
     {
     case 2:
@@ -11742,10 +11865,8 @@ int cosem_getStoredAttribute(gxValueEventArg *e)
             }
             break;
         }
-        if (e->index != 2 || e->target->version > 1)
-#else
-        if (e->index != 2 || e->target->version != 0)
 #endif
+        if (e->index != 2 || e->target->version > 1)
         {
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
@@ -12611,6 +12732,39 @@ int cosem_getParameterMonitor(
     uint16_t pos;
     gxByteBuffer *data = e->value.byteArr;
     gxParameterMonitor *object = (gxParameterMonitor *)e->target;
+#if DLMS_PARAMETER_MONITOR_VERSION >= 1
+    if (object->base.version >= 1)
+    {
+        switch (e->index)
+        {
+        case 5:
+            if (object->parameterListName.vt == DLMS_DATA_TYPE_NONE)
+            {
+                ret = bb_setUInt8(e->value.byteArr, DLMS_DATA_TYPE_OCTET_STRING);
+                return ret == 0 ? bb_setUInt8(e->value.byteArr, 0) : ret;
+            }
+            return var_getBytes(&object->parameterListName, e->value.byteArr);
+        case 6:
+            return cosem_setEnum(e->value.byteArr, object->hashAlgorithmId);
+        case 7:
+            if (object->parameterValueDigest.vt == DLMS_DATA_TYPE_NONE)
+            {
+                ret = bb_setUInt8(e->value.byteArr, DLMS_DATA_TYPE_OCTET_STRING);
+                return ret == 0 ? bb_setUInt8(e->value.byteArr, 0) : ret;
+            }
+            return var_getBytes(&object->parameterValueDigest, e->value.byteArr);
+        case 8:
+            if (object->parameterValues.vt == DLMS_DATA_TYPE_NONE)
+            {
+                ret = bb_setUInt8(e->value.byteArr, DLMS_DATA_TYPE_STRUCTURE);
+                return ret == 0 ? bb_setUInt8(e->value.byteArr, 0) : ret;
+            }
+            return var_getBytes(&object->parameterValues, e->value.byteArr);
+        default:
+            break;
+        }
+    }
+#endif
     switch (e->index)
     {
     case 2:

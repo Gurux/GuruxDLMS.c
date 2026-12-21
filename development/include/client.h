@@ -336,6 +336,27 @@ extern "C"
         dlmsVARIANT *data,
         message *messages);
 
+#ifndef DLMS_IGNORE_MBUS_CLIENT
+    /** Build M-Bus Client v2 method 9 using a borrowed, unencoded SITP command.
+     * @param settings Initialized session, updated by cl_method.
+     * @param object Caller-owned M-Bus Client version 2 or later.
+     * @param command Readable command octets, retained by caller.
+     * @param length Number of command octets.
+     * @param messages Initialized output list to release with mes_clear.
+     * @return Zero on success, otherwise a DLMS error. No transport I/O. */
+    int cl_mbusTransferSecurityInformation(dlmsSettings *settings, gxMBusClient *object,
+        unsigned char *command, uint16_t length, message *messages);
+
+    /** Build M-Bus Client v2 method 10.
+     * @param settings Initialized session, updated by cl_method.
+     * @param object Caller-owned M-Bus Client version 2 or later.
+     * @param selection All (0), successful (1), failed (2) or pending (3).
+     * @param messages Initialized output list to release with mes_clear.
+     * @return Zero on success, otherwise a DLMS error. No transport I/O. */
+    int cl_mbusInvocationsReset(dlmsSettings *settings, gxMBusClient *object,
+        signed char selection, message *messages);
+#endif
+
     /**
     * Generate Method (Action) request.
     *

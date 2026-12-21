@@ -47,6 +47,93 @@
 #include "../include/dlms.h"
 #include <string.h>
 
+#if (!defined(DLMS_IGNORE_COMPACT_DATA) && DLMS_COMPACT_DATA_VERSION >= 1) || (!defined(DLMS_IGNORE_PUSH_SETUP) && DLMS_PUSH_SETUP_VERSION >= 1)
+int cosem_readCaptureOptions(gxByteBuffer *input, gxByteBuffer *storage, uint16_t index,
+    unsigned char wide, unsigned char columns)
+{
+    uint32_t start = input->position, saved = storage->size, length, u32;
+    uint16_t count = 0, pos, u16, size;
+    unsigned char kind, tag, bytes[12];
+    signed char attribute;
+    int ret;
+    if (cosem_checkStructure(input, 2) != 0 || cosem_getEnum(input, &kind) != 0 || kind > 2)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (kind == 0)
+    {
+        if (bb_getUInt8(input, &tag) != 0 || tag != DLMS_DATA_TYPE_NONE)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+    }
+    else
+    {
+        if (cosem_checkStructure(input, 2) != 0)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        /* Blue Book 18 specifies UINT32 for all entry ranges. Earlier Push
+         * implementations also used UINT16. Both limits must match. */
+        if (kind == 2 && !wide)
+        {
+            if (bb_getUInt8ByIndex(input, input->position, &tag) != 0)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            wide = tag == DLMS_DATA_TYPE_UINT32;
+        }
+        for (pos = 0; pos < 2; ++pos)
+        {
+            if (kind == 1)
+            {
+                if (cosem_getOctetString2(input, bytes, 12, &size) != 0 || size != 12)
+                {
+                    return DLMS_ERROR_CODE_INVALID_PARAMETER;
+                }
+            }
+            else if ((wide ? cosem_getUInt32(input, &u32) : cosem_getUInt16(input, &u16)) != 0)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+        }
+    }
+    if (columns)
+    {
+        count = 0xFFFF;
+        if (cosem_checkArray(input, &count) != 0)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        for (pos = 0; pos < count; ++pos)
+        {
+            if (cosem_checkStructure(input, 4) != 0 || cosem_getUInt16(input, &u16) != 0 ||
+                cosem_getOctetString2(input, bytes, 6, &size) != 0 || size != 6 ||
+                cosem_getInt8(input, &attribute) != 0 || cosem_getUInt16(input, &u16) != 0)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+        }
+    }
+    if (kind == 0 && count == 0)
+    {
+        return 0;
+    }
+    length = input->position - start;
+    if (length > 65535UL || (sizeof(storage->size) == 2 && saved + length + 4 > 32767UL))
+    {
+        return DLMS_ERROR_CODE_OUTOFMEMORY;
+    }
+    if ((ret = bb_setUInt16(storage, index)) != 0 ||
+        (ret = bb_setUInt16(storage, (uint16_t)length)) != 0 ||
+        (ret = bb_set(storage, input->data + start, length)) != 0)
+    {
+        storage->size = saved;
+    }
+    return ret;
+}
+#endif
+
 #if !defined(DLMS_IGNORE_SENSOR_MANAGER) || !defined(DLMS_IGNORE_IEC_62055_41_ATTRIBUTES) || !defined(DLMS_IGNORE_ATTESTATION)
 /* Allocate only when the destination owns its buffer; attached storage keeps its capacity. */
 static int cosem_readPortString(gxByteBuffer *bb, gxByteBuffer *value, unsigned char type)
@@ -85,19 +172,18 @@ static int cosem_readPortString(gxByteBuffer *bb, gxByteBuffer *value, unsigned 
 }
 #endif
 
-#ifndef DLMS_IGNORE_SENSOR_MANAGER
-static int cosem_readSensorVariant(gxByteBuffer *bb, dlmsVARIANT *value)
-{
-    /* Static CHOICE values require caller-owned storage for every variable
-     * member, including array children, and never borrow the request buffer. */
-    return cosem_getVariantStrict(bb, value);
-}
-
-static int cosem_readSensorLogicalName(gxByteBuffer *bb, unsigned char *value)
+#if !defined(DLMS_IGNORE_SENSOR_MANAGER) || defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+/* Decode into temporary storage so an invalid name leaves the target unchanged. */
+static int cosem_readLogicalName(gxByteBuffer *bb, unsigned char *value)
 {
     unsigned char name[6];
     uint16_t size;
-    int ret = cosem_getOctetString2(bb, name, 6, &size);
+    int ret;
+    if (bb == NULL || bb->data == NULL || bb->position > bb->size || bb->size > bb_getCapacity(bb))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    ret = cosem_getOctetString2(bb, name, 6, &size);
     if (ret != 0)
     {
         return ret;
@@ -108,6 +194,16 @@ static int cosem_readSensorLogicalName(gxByteBuffer *bb, unsigned char *value)
     }
     memcpy(value, name, 6);
     return 0;
+}
+
+#endif
+
+#ifndef DLMS_IGNORE_SENSOR_MANAGER
+static int cosem_readSensorVariant(gxByteBuffer *bb, dlmsVARIANT *value)
+{
+    /* Static CHOICE values require caller-owned storage for every variable
+     * member, including array children, and never borrow the request buffer. */
+    return cosem_getVariantStrict(bb, value);
 }
 
 static int cosem_checkSensorActions(gxByteBuffer *input)
@@ -124,10 +220,10 @@ static int cosem_checkSensorActions(gxByteBuffer *input)
     {
         if ((ret = cosem_checkStructure(&bb, 2)) != 0 ||
             (ret = cosem_checkStructure(&bb, 2)) != 0 ||
-            (ret = cosem_readSensorLogicalName(&bb, ln)) != 0 ||
+            (ret = cosem_readLogicalName(&bb, ln)) != 0 ||
             (ret = cosem_getUInt16(&bb, &selector)) != 0 ||
             (ret = cosem_checkStructure(&bb, 2)) != 0 ||
-            (ret = cosem_readSensorLogicalName(&bb, ln)) != 0 ||
+            (ret = cosem_readLogicalName(&bb, ln)) != 0 ||
             (ret = cosem_getUInt16(&bb, &selector)) != 0)
         {
             return ret;
@@ -292,7 +388,7 @@ static int cosem_readSensorManagerRawValueActions(gxByteBuffer *bb, gxArray *lis
         {
             return ret;
         }
-        if ((ret = cosem_readSensorLogicalName(bb, it->actionUp.logicalName)) != 0)
+        if ((ret = cosem_readLogicalName(bb, it->actionUp.logicalName)) != 0)
         {
             return ret;
         }
@@ -304,7 +400,7 @@ static int cosem_readSensorManagerRawValueActions(gxByteBuffer *bb, gxArray *lis
         {
             return ret;
         }
-        if ((ret = cosem_readSensorLogicalName(bb, it->actionDown.logicalName)) != 0)
+        if ((ret = cosem_readLogicalName(bb, it->actionDown.logicalName)) != 0)
         {
             return ret;
         }
@@ -380,7 +476,7 @@ static int cosem_readSensorManagerProcessedValueActions(gxByteBuffer *bb, gxArra
         {
             return ret;
         }
-        if ((ret = cosem_readSensorLogicalName(bb, it->actionUp.logicalName)) != 0)
+        if ((ret = cosem_readLogicalName(bb, it->actionUp.logicalName)) != 0)
         {
             return ret;
         }
@@ -392,7 +488,7 @@ static int cosem_readSensorManagerProcessedValueActions(gxByteBuffer *bb, gxArra
         {
             return ret;
         }
-        if ((ret = cosem_readSensorLogicalName(bb, it->actionDown.logicalName)) != 0)
+        if ((ret = cosem_readLogicalName(bb, it->actionDown.logicalName)) != 0)
         {
             return ret;
         }
@@ -729,7 +825,7 @@ static int cosem_readSensorManager(gxSensorManager *it, unsigned char index, gxB
         {
             return ret;
         }
-        if ((ret = cosem_readSensorLogicalName(bb, processed.logicalName)) != 0)
+        if ((ret = cosem_readLogicalName(bb, processed.logicalName)) != 0)
         {
             return ret;
         }
@@ -2026,25 +2122,47 @@ int cosem_setStoredAttribute(dlmsSettings *settings, gxValueEventArg *e)
             ret = var_copy(&((gxIec61334432LlcSetup *)e->target)->replyStatusList, &e->value);
             break;
         }
-        if (e->index != 2 || e->target->version > 1)
-#else
-        if (e->index != 2 || e->target->version != 0)
 #endif
+        if (e->index != 2 || e->target->version > 1)
         {
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
+        /* Blue Book 18, 5.10.2 and 4.10.7: version 0 uses unsigned,
+         * version 1 uses long-unsigned. Older Gurux peers use UINT16 for both. */
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-        ret = cosem_getUInt16(e->value.byteArr, &length);
-        if (ret != 0)
         {
-            return ret;
+            gxByteBuffer *data = e->value.byteArr;
+            unsigned char octet;
+            if (data == NULL || data->data == NULL || data->position >= data->size)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            if (e->target->version == 0 && data->data[data->position] == DLMS_DATA_TYPE_UINT8)
+            {
+                if ((ret = cosem_getUInt8(data, &octet)) != 0)
+                {
+                    return ret;
+                }
+                length = octet;
+            }
+            else if ((ret = cosem_getUInt16(data, &length)) != 0)
+            {
+                return ret;
+            }
         }
 #else
-        if (e->value.vt != DLMS_DATA_TYPE_UINT16)
+        if (e->value.vt == DLMS_DATA_TYPE_UINT16)
+        {
+            length = e->value.uiVal;
+        }
+        else if (e->target->version == 0 && e->value.vt == DLMS_DATA_TYPE_UINT8)
+        {
+            length = e->value.bVal;
+        }
+        else
         {
             return DLMS_ERROR_CODE_UNMATCH_TYPE;
         }
-        length = e->value.uiVal;
 #endif
         ((gxIec61334432LlcSetup *)e->target)->maxFrameLength = length;
         break;
@@ -2163,6 +2281,325 @@ int cosem_setStoredAttribute(dlmsSettings *settings, gxValueEventArg *e)
     return ret;
 }
 
+#ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
+/* A short name is a 16-bit identifier even when encoded as a signed long.
+ * The current association need not be present in its own object list. */
+static int sn_find_target(objectArray *objects, gxObject *self, uint16_t sn, gxObject **target)
+{
+    int ret = oa_findBySN(objects, sn, target);
+    if (ret == 0 && *target == NULL && self != NULL &&
+        (self->shortName == sn || (self->shortName == 0 && sn == 0xFA00)))
+    {
+        *target = self;
+    }
+    return ret;
+}
+
+/* Grow only when needed. Preserve rights omitted by a partial update and
+ * initialize newly exposed slots to NoAccess. Attached storage stays borrowed. */
+static int sn_prepare_modes(gxByteBuffer *modes, unsigned char count)
+{
+    int ret;
+    if (bb_getCapacity(modes) < count && (ret = bb_capacity(modes, count)) != 0)
+    {
+        return ret;
+    }
+    if (modes->size > bb_getCapacity(modes) || ((count != 0 || modes->size != 0) && modes->data == NULL))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (modes->size < count)
+    {
+        memset(modes->data + modes->size, 0, count - modes->size);
+        modes->size = count;
+    }
+    return 0;
+}
+
+static int sn_prepare_access(gxObject *target)
+{
+    int ret;
+    gxAccess *access = target->access;
+    if (access == NULL)
+    {
+#ifdef DLMS_IGNORE_MALLOC
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+#else
+        access = (gxAccess *)gxcalloc(1, sizeof(gxAccess));
+        if (access == NULL)
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+#endif
+    }
+    ret = sn_prepare_modes(&access->attributeAccessModes, obj_attributeCount(target));
+    if (ret == 0)
+    {
+        ret = sn_prepare_modes(&access->methodAccessModes, obj_methodCount(target));
+    }
+#ifndef DLMS_IGNORE_MALLOC
+    if (ret != 0 && target->access == NULL)
+    {
+        bb_clear(&access->attributeAccessModes);
+        bb_clear(&access->methodAccessModes);
+        gxfree(access);
+        return ret;
+    }
+#endif
+    target->access = access;
+    return ret;
+}
+
+static int sn_store_mode(gxObject *target, unsigned char method, signed char id, unsigned char mode)
+{
+    gxByteBuffer *modes;
+    if (id <= 0)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (target != NULL)
+    {
+        modes = method ? &target->access->methodAccessModes : &target->access->attributeAccessModes;
+        /* Ignore members introduced by newer object versions, as for LN. */
+        if ((unsigned char)id <= modes->size)
+        {
+            modes->data[id - 1] = mode;
+        }
+    }
+    return 0;
+}
+
+static int sn_item(variantArray *list, uint16_t index, dlmsVARIANT **item)
+{
+    if (list == NULL || list->data == NULL || index >= list->size ||
+        index >= va_getCapacity(list) || va_getByIndex(list, index, item) != 0 || *item == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    return 0;
+}
+
+static int sn_variant_modes(gxObject *target, dlmsVARIANT *list, unsigned char method)
+{
+    uint16_t pos;
+    dlmsVARIANT *entry, *id, *mode, *selectors;
+    if (list->vt != DLMS_DATA_TYPE_ARRAY || list->Arr == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    for (pos = 0; pos != list->Arr->size; ++pos)
+    {
+        if (sn_item(list->Arr, pos, &entry) != 0 || entry->vt != DLMS_DATA_TYPE_STRUCTURE ||
+            entry->Arr == NULL || (entry->Arr->size != 2 && (method || entry->Arr->size != 3)) ||
+            sn_item(entry->Arr, 0, &id) != 0 || id->vt != DLMS_DATA_TYPE_INT8 ||
+            sn_item(entry->Arr, 1, &mode) != 0 ||
+            (mode->vt != DLMS_DATA_TYPE_ENUM && !(method && mode->vt == DLMS_DATA_TYPE_BOOLEAN)) ||
+            (entry->Arr->size == 3 && (sn_item(entry->Arr, 2, &selectors) != 0 ||
+             (selectors->vt != DLMS_DATA_TYPE_NONE && selectors->vt != DLMS_DATA_TYPE_ARRAY))) ||
+            sn_store_mode(target, method, id->cVal, mode->bVal) != 0)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+    }
+    return 0;
+}
+
+static int sn_variant_rights(objectArray *objects, gxObject *self, variantArray *data)
+{
+    int ret;
+    uint16_t pos, sn;
+    dlmsVARIANT *row, *key, *attributes, *methods;
+    gxObject *target;
+    if (objects == NULL || data == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    for (pos = 0; pos != data->size; ++pos)
+    {
+        if (sn_item(data, pos, &row) != 0 || row->vt != DLMS_DATA_TYPE_STRUCTURE ||
+            row->Arr == NULL || row->Arr->size != 3 || sn_item(row->Arr, 0, &key) != 0 ||
+            (key->vt != DLMS_DATA_TYPE_INT16 && key->vt != DLMS_DATA_TYPE_UINT16) ||
+            sn_item(row->Arr, 1, &attributes) != 0 || sn_item(row->Arr, 2, &methods) != 0)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        sn = key->vt == DLMS_DATA_TYPE_INT16 ? (uint16_t)key->iVal : key->uiVal;
+        if ((ret = sn_find_target(objects, self, sn, &target)) != 0)
+        {
+            return ret;
+        }
+        if ((target != NULL && (ret = sn_prepare_access(target)) != 0) ||
+            (ret = sn_variant_modes(target, attributes, 0)) != 0 ||
+            (ret = sn_variant_modes(target, methods, 1)) != 0)
+        {
+            return ret;
+        }
+        if (target != NULL && target == self)
+        {
+            self->shortName = sn;
+        }
+    }
+    return 0;
+}
+
+/* A null list revokes attribute access only. An empty array changes nothing. */
+static int sn_clear_attributes(objectArray *objects)
+{
+    uint16_t pos;
+    gxObject *target;
+    gxByteBuffer *modes;
+    int ret;
+    for (pos = 0; pos != objects->size; ++pos)
+    {
+        if ((ret = oa_getByIndex(objects, pos, &target)) != 0 ||
+            (ret = sn_prepare_access(target)) != 0)
+        {
+            return ret;
+        }
+        modes = &target->access->attributeAccessModes;
+        if (modes->size != 0)
+        {
+            memset(modes->data, 0, modes->size);
+        }
+    }
+    return 0;
+}
+
+/* Retain the original decoded-list entry point for callers without an association. */
+int updateSNAccessRights(objectArray *objectList, variantArray *data)
+{
+    return sn_variant_rights(objectList, NULL, data);
+}
+
+#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+/* Stream the two arrays, including unknown objects, without constructing
+ * variants. Attribute selectors are consumed but not stored in gxAccess. */
+static int sn_encoded_modes(gxObject *target, gxByteBuffer *data, unsigned char method)
+{
+    uint16_t pos, count = 0xFFFF, fields, selectors;
+    signed char id, selector;
+    unsigned char type, mode;
+    int ret;
+    if ((ret = cosem_checkArray(data, &count)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; pos != count; ++pos)
+    {
+        if ((ret = cosem_getStructure(data, &fields)) != 0 ||
+            (ret = cosem_getInt8(data, &id)) != 0 || (ret = bb_getUInt8(data, &type)) != 0 ||
+            (ret = bb_getUInt8(data, &mode)) != 0)
+        {
+            return ret;
+        }
+        if ((fields != 2 && (method || fields != 3)) ||
+            (type != DLMS_DATA_TYPE_ENUM && !(method && type == DLMS_DATA_TYPE_BOOLEAN)))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        if (fields == 3)
+        {
+            if ((ret = bb_getUInt8(data, &type)) != 0)
+            {
+                return ret;
+            }
+            if (type != DLMS_DATA_TYPE_NONE)
+            {
+                --data->position;
+                selectors = 0xFFFF;
+                if ((ret = cosem_checkArray(data, &selectors)) != 0)
+                {
+                    return ret;
+                }
+                while (selectors != 0)
+                {
+                    if ((ret = cosem_getInt8(data, &selector)) != 0)
+                    {
+                        return ret;
+                    }
+                    --selectors;
+                }
+            }
+        }
+        if ((ret = sn_store_mode(target, method, id, mode)) != 0)
+        {
+            return ret;
+        }
+    }
+    return 0;
+}
+
+static int sn_encoded_rights(gxAssociationShortName *association, gxByteBuffer *data)
+{
+    int ret;
+    uint16_t pos, count = 0xFFFF, sn;
+    unsigned char type;
+    gxObject *target;
+    if (data == NULL || data->data == NULL || data->position > data->size || data->size > bb_getCapacity(data))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (data->position < data->size && data->data[data->position] == DLMS_DATA_TYPE_NONE)
+    {
+        ++data->position;
+        return sn_clear_attributes(&association->objectList);
+    }
+    if ((ret = cosem_checkArray(data, &count)) != 0)
+    {
+        return ret;
+    }
+    for (pos = 0; pos != count; ++pos)
+    {
+        if ((ret = cosem_checkStructure(data, 3)) != 0 || (ret = bb_getUInt8(data, &type)) != 0)
+        {
+            return ret;
+        }
+        if (type != DLMS_DATA_TYPE_INT16 && type != DLMS_DATA_TYPE_UINT16)
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+        if ((ret = bb_getUInt16(data, &sn)) != 0 ||
+            (ret = sn_find_target(&association->objectList, &association->base, sn, &target)) != 0 ||
+            (target != NULL && (ret = sn_prepare_access(target)) != 0) ||
+            (ret = sn_encoded_modes(target, data, 0)) != 0 ||
+            (ret = sn_encoded_modes(target, data, 1)) != 0)
+        {
+            return ret;
+        }
+        if (target == &association->base)
+        {
+            target->shortName = sn;
+        }
+    }
+    return 0;
+}
+#endif
+
+int cosem_updateSNAccessRights(gxAssociationShortName *association, dlmsVARIANT *value)
+{
+    if (association == NULL || value == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (value->vt == DLMS_DATA_TYPE_NONE)
+    {
+        return sn_clear_attributes(&association->objectList);
+    }
+    if (value->vt == DLMS_DATA_TYPE_ARRAY)
+    {
+        return sn_variant_rights(&association->objectList, &association->base, value->Arr);
+    }
+#if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+    if (value->vt == DLMS_DATA_TYPE_OCTET_STRING ||
+        value->vt == (DLMS_DATA_TYPE_BYREF | DLMS_DATA_TYPE_OCTET_STRING))
+    {
+        return sn_encoded_rights(association, value->byteArr);
+    }
+#endif
+    return DLMS_ERROR_CODE_INVALID_PARAMETER;
+}
+#endif /* DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
+
 int cosem_setValue(dlmsSettings *settings, gxValueEventArg *e)
 {
     int ret = DLMS_ERROR_CODE_OK;
@@ -2176,9 +2613,9 @@ int cosem_setValue(dlmsSettings *settings, gxValueEventArg *e)
     if (e->index == 1)
     {
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
-        ret = cosem_getOctetString2(e->value.byteArr, e->target->logicalName, 6, NULL);
+        ret = cosem_readLogicalName(e->value.byteArr, e->target->logicalName);
 #else
-        if (e->value.byteArr == NULL || e->value.byteArr->size - e->value.byteArr->position != 6)
+        if (!validateLogicalName(&e->value) || e->value.byteArr->position != 0)
         {
             ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
         }

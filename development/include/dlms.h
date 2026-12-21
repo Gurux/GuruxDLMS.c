@@ -46,9 +46,16 @@ extern "C"
 #include "replydata.h"
 #include "datainfo.h"
 #include "parameters.h"
+
+    /**
+     * Check the type and length of a decoded logical name.
+     * @param name Borrowed variant, or NULL.
+     * @return Nonzero for a six-byte octet string, otherwise zero.
+     */
+    int validateLogicalName(const dlmsVARIANT *name);
+
     /*Makes sure that the basic settings are set. */
-    int dlms_checkInit(
-        dlmsSettings *settings);
+    int dlms_checkInit(dlmsSettings *settings);
 
     unsigned char dlms_useHdlc(DLMS_INTERFACE_TYPE type);
 #ifndef DLMS_IGNORE_HDLC
@@ -56,21 +63,13 @@ extern "C"
     /**
     * Get PDU as HDLC frame.
     */
-    int dlms_getHdlcFrame(
-        dlmsSettings *settings,
-        int frame,
-        gxByteBuffer *data,
-        gxByteBuffer *reply);
+    int dlms_getHdlcFrame(dlmsSettings *settings, int frame, gxByteBuffer *data, gxByteBuffer *reply);
 
 #endif /*DLMS_IGNORE_HDLC */
 
 #ifndef DLMS_IGNORE_PLC
-    int dlms_getMacHdlcFrame(
-        dlmsSettings *settings,
-        unsigned char frame,
-        unsigned char creditFields,
-        gxByteBuffer *data,
-        gxByteBuffer *reply);
+    int dlms_getMacHdlcFrame(dlmsSettings *settings, unsigned char frame, unsigned char creditFields,
+                             gxByteBuffer *data, gxByteBuffer *reply);
 #endif /*DLMS_IGNORE_HDLC */
 
 #ifndef DLMS_IGNORE_WRAPPER
@@ -83,11 +82,7 @@ extern "C"
          *            Wrapped data.
          * @return Wrapper frames.
     */
-    int dlms_getWrapperFrame(
-        dlmsSettings *settings,
-        DLMS_COMMAND command,
-        gxByteBuffer *data,
-        gxByteBuffer *reply);
+    int dlms_getWrapperFrame(dlmsSettings *settings, DLMS_COMMAND command, gxByteBuffer *data, gxByteBuffer *reply);
 #endif /*DLMS_IGNORE_WRAPPER */
 
 #ifndef DLMS_IGNORE_HIGH_GMAC
@@ -105,31 +100,18 @@ extern "C"
 #endif /*DLMS_IGNORE_HIGH_GMAC */
 
     /*Set data from DLMS Varuant to DLMS byte stream. */
-    int dlms_setData(
-        gxByteBuffer *data,
-        DLMS_DATA_TYPE type,
-        dlmsVARIANT *value);
+    int dlms_setData(gxByteBuffer *data, DLMS_DATA_TYPE type, dlmsVARIANT *value);
 
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
     /*Set data from DLMS Varuant to DLMS byte stream. */
-    int dlms_setData2(
-        unsigned char *buff,
-        uint32_t length,
-        DLMS_DATA_TYPE type,
-        dlmsVARIANT *value);
+    int dlms_setData2(unsigned char *buff, uint32_t length, DLMS_DATA_TYPE type, dlmsVARIANT *value);
 #else
 /*Set data from DLMS Varuant to DLMS byte stream. */
-int dlms_setData2(
-    unsigned char *buff,
-    uint16_t length,
-    DLMS_DATA_TYPE type,
-    dlmsVARIANT *value);
+int dlms_setData2(unsigned char *buff, uint16_t length, DLMS_DATA_TYPE type, dlmsVARIANT *value);
 #endif
 
-    int dlms_receiverReady(
-        dlmsSettings *settings,
-        DLMS_DATA_REQUEST_TYPES type,
-        gxByteBuffer *reply);
+    int dlms_receiverReady(dlmsSettings *settings, DLMS_DATA_REQUEST_TYPES type, gxByteBuffer *reply);
 
     /**
     * Get next logical name PDU.
@@ -145,9 +127,7 @@ int dlms_setData2(
     * @note Serializes through the session synchronously; do not share the same
     * session concurrently. The GBT path signs once before transport fragmentation.
     */
-    int dlms_getLNPdu(
-        gxLNParameters *p,
-        gxByteBuffer *reply);
+    int dlms_getLNPdu(gxLNParameters *p, gxByteBuffer *reply);
 
     /** Encode one GBT block from a complete, already protected APDU.
      * @param settings Session providing maximum wire PDU size and transport type.
@@ -164,8 +144,8 @@ int dlms_setData2(
      * Uses window one without streaming. Does not sign, execute operations, or
      * perform I/O. Serialize session access; static output capacity is maxPduSize + 3.
      */
-    int dlms_getGbtBlock(dlmsSettings *settings, const gxByteBuffer *payload, uint32_t offset,
-                        uint16_t number, uint16_t acknowledged, gxByteBuffer *reply, uint16_t *consumed);
+    int dlms_getGbtBlock(dlmsSettings *settings, const gxByteBuffer *payload, uint32_t offset, uint16_t number,
+                         uint16_t acknowledged, gxByteBuffer *reply, uint16_t *consumed);
 
     /** Maximum active value/compact-descriptor decoding levels. Override at
      * compile time to match the target stack budget. Default: 16; range: 1..255.
@@ -207,10 +187,7 @@ int dlms_setData2(
      * from a restored input position and reinitialized info. Limits restart per
      * call; applications must also bound accumulated input and retained results.
      */
-    int dlms_getData(
-        gxByteBuffer *data,
-        gxDataInfo *info,
-        dlmsVARIANT *value);
+    int dlms_getData(gxByteBuffer *data, gxDataInfo *info, dlmsVARIANT *value);
 
 #ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
     /**
@@ -218,46 +195,26 @@ int dlms_setData2(
     * @param p SN parameters.
     * @param reply  Generated message.
     */
-    int dlms_getSNPdu(
-        gxSNParameters *p,
-        gxByteBuffer *reply);
+    int dlms_getSNPdu(gxSNParameters *p, gxByteBuffer *reply);
 
 #endif /*DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
 
 #ifndef DLMS_IGNORE_HDLC
     /*Return DLMS_ERROR_CODE_FALSE if LLC bytes are not included. */
-    int dlms_checkLLCBytes(
-        dlmsSettings *settings,
-        gxByteBuffer *data);
+    int dlms_checkLLCBytes(dlmsSettings *settings, gxByteBuffer *data);
 
-    int dlms_getHdlcData(
-        unsigned char server,
-        dlmsSettings *settings,
-        gxByteBuffer *reply,
-        gxReplyData *data,
-        unsigned char *frame,
-        unsigned char preEstablished,
-        unsigned char first);
+    int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer *reply, gxReplyData *data,
+                         unsigned char *frame, unsigned char preEstablished, unsigned char first);
 #endif /*DLMS_IGNORE_HDLC */
 
 #ifndef DLMS_IGNORE_WRAPPER
-    int dlms_getTcpData(
-        dlmsSettings *settings,
-        gxByteBuffer *buff,
-        gxReplyData *data,
-        gxReplyData *notify,
-        unsigned char *isNotify);
+    int dlms_getTcpData(dlmsSettings *settings, gxByteBuffer *buff, gxReplyData *data, gxReplyData *notify,
+                        unsigned char *isNotify);
 #endif /*DLMS_IGNORE_WRAPPER */
 
-    int dlms_changeType2(
-        dlmsVARIANT *value,
-        DLMS_DATA_TYPE type,
-        dlmsVARIANT *newValue);
+    int dlms_changeType2(dlmsVARIANT *value, DLMS_DATA_TYPE type, dlmsVARIANT *newValue);
 
-    int dlms_changeType(
-        gxByteBuffer *value,
-        DLMS_DATA_TYPE type,
-        dlmsVARIANT *newValue);
+    int dlms_changeType(gxByteBuffer *value, DLMS_DATA_TYPE type, dlmsVARIANT *newValue);
 
 #ifndef DLMS_IGNORE_HIGH_GMAC
     /**
@@ -289,16 +246,9 @@ int dlms_setData2(
      * progress. Parsing can change session and reply state even on failure;
      * callers must serialize access to both and clear failed replies before reuse.
      */
-    int dlms_getPdu(
-        dlmsSettings *settings,
-        gxReplyData *data,
-        unsigned char first);
+    int dlms_getPdu(dlmsSettings *settings, gxReplyData *data, unsigned char first);
 
-    int dlms_getData2(
-        dlmsSettings *settings,
-        gxByteBuffer *reply,
-        gxReplyData *data,
-        unsigned char first);
+    int dlms_getData2(dlmsSettings *settings, gxByteBuffer *reply, gxReplyData *data, unsigned char first);
 
     /**
      * Parse a framed message and optionally separate unsolicited notifications.
@@ -312,13 +262,8 @@ int dlms_setData2(
      * @note Inspect complete/moreData on the selected reply state. Notification data and variant ownership
      * can move from data to notify. Callers must serialize use of the session and perform all transport I/O.
      */
-    int dlms_getData3(
-        dlmsSettings *settings,
-        gxByteBuffer *reply,
-        gxReplyData *data,
-        gxReplyData *notify,
-        unsigned char first,
-        unsigned char *isNotify);
+    int dlms_getData3(dlmsSettings *settings, gxByteBuffer *reply, gxReplyData *data, gxReplyData *notify,
+                      unsigned char first, unsigned char *isNotify);
 
     /**
          * Get all Logical name messages. Client uses this to generate messages.
@@ -329,9 +274,7 @@ int dlms_setData2(
          *            Generated messages.
          * @return    Status code.
          */
-    int dlms_getLnMessages(
-        gxLNParameters *p,
-        message *reply);
+    int dlms_getLnMessages(gxLNParameters *p, message *reply);
 
 #ifndef DLMS_IGNORE_HDLC
     /**
@@ -342,9 +285,7 @@ int dlms_setData2(
     * @param data
     *            Data where bytes are added.
     */
-    int dlms_addLLCBytes(
-        dlmsSettings *settings,
-        gxByteBuffer *data);
+    int dlms_addLLCBytes(dlmsSettings *settings, gxByteBuffer *data);
 #endif /*DLMS_IGNORE_HDLC */
 
 #ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
@@ -358,14 +299,9 @@ int dlms_setData2(
     *            Generated messages.
     * @return    Status code.
     */
-    int dlms_getSnMessages(
-        gxSNParameters *p,
-        message *reply);
+    int dlms_getSnMessages(gxSNParameters *p, message *reply);
 
-    int dlms_getActionInfo(
-        DLMS_OBJECT_TYPE objectType,
-        unsigned char *value,
-        unsigned char *count);
+    int dlms_getActionInfo(DLMS_OBJECT_TYPE objectType, unsigned char *value, unsigned char *count);
 #endif /* DLMS_IGNORE_ASSOCIATION_SHORT_NAME */
 
     /**
@@ -391,8 +327,7 @@ int dlms_setData2(
      * Secure MCU authentication requires DLMS_SECURE_RANDOM_GENERATOR and a
      * gx_secureRandomBytes implementation using a cryptographically secure source.
      */
-    int dlms_generateChallenge(DLMS_AUTHENTICATION auth,
-                               gxByteBuffer *challenge);
+    int dlms_generateChallenge(DLMS_AUTHENTICATION auth, gxByteBuffer *challenge);
 
     /**
         * Chipher text.
@@ -405,40 +340,21 @@ int dlms_setData2(
         *            Secret.
         * @return Chiphered text.
         */
-    int dlms_secure(
-        dlmsSettings *settings,
-        int32_t ic,
-        gxByteBuffer *data,
-        gxByteBuffer *secret,
-        gxByteBuffer *reply);
+    int dlms_secure(dlmsSettings *settings, int32_t ic, gxByteBuffer *data, gxByteBuffer *secret, gxByteBuffer *reply);
 
-    int dlms_parseSnrmUaResponse(
-        dlmsSettings *settings,
-        gxByteBuffer *data);
+    int dlms_parseSnrmUaResponse(dlmsSettings *settings, gxByteBuffer *data);
 
     /* Add HDLC parameter. */
-    int dlms_appendHdlcParameter(
-        gxByteBuffer *data,
-        uint16_t value);
+    int dlms_appendHdlcParameter(gxByteBuffer *data, uint16_t value);
 
     /*Is it possible to add more data to the PDU before it's full. */
-    int dlms_isPduFull(
-        dlmsSettings *settings,
-        gxByteBuffer *data,
-        uint16_t *size);
+    int dlms_isPduFull(dlmsSettings *settings, gxByteBuffer *data, uint16_t *size);
 
     /*This method returns the amount of availabe bytes in PDU. */
-    int dlms_pduAvailable(
-        dlmsSettings *settings,
-        gxByteBuffer *data,
-        uint16_t *size);
+    int dlms_pduAvailable(dlmsSettings *settings, gxByteBuffer *data, uint16_t *size);
 
-    int dlms_getMacFrame(
-        dlmsSettings *settings,
-        unsigned char frame,
-        unsigned char creditFields,
-        gxByteBuffer *data,
-        gxByteBuffer *reply);
+    int dlms_getMacFrame(dlmsSettings *settings, unsigned char frame, unsigned char creditFields, gxByteBuffer *data,
+                         gxByteBuffer *reply);
 
     /**
     * This function returns true, if pre-established connection is used.

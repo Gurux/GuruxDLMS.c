@@ -1565,9 +1565,9 @@ int cl_releaseRequest2(dlmsSettings *settings, message *packets,
     {
 #ifndef DLMS_IGNORE_ASSOCIATION_SHORT_NAME
         gxSNParameters p;
-        params_initSN(&p, settings, DLMS_COMMAND_RELEASE_REQUEST, 1,
-                      DLMS_VARIABLE_ACCESS_SPECIFICATION_VARIABLE_NAME, NULL, &bb,
-                      DLMS_COMMAND_NONE);
+        /* ACSE release has no SN item count or variable access selector. */
+        params_initSN(&p, settings, DLMS_COMMAND_RELEASE_REQUEST, 0xFF,
+                      0xFF, NULL, &bb, DLMS_COMMAND_NONE);
         ret = dlms_getSnMessages(&p, packets);
 #else
         ret = DLMS_ERROR_CODE_INVALID_PARAMETER;

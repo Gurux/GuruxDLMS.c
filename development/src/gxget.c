@@ -619,238 +619,221 @@ int cosem_getActivityCalendar(dlmsSettings *settings, gxValueEventArg *e)
 }
 #endif /*DLMS_IGNORE_ACTIVITY_CALENDAR */
 #ifndef DLMS_IGNORE_SERVER
+/* Part zero starts access_rights. Each following part is one attribute,
+ * the method array header, or one method. A block can end between parts. */
+static int writeLNAccessPart(dlmsSettings *settings, gxObject *object, gxByteBuffer *data,
+                             uint16_t part, unsigned char attributes, unsigned char methods)
+{
+    int ret;
+    unsigned char index;
+    if (part == 0)
+    {
+        ret = cosem_setStructure(data, 2);
+        return ret == 0 ? cosem_setArray(data, attributes) : ret;
+    }
+    if (part <= attributes)
+    {
+        index = (unsigned char)part;
+        if ((ret = cosem_setStructure(data, 3)) != 0 ||
+            (ret = cosem_setInt8(data, index)) != 0 ||
+            (ret = cosem_setEnum(data, (unsigned char)svr_getAttributeAccess(settings, object, index))) != 0)
+        {
+            return ret;
+        }
+#ifdef DLMS_USE_ACCESS_SELECTOR
+        return svr_getAccessSelector(settings, object, index, data);
+#else
+        return bb_setUInt8(data, DLMS_DATA_TYPE_NONE);
+#endif
+    }
+    if (part == attributes + 1u)
+    {
+        return cosem_setArray(data, methods);
+    }
+#ifndef INDIAN_STANDARD
+    index = (unsigned char)(part - attributes - 1u);
+    if ((ret = cosem_setStructure(data, 2)) != 0 ||
+        (ret = cosem_setInt8(data, index)) != 0)
+    {
+        return ret;
+    }
+    return cosem_setEnum(data, (unsigned char)svr_getMethodAccess(settings, object, index));
+#else
+    return DLMS_ERROR_CODE_INVALID_PARAMETER;
+#endif
+}
+
+static unsigned char lnAccessMethodCount(gxObject *object)
+{
+#ifdef INDIAN_STANDARD
+    (void)object;
+    return 0;
+#else
+    return obj_methodCount(object);
+#endif
+}
+
 int getLNAccessRights(
     dlmsSettings *settings,
     gxObject *object,
     gxByteBuffer *data)
 {
-    unsigned char pos, cnt;
+    unsigned char attributes = obj_attributeCount(object);
+    unsigned char methods = lnAccessMethodCount(object);
+    uint16_t part;
     int ret;
-    unsigned char ch;
-    cnt = obj_attributeCount(object);
-    if ((ret = cosem_setStructure(data, 2)) != 0 ||
-        (ret = cosem_setArray(data, cnt)) != 0)
+    for (part = 0; part < attributes + methods + 2u; ++part)
     {
-        return ret;
-    }
-    for (pos = 1; pos != cnt + 1; ++pos)
-    {
-        ch = (unsigned char)svr_getAttributeAccess(settings, object, pos);
-        /*attribute_access_item */
-        if ((ret = cosem_setStructure(data, 3)) != 0 ||
-            /*Add index. */
-            (ret = cosem_setInt8(data, pos)) != 0 ||
-            /*Add value. */
-            (ret = cosem_setEnum(data, ch)) != 0)
-        {
-            break;
-        }
-#ifdef DLMS_USE_ACCESS_SELECTOR
-        if ((ret = svr_getAccessSelector(settings, object, pos, data)) != 0)
-        {
-            break;
-        }
-#else
-        if ((ret = bb_setUInt8(data, DLMS_DATA_TYPE_NONE)) != 0)
-        {
-            break;
-        }
-#endif /*DLMS_USE_ACCESS_SELECTOR */
-    }
-    if (ret != 0)
-    {
-        return ret;
-    }
-#ifdef INDIAN_STANDARD
-    if ((ret = cosem_setArray(data, 0)) != 0)
-    {
-        return ret;
-    }
-#else
-    cnt = obj_methodCount(object);
-    if ((ret = cosem_setArray(data, cnt)) != 0)
-    {
-        return ret;
-    }
-    for (pos = 1; pos != cnt + 1; ++pos)
-    {
-        ch = (unsigned char)svr_getMethodAccess(settings, object, pos);
-        /*attribute_access_item */
-        if ((ret = cosem_setStructure(data, 2)) != 0 ||
-            /*Add index. */
-            (ret = cosem_setInt8(data, pos)) != 0 ||
-            /*Add value. */
-            (ret = cosem_setEnum(data, ch)) != 0)
+        ret = writeLNAccessPart(settings, object, data, part, attributes, methods);
+        if (ret != 0)
         {
             return ret;
         }
     }
-#endif /*INDIAN_STANDARD */
     return 0;
 }
-#endif /*DLMS_IGNORE_SERVER */
-
-#ifndef DLMS_IGNORE_SERVER
 
 #ifndef DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
-/* Returns LN Association View. */
+static int lnViewObject(dlmsSettings *settings, gxAssociationLogicalName *association,
+                        uint16_t pos, const unsigned char *current, gxObject **item)
+{
+    gxObject *internal;
+    int ret = oa_getByIndex(&association->objectList, pos, item);
+    if (ret != 0)
+    {
+        return ret;
+    }
+#ifndef DLMS_MULTIPLE_ASSOCIATION_VIEWS
+    if ((*item)->objectType == DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME &&
+        *item != &association->base && memcmp((*item)->logicalName, current, 6) != 0)
+    {
+        *item = NULL;
+        return 0;
+    }
+#else
+    (void)current;
+#endif
+    ret = oa_findByLN(&settings->internalObjects, (*item)->objectType, (*item)->logicalName, &internal);
+    if (ret == 0 && internal != NULL)
+    {
+        *item = NULL;
+    }
+    return ret;
+}
+
+static int writeLNDescriptor(gxByteBuffer *data, gxObject *item, const unsigned char *name)
+{
+    int ret;
+    if ((ret = cosem_setStructure(data, 4)) != 0 ||
+        (ret = cosem_setUInt16(data, item->objectType)) != 0 ||
+        (ret = cosem_setUInt8(data, item->version)) != 0)
+    {
+        return ret;
+    }
+    return cosem_setOctetString2(data, name, 6);
+}
+
+/* The upper 16 bits identify the next list slot (zero is the synthetic
+ * current association). The lower 16 bits identify the next part within
+ * that slot. Only complete parts advance the cursor. No extra storage is
+ * needed for a descriptor larger than the negotiated PDU. */
 int getLNObjects(
     dlmsSettings *settings,
     gxValueEventArg *e,
     gxByteBuffer *data)
 {
-    uint16_t pos2;
-
-    uint16_t pduSize = 0;
-    gxAssociationLogicalName *object = (gxAssociationLogicalName *)e->target;
+    static const unsigned char current[] = {0, 0, 40, 0, 0, 255};
+    gxAssociationLogicalName *association = (gxAssociationLogicalName *)e->target;
+    gxObject *item;
+    uint16_t slot, part, count = 0;
+    unsigned char found = 0, attributes, methods;
+    uint32_t initialSize = data->size;
+    uint32_t start;
     int ret;
-    uint16_t pos;
-    unsigned char found = 0;
-    gxObject *it, *it2;
-    static const unsigned char ln[] = {0, 0, 40, 0, 0, 255};
+
     if ((ret = bb_capacity(data, settings->maxPduSize)) != 0)
     {
         return ret;
     }
-    /*Add count only for first time. */
     if (!e->transaction)
     {
-        uint16_t count = object->objectList.size;
-        /*Find current association and if nout found add it. */
-        for (pos = 0; pos != object->objectList.size; ++pos)
+        for (slot = 0; slot != association->objectList.size; ++slot)
         {
-            if ((ret = oa_getByIndex(&object->objectList, pos, &it)) != 0)
+            if ((ret = lnViewObject(settings, association, slot, current, &item)) != 0)
             {
                 return ret;
             }
-            if (e->target != it && it->objectType == DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME)
+            if (item != NULL)
             {
-                if (memcmp(ln, it->logicalName, 6) == 0)
+                ++count;
+                if (item != e->target && item->objectType == DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME &&
+                    memcmp(current, item->logicalName, 6) == 0)
                 {
                     found = 1;
                 }
-                else
-                {
-#ifndef DLMS_MULTIPLE_ASSOCIATION_VIEWS
-                    /*Remove extra association view. */
-                    --count;
-#endif /*DLMS_MULTIPLE_ASSOCIATION_VIEWS */
-                }
-            }
-        }
-        /*Remove objects that are only internal use. */
-        for (pos = 0; pos != settings->internalObjects.size; ++pos)
-        {
-            if ((ret = oa_getByIndex(&settings->internalObjects, pos, &it)) != 0)
-            {
-                return ret;
-            }
-            oa_findByLN(&object->objectList, it->objectType, it->logicalName, &it2);
-            if (it2 != NULL)
-            {
-                --count;
             }
         }
         if (!found)
         {
             ++count;
         }
-        e->transactionEndIndex = count;
         if ((ret = cosem_setArray(data, count)) != 0)
         {
             return ret;
         }
-        if (!found)
-        {
-            /*Count */
-            if ((ret = cosem_setStructure(data, 4)) != 0 ||
-                /*ClassID */
-                (ret = cosem_setUInt16(data, DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME)) != 0 ||
-                /*Version */
-                (ret = cosem_setUInt8(data, object->base.version)) != 0 ||
-                /*LN. */
-                (ret = cosem_setOctetString2(data, ln, 6)) != 0)
-            {
-                return ret;
-            }
-            /*Access rights. */
-            ret = getLNAccessRights(settings, &object->base, data);
-            if (ret != 0)
-            {
-                return ret;
-            }
-        }
+        e->transactionStartIndex = (uint32_t)found << 16;
+        e->transactionEndIndex = ((uint32_t)association->objectList.size + 1u) << 16;
     }
-    pos2 = 0;
-    for (pos = 0; pos != object->objectList.size; ++pos)
+    slot = (uint16_t)(e->transactionStartIndex >> 16);
+    part = (uint16_t)(e->transactionStartIndex & 0xFFFFu);
+    while (slot <= association->objectList.size)
     {
-        ret = oa_getByIndex(&object->objectList, pos, &it);
-        if (ret != 0)
+        if (slot == 0)
+        {
+            item = &association->base;
+        }
+        else if ((ret = lnViewObject(settings, association, (uint16_t)(slot - 1), current, &item)) != 0)
         {
             return ret;
         }
-        /*Remove objects that are only for internal use. */
-        if ((ret = oa_findByLN(&settings->internalObjects, it->objectType, it->logicalName, &it2)) != 0)
+        if (item != NULL)
         {
-            break;
-        }
-        /*If this is not ignored. */
-        if (it2 == NULL)
-        {
-#ifndef DLMS_MULTIPLE_ASSOCIATION_VIEWS
-            if (it->objectType == DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME)
+            attributes = obj_attributeCount(item);
+            methods = lnAccessMethodCount(item);
+            while (part < attributes + methods + 3u)
             {
-                if (!(it == e->target || memcmp(ln, it->logicalName, 6) == 0))
+                start = data->size;
+                if (part == 0)
                 {
-                    continue;
+                    ret = writeLNDescriptor(data, item, slot == 0 ? current : item->logicalName);
                 }
-            }
-#endif /*DLMS_MULTIPLE_ASSOCIATION_VIEWS */
-            if (!(pos2 < (uint16_t)e->transactionStartIndex))
-            {
-                pduSize = (uint16_t)data->size;
-                /*Count */
-                if ((ret = cosem_setStructure(data, 4)) != 0 ||
-                    /*ClassID */
-                    (ret = cosem_setUInt16(data, it->objectType)) != 0 ||
-                    /*Version */
-                    (ret = cosem_setUInt8(data, (unsigned char)it->version)) != 0 ||
-                    /*LN. */
-                    (ret = cosem_setOctetString2(data, it->logicalName, 6)) != 0)
+                else
                 {
-                    break;
+                    ret = writeLNAccessPart(settings, item, data, (uint16_t)(part - 1), attributes, methods);
                 }
-                /*Access rights. */
-                ret = getLNAccessRights(settings, it, data);
-                if (ret != 0)
+                if (ret != 0 || (settings->server && !e->skipMaxPduSize && dlms_isPduFull(settings, data, NULL)))
                 {
-                    break;
-                }
-                if (settings->server)
-                {
-                    /*If PDU is full. */
-                    if (!e->skipMaxPduSize && dlms_isPduFull(settings, data, NULL))
+                    data->size = start;
+                    if (ret != 0 && ret != DLMS_ERROR_CODE_OUTOFMEMORY)
                     {
-                        ret = DLMS_ERROR_CODE_OUTOFMEMORY;
-                        break;
+                        return ret;
                     }
+                    /* Never acknowledge an empty continuation block. */
+                    if (start == initialSize || !settings->server || e->skipMaxPduSize)
+                    {
+                        return DLMS_ERROR_CODE_OUTOFMEMORY;
+                    }
+                    e->transactionStartIndex = ((uint32_t)slot << 16) | part;
+                    return 0;
                 }
-                ++e->transactionStartIndex;
+                ++part;
             }
-            ++pos2;
         }
+        ++slot;
+        part = 0;
     }
-    if (ret == DLMS_ERROR_CODE_OUTOFMEMORY)
-    {
-        data->size = pduSize;
-        ret = 0;
-    }
-    else if (pos == object->objectList.size)
-    {
-        /*If all objects fit to one PDU. */
-        e->transactionEndIndex = e->transactionStartIndex = 0;
-    }
-    return ret;
+    e->transactionEndIndex = e->transactionStartIndex = 0;
+    return 0;
 }
 #endif /*DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME */
 #endif /*DLMS_IGNORE_SERVER */

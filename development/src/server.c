@@ -437,7 +437,8 @@ int svr_updateShortNames(dlmsServerSettings *settings, unsigned char force)
             {
                 return ret;
             }
-            if (count != 0)
+            /* Newer class versions can extend beyond the legacy method range. */
+            if (count != 0 && offset + 8 * count > 8 * obj_attributeCount(it))
             {
                 sn += offset + (8 * count);
             }
@@ -2951,7 +2952,6 @@ static int svr_getReadData(dlmsServerSettings *settings, gxValueEventCollection 
 #endif
     unsigned char first = 1;
     *type = DLMS_SINGLE_READ_RESPONSE_DATA;
-    bb_clear(data);
     for (pos = 0; pos != list->size; ++pos)
     {
         if ((ret = vec_getByIndex(list, pos, &e)) != 0)
@@ -3046,6 +3046,23 @@ static int svr_returnSNError(dlmsServerSettings *settings, DLMS_COMMAND cmd, DLM
     return ret;
 }
 
+/* The request has been decoded. Reuse its PDU for a single list read so
+ * both the callback and the getter observe the negotiated block boundary. */
+static void svr_prepareSNRead(gxValueEventCollection *list, gxByteBuffer *data)
+{
+    gxValueEventArg *e;
+    bb_clear(data);
+    if (list->size == 1 && vec_getByIndex(list, 0, &e) == 0 &&
+        !e->action && e->index == 2 && e->target != NULL &&
+        (e->target->objectType == DLMS_OBJECT_TYPE_ASSOCIATION_SHORT_NAME ||
+         e->target->objectType == DLMS_OBJECT_TYPE_PROFILE_GENERIC) &&
+        e->value.vt == DLMS_DATA_TYPE_NONE)
+    {
+        e->value.byteArr = data;
+        e->value.vt = DLMS_DATA_TYPE_OCTET_STRING | DLMS_DATA_TYPE_BYREF;
+    }
+}
+
 static int svr_handleReadBlockNumberAccess(dlmsServerSettings *settings, gxByteBuffer *data)
 {
     gxSNParameters p;
@@ -3100,6 +3117,7 @@ static int svr_handleReadBlockNumberAccess(dlmsServerSettings *settings, gxByteB
         if (ret == 0)
         {
             DLMS_SINGLE_READ_RESPONSE requestType;
+            svr_prepareSNRead(&settings->transaction.targets, data);
             if (reads.size != 0)
             {
                 svr_preRead(&settings->base, &reads);
@@ -3301,6 +3319,7 @@ int svr_handleReadRequest(dlmsServerSettings *settings, gxByteBuffer *data)
         {
             if (list.size != 0)
             {
+                svr_prepareSNRead(&list, data);
                 svr_preRead(&settings->base, &list);
             }
         }

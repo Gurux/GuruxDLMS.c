@@ -359,6 +359,10 @@ int com_initializeOpticalHead(
     }
 #else
     struct termios options;
+    if (connection->comPort == -1)
+    {
+        return 0;
+    }
     memset(&options, 0, sizeof(options));
     options.c_iflag = 0;
     options.c_oflag = 0;
@@ -1261,12 +1265,14 @@ int com_getAssociationView(connection* connection, const char* outputFile)
     {
         gxObject* CURRENT_ASSOCIATION[1] = { NULL };
         uint16_t pos, count;
+        gxObject obj;
+        /* Raw block reassembly can leave the cursor at the last block. */
+        reply.data.position = 0;
         if ((ret = cl_parseObjectCount(&reply.data, &count)) != 0)
         {
             printf("cl_parseObjectCount failed %s\r\n", hlp_getErrorMessage(ret));
         }
-        gxObject obj;
-        for (pos = 0; pos != count; ++pos)
+        for (pos = 0; ret == 0 && pos != count; ++pos)
         {
             memset(&obj, 0, sizeof(gxObject));
             if ((ret = cl_parseNextObject(&connection->settings, &reply.data, &obj)) != 0)

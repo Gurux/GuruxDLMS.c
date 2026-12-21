@@ -1058,6 +1058,17 @@ int connectMeter(int argc, char* argv[])
 #ifdef USE_COMPRESSION
     if (useV44 && con.settings.cipher.suite == DLMS_SECURITY_SUITE_V0) return 1;
 #endif
+    if (!con.settings.useLogicalNameReferencing)
+    {
+        /* cl_init ran with LN defaults before the command line was parsed. */
+        con.settings.proposedConformance = (DLMS_CONFORMANCE)(
+            DLMS_CONFORMANCE_READ | DLMS_CONFORMANCE_WRITE |
+            DLMS_CONFORMANCE_UN_CONFIRMED_WRITE | DLMS_CONFORMANCE_INFORMATION_REPORT |
+            DLMS_CONFORMANCE_PARAMETERIZED_ACCESS | DLMS_CONFORMANCE_MULTIPLE_REFERENCES |
+            DLMS_CONFORMANCE_BLOCK_TRANSFER_WITH_GET_OR_READ |
+            DLMS_CONFORMANCE_BLOCK_TRANSFER_WITH_SET_OR_WRITE |
+            DLMS_CONFORMANCE_GENERAL_PROTECTION);
+    }
     if (port != 0 || address != NULL)
     {
         if (port == 0)

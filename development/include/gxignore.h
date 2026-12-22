@@ -439,7 +439,7 @@ extern "C"
 
 /**
  * Define DLMS_IEC_61334_REPLY_STATUS_LIST consistently across the library and
- * its consumers to enable attribute 3 of class 55 version 1. This adds one
+ * its consumers to store pending replies in attribute 3 of class 55 version 1. This adds one
  * owned variant to gxIec61334432LlcSetup. Attribute 2 works without it.
  */
 #if defined(DLMS_IEC_61334_REPLY_STATUS_LIST) && (defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES))

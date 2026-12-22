@@ -977,13 +977,15 @@ int cosem_getAssociationLogicalName(
     {
         unsigned char buff[4];
         gxByteBuffer tmp;
+        int current = settings != NULL && settings->server &&
+            (settings->connected & DLMS_CONNECTION_STATE_DLMS) && object->clientSAP == settings->clientAddress;
         bb_attach(&tmp, buff, 0, sizeof(buff));
         /*Add count */
         if ((ret = cosem_setStructure(data, 6)) != 0 ||
             /*Add data. */
-            (ret = cosem_setBitString(data, object->xDLMSContextInfo.conformance, 24)) != 0 ||
-            (ret = cosem_setUInt16(data, object->xDLMSContextInfo.maxReceivePduSize)) != 0 ||
-            (ret = cosem_setUInt16(data, object->xDLMSContextInfo.maxSendPduSize)) != 0 ||
+            (ret = cosem_setBitString(data, current ? settings->negotiatedConformance : object->xDLMSContextInfo.conformance, 24)) != 0 ||
+            (ret = cosem_setUInt16(data, current ? settings->maxServerPDUSize : object->xDLMSContextInfo.maxReceivePduSize)) != 0 ||
+            (ret = cosem_setUInt16(data, current ? settings->maxPduSize : object->xDLMSContextInfo.maxSendPduSize)) != 0 ||
             (ret = cosem_setUInt8(data, object->xDLMSContextInfo.dlmsVersionNumber)) != 0 ||
             (ret = cosem_setInt8(data, object->xDLMSContextInfo.qualityOfService)) != 0 ||
             (ret = cosem_setOctetString(data, &object->xDLMSContextInfo.cypheringInfo)) != 0)
@@ -11849,12 +11851,25 @@ int cosem_getStoredAttribute(gxValueEventArg *e)
             break;
         }
 #endif
+        if (e->index == 3 && e->target->version <= 1)
+        {
+            /* No pending replies when the queue is disabled. */
+            ret = cosem_setArray(e->value.byteArr, 0);
+            break;
+        }
         if (e->index != 2 || e->target->version > 1)
         {
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
-        ret = cosem_setUInt16(e->value.byteArr,
-            ((gxIec61334432LlcSetup *)e->target)->maxFrameLength);
+        {
+            uint16_t length = ((gxIec61334432LlcSetup *)e->target)->maxFrameLength;
+            if (e->target->version == 0 && (length < 26 || length > 242))
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
+            ret = e->target->version == 0 ? cosem_setUInt8(e->value.byteArr, (unsigned char)length)
+                                          : cosem_setUInt16(e->value.byteArr, length);
+        }
         break;
 #endif
 #ifndef DLMS_IGNORE_FUNCTION_CONTROL

@@ -2724,13 +2724,7 @@ unsigned char obj_attributeCount(gxObject *object)
 #ifndef DLMS_IGNORE_IEC_61334_4_32_LLC_SETUP
     if (object->objectType == DLMS_OBJECT_TYPE_IEC_61334_4_32_LLC_SETUP)
     {
-#if defined(DLMS_IEC_61334_REPLY_STATUS_LIST)
-        if (object->version == 1)
-        {
-            return 3;
-        }
-#endif
-        return 2;
+        return 3;
     }
 #endif
     switch (object->objectType)

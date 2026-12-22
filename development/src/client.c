@@ -762,6 +762,10 @@ int cl_parseNextObject(dlmsSettings *settings, gxByteBuffer *data,
                                          &size)) == 0 &&
             (ret = cosem_checkStructure(data, 2)) == 0)
         {
+            if (size != capacity)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
             size = 0xFFFF;
             if ((ret = cosem_checkArray(data, &size)) == 0)
             {
@@ -785,6 +789,7 @@ int cl_parseNextObject(dlmsSettings *settings, gxByteBuffer *data,
                         }
                     }
                 }
+                var_clear(&selector);
                 /*Get action access modes. */
                 if (ret == 0)
                 {
@@ -836,6 +841,10 @@ int cl_parseNextObject(dlmsSettings *settings, gxByteBuffer *data,
             (ret = cosem_getOctetString2(data, object->logicalName, capacity,
                                          &size)) == 0)
         {
+            if (size != capacity)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
         }
 #else
         ret = DLMS_ERROR_CODE_INVALID_PARAMETER;

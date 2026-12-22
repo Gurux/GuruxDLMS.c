@@ -35,6 +35,7 @@
 #if _MSC_VER > 1400
 #include <crtdbg.h>
 #endif
+#include <limits.h>
 #include <string.h>
 #include "../include/message.h"
 #include "../include/errorcodes.h"
@@ -45,6 +46,10 @@ void mes_init(message *mes)
 {
     mes->capacity = MESSAGE_CAPACITY;
     mes->data = (gxByteBuffer **)gxmalloc(mes->capacity * sizeof(gxByteBuffer *));
+    if (mes->data == NULL)
+    {
+        mes->capacity = 0;
+    }
     mes->size = 0;
     mes->attached = 0;
 }
@@ -66,7 +71,8 @@ int mes_push(message *mes, gxByteBuffer *item)
 {
     if (mes->size == mes->capacity)
     {
-        if (mes->attached)
+        /* Reject a full growth step before narrowing or calling realloc with zero bytes. */
+        if (mes->attached || (mes->capacity > UCHAR_MAX - MESSAGE_CAPACITY))
         {
             return DLMS_ERROR_CODE_OUTOFMEMORY;
         }

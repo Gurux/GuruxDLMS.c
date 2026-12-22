@@ -572,6 +572,15 @@ int apdu_parseUserInformation(dlmsSettings *settings, gxByteBuffer *data,
             {
                 return DLMS_ERROR_CODE_INVALID_SECURITY_SUITE;
             }
+            /*If client system title doesn't match. */
+            if (settings->expectedClientSystemTitle != NULL &&
+                memcmp(settings->expectedClientSystemTitle, EMPTY_SYSTEM_TITLE, 8) !=
+                    0 &&
+                memcmp(settings->sourceSystemTitle,
+                       settings->expectedClientSystemTitle, 8) != 0)
+            {
+                return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
+            }
 #ifdef DLMS_INVOCATION_COUNTER_VALIDATOR
             if (svr_validateInvocationCounter(settings, invocationCounter) != 0)
             {
@@ -590,15 +599,7 @@ int apdu_parseUserInformation(dlmsSettings *settings, gxByteBuffer *data,
                 }
             }
 #endif /*DLMS_INVOCATION_COUNTER_VALIDATOR */
-            /*If client system title doesn't match. */
-            if (settings->expectedClientSystemTitle != NULL &&
-                memcmp(settings->expectedClientSystemTitle, EMPTY_SYSTEM_TITLE, 8) !=
-                    0 &&
-                memcmp(settings->sourceSystemTitle,
-                       settings->expectedClientSystemTitle, 8) != 0)
-            {
-                return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
-            }
+
 
 #ifndef DLMS_INVOCATION_COUNTER_VALIDATOR
             /* Consume an authenticated counter only after the peer title is accepted.

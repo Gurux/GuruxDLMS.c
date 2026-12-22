@@ -431,6 +431,43 @@ int invoke_gxTokenGateway(gxTokenGateway *object, unsigned char index, dlmsVARIA
 }
 #endif /*DLMS_IGNORE_TOKEN_GATEWAY */
 
+#if !defined(DLMS_IGNORE_MALLOC) && (!defined(DLMS_IGNORE_SAP_ASSIGNMENT) || \
+    (!defined(DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME) && DLMS_ASSOCIATION_LOGICAL_NAME_VERSION >= 2))
+/* Association user methods take a visible string. SAP methods also accept
+ * an octet string. Validate both fields before allocating or removing an entry. */
+static int invoke_name_pair(dlmsVARIANT *parameters, DLMS_DATA_TYPE idType,
+                            dlmsVARIANT **id, gxByteBuffer **name)
+{
+    dlmsVARIANT *field;
+    if (parameters->vt != DLMS_DATA_TYPE_STRUCTURE || parameters->Arr == NULL ||
+        parameters->Arr->size != 2 || va_getCapacity(parameters->Arr) < 2 ||
+        parameters->Arr->data == NULL || va_getByIndex(parameters->Arr, 0, id) != 0 ||
+        *id == NULL || (*id)->vt != idType ||
+        va_getByIndex(parameters->Arr, 1, &field) != 0 || field == NULL)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if (field->vt == DLMS_DATA_TYPE_STRING)
+    {
+        *name = field->strVal;
+    }
+    else if (idType == DLMS_DATA_TYPE_UINT16 && field->vt == DLMS_DATA_TYPE_OCTET_STRING)
+    {
+        *name = field->byteArr;
+    }
+    else
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if (*name != NULL && ((*name)->size > bb_getCapacity(*name) ||
+        ((*name)->size != 0 && (*name)->data == NULL)))
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    return 0;
+}
+#endif
+
 #ifndef DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
 /**
  * @brief Executes the requested Association Logical Name action.
@@ -478,6 +515,7 @@ static int invoke_AssociationLogicalName(dlmsServerSettings *settings, gxValueEv
                                      : &settings->info.data;
         /* Validate the variant before accessing its byte-buffer union member. */
         if (e->parameters.vt != DLMS_DATA_TYPE_OCTET_STRING || e->parameters.byteArr == NULL ||
+            bb_size(e->parameters.byteArr) > bb_getCapacity(e->parameters.byteArr) ||
             (bb_size(e->parameters.byteArr) != 0 && e->parameters.byteArr->data == NULL) ||
             e->parameters.byteArr->position > bb_size(e->parameters.byteArr))
         {
@@ -586,6 +624,7 @@ static int invoke_AssociationLogicalName(dlmsServerSettings *settings, gxValueEv
         uint16_t size;
 #endif
         if (e->parameters.vt != DLMS_DATA_TYPE_OCTET_STRING || e->parameters.byteArr == NULL ||
+            e->parameters.byteArr->size > bb_getCapacity(e->parameters.byteArr) ||
             e->parameters.byteArr->position > e->parameters.byteArr->size || e->parameters.byteArr->data == NULL)
         {
             return DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
@@ -625,31 +664,42 @@ static int invoke_AssociationLogicalName(dlmsServerSettings *settings, gxValueEv
             }
         }
 #else
-        if (e->parameters.vt != DLMS_DATA_TYPE_STRUCTURE || e->parameters.Arr->size != 2)
+        dlmsVARIANT *id;
+        gxByteBuffer *name;
+        gxKey2 *it;
+        char *text;
+        size_t length;
+        if ((ret = invoke_name_pair(&e->parameters, DLMS_DATA_TYPE_UINT8, &id, &name)) != 0)
         {
-            ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
+            return ret;
         }
-        else
+        length = (size_t)bb_size(name);
+        if (length != bb_size(name) || length == (size_t)-1)
         {
-            dlmsVARIANT *tmp;
-            char *name;
-            gxKey2 *it = (gxKey2 *)gxmalloc(sizeof(gxKey2));
-            if ((ret = va_getByIndex(e->parameters.Arr, 0, &tmp)) != 0)
-            {
-                gxfree(it);
-                return ret;
-            }
-            it->key = tmp->bVal;
-            if ((ret = va_getByIndex(e->parameters.Arr, 1, &tmp)) != 0)
-            {
-                gxfree(it);
-                return ret;
-            }
-            name = gxmalloc(tmp->strVal->size + 1);
-            it->value = name;
-            *(name + tmp->strVal->size) = '\0';
-            memcpy(it->value, tmp->strVal->data, tmp->strVal->size);
-            ret = arr_push(&((gxAssociationLogicalName *)e->target)->userList, it);
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+        it = (gxKey2 *)gxmalloc(sizeof(gxKey2));
+        if (it == NULL)
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+        text = (char *)gxmalloc(length + 1);
+        if (text == NULL)
+        {
+            gxfree(it);
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
+        if (length != 0)
+        {
+            memcpy(text, name->data, length);
+        }
+        text[length] = 0;
+        it->key = id->bVal;
+        it->value = text;
+        if ((ret = arr_push(&object->userList, it)) != 0)
+        {
+            gxfree(text);
+            gxfree(it);
         }
 #endif /*DLMS_IGNORE_MALLOC */
     }
@@ -692,37 +742,29 @@ static int invoke_AssociationLogicalName(dlmsServerSettings *settings, gxValueEv
             }
         }
 #else
-        if (e->parameters.Arr->size != 2)
+        gxKey2 *it;
+        dlmsVARIANT *id;
+        gxByteBuffer *name;
+        if ((ret = invoke_name_pair(&e->parameters, DLMS_DATA_TYPE_UINT8, &id, &name)) != 0)
         {
-            return DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
+            return ret;
         }
-        else
+        for (pos = 0; pos != object->userList.size; ++pos)
         {
-            int len;
-
-            gxKey2 *it;
-            unsigned char id;
-            dlmsVARIANT *tmp;
-            unsigned char *name;
-            ret = va_getByIndex(e->parameters.Arr, 0, &tmp);
-            id = tmp->bVal;
-            ret = va_getByIndex(e->parameters.Arr, 1, &tmp);
-            name = tmp->strVal->data;
-            len = tmp->strVal->size;
-            for (pos = 0; pos != ((gxAssociationLogicalName *)e->target)->userList.size; ++pos)
+            if ((ret = arr_getByIndex(&object->userList, pos, (void **)&it)) != 0)
             {
-                ret = arr_getByIndex(&((gxAssociationLogicalName *)e->target)->userList, pos, (void **)&it);
-                if (ret != 0)
+                return ret;
+            }
+            if (it->key == id->bVal && it->value != NULL &&
+                strlen((const char *)it->value) == bb_size(name) &&
+                (bb_size(name) == 0 || memcmp(it->value, name->data, name->size) == 0))
+            {
+                if ((ret = arr_removeByIndex(&object->userList, pos, (void **)&it)) == 0)
                 {
-                    return ret;
-                }
-                if (it->key == id && memcmp(it->value, name, len) == 0)
-                {
-                    ret = arr_removeByIndex(&((gxAssociationLogicalName *)e->target)->userList, pos, (void **)&it);
                     gxfree(it->value);
                     gxfree(it);
-                    break;
                 }
+                break;
             }
         }
 #endif /*DLMS_IGNORE_MALLOC */
@@ -1031,24 +1073,11 @@ int invoke_SapAssigment(gxSapAssignment *target, gxValueEventArg *e)
         }
 #else
         dlmsVARIANT *tmp;
-        if ((ret = va_getByIndex(e->parameters.Arr, 0, &tmp)) != 0)
+        if ((ret = invoke_name_pair(&e->parameters, DLMS_DATA_TYPE_UINT16, &tmp, &name)) != 0)
         {
             return ret;
         }
         id = tmp->uiVal;
-        if ((ret = va_getByIndex(e->parameters.Arr, 1, &tmp)) != 0)
-        {
-            return ret;
-        }
-
-        if (tmp->vt == DLMS_DATA_TYPE_OCTET_STRING)
-        {
-            name = tmp->byteArr;
-        }
-        else
-        {
-            name = tmp->strVal;
-        }
         if (id == 0)
         {
             for (pos = 0; pos != target->sapAssignmentList.size; ++pos)
@@ -1061,8 +1090,11 @@ int invoke_SapAssigment(gxSapAssignment *target, gxValueEventArg *e)
                 if (name != NULL && bb_compare(&it->name, name->data, bb_size(name)))
                 {
                     ret = arr_removeByIndex(&target->sapAssignmentList, pos, (void **)&it);
-                    bb_clear(&it->name);
-                    gxfree(it);
+                    if (ret == 0)
+                    {
+                        bb_clear(&it->name);
+                        gxfree(it);
+                    }
                     return ret;
                 }
             }
@@ -1070,10 +1102,18 @@ int invoke_SapAssigment(gxSapAssignment *target, gxValueEventArg *e)
         else
         {
             it = (gxSapItem *)gxmalloc(sizeof(gxSapItem));
+            if (it == NULL)
+            {
+                return DLMS_ERROR_CODE_OUTOFMEMORY;
+            }
             it->id = id;
             BYTE_BUFFER_INIT(&it->name);
-            bb_set(&it->name, name->data, name->size);
-            arr_push(&target->sapAssignmentList, it);
+            if ((name != NULL && (ret = bb_set(&it->name, name->data, name->size)) != 0) ||
+                (ret = arr_push(&target->sapAssignmentList, it)) != 0)
+            {
+                bb_clear(&it->name);
+                gxfree(it);
+            }
         }
 #endif /*DLMS_IGNORE_MALLOC */
     }
@@ -1086,6 +1126,160 @@ int invoke_SapAssigment(gxSapAssignment *target, gxValueEventArg *e)
 #endif /*DLMS_IGNORE_SAP_ASSIGNMENT */
 
 #ifndef DLMS_IGNORE_SECURITY_SETUP
+#if defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_IGNORE_HIGH_GMAC)
+/** Validate the entire encoded key array before replacing any key. */
+static int transferGlobalKeys(dlmsServerSettings *settings, gxSecuritySetup *target, dlmsVARIANT *value)
+{
+    unsigned char staged[4][32], wrapped_bytes[40];
+    unsigned char *destinations[4];
+    unsigned char type, seen = 0;
+    uint16_t count = 4, pos;
+    unsigned int size = target->securitySuite == DLMS_SECURITY_SUITE_V2 ? 32 : 16;
+    gxByteBuffer kek, wrapped, plain;
+    int ret;
+    memset(staged, 0, sizeof(staged));
+    destinations[0] = target->guek;
+    destinations[1] = target->gbek;
+    destinations[2] = target->gak;
+    destinations[3] = settings->base.kek;
+    if (size > sizeof(settings->base.kek))
+    {
+        return DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
+    }
+    BB_ATTACH(kek, settings->base.kek, size);
+    if (value->vt != DLMS_DATA_TYPE_OCTET_STRING || value->byteArr == NULL)
+    {
+        return DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
+    }
+    ret = cosem_checkArray(value->byteArr, &count);
+    if (!ret && (count == 0 || count > 4))
+    {
+        ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
+    }
+    for (pos = 0; !ret && pos < count; ++pos)
+    {
+        BB_ATTACH(wrapped, wrapped_bytes, 0);
+        if ((ret = cosem_checkStructure(value->byteArr, 2)) != 0 || (ret = cosem_getEnum(value->byteArr, &type)) != 0 ||
+            (ret = cosem_getOctetString(value->byteArr, &wrapped)) != 0)
+        {
+            break;
+        }
+        if (type > 3 || (seen & (1u << type)) || wrapped.size != size + 8)
+        {
+            ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
+            break;
+        }
+        BB_ATTACH(plain, staged[type], 0);
+        ret = cip_decryptKey(&kek, &wrapped, &plain);
+        if (!ret && plain.size != size)
+        {
+            ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
+        }
+        if (!ret)
+        {
+            seen |= 1u << type;
+        }
+    }
+    if (!ret)
+    {
+        for (pos = 0; pos < 4; ++pos)
+        {
+            if (seen & (1u << pos))
+            {
+                memcpy(destinations[pos], staged[pos], size);
+            }
+        }
+    }
+    memset(staged, 0, sizeof(staged));
+    memset(wrapped_bytes, 0, sizeof(wrapped_bytes));
+    return ret;
+}
+#endif
+#if !defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_IGNORE_HIGH_GMAC)
+/** Validate every entry against the original KEK,
+ * allocate every replacement, then commit with no fallible operation. */
+static int transferGlobalKeys(dlmsServerSettings *settings, gxSecuritySetup *target, dlmsVARIANT *value)
+{
+    gxByteBuffer staged[4];
+    gxByteBuffer *destinations[4];
+    dlmsVARIANT *entry, *kind, *wrapped;
+    unsigned int pos, index, seen = 0;
+    unsigned int size = target->securitySuite == DLMS_SECURITY_SUITE_V2 ? 32 : 16;
+    int ret = 0;
+    for (pos = 0; pos != 4; ++pos)
+    {
+        BYTE_BUFFER_INIT(&staged[pos]);
+    }
+    destinations[0] = &target->guek;
+    destinations[1] = &target->gbek;
+    destinations[2] = &target->gak;
+    destinations[3] = &settings->base.kek;
+    if (value->vt != DLMS_DATA_TYPE_ARRAY || value->Arr == NULL || value->Arr->size == 0 || value->Arr->size > 4 ||
+        settings->base.kek.size != size)
+    {
+        ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
+    }
+    for (pos = 0; ret == 0 && pos != value->Arr->size; ++pos)
+    {
+        if (va_getByIndex(value->Arr, pos, &entry) || entry->vt != DLMS_DATA_TYPE_STRUCTURE || entry->Arr == NULL ||
+            entry->Arr->size != 2 || va_getByIndex(entry->Arr, 0, &kind) || va_getByIndex(entry->Arr, 1, &wrapped) ||
+            kind->vt != DLMS_DATA_TYPE_ENUM || wrapped->vt != DLMS_DATA_TYPE_OCTET_STRING || wrapped->byteArr == NULL ||
+            wrapped->byteArr->size != size + 8 || kind->bVal > 3)
+        {
+            ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
+            break;
+        }
+        index = kind->bVal;
+        if (seen & (1u << index))
+        {
+            ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
+            break;
+        }
+        seen |= 1u << index;
+        ret = cip_decryptKey(&settings->base.kek, wrapped->byteArr, &staged[index]);
+        if (ret == 0 && (staged[index].size != size ||
+                         (bb_isAttached(destinations[index]) && bb_getCapacity(destinations[index]) < size)))
+        {
+            ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
+        }
+    }
+    if (ret == 0)
+    {
+        for (pos = 0; pos != 4; ++pos)
+        {
+            if (!(seen & (1u << pos)))
+            {
+                continue;
+            }
+            if (bb_isAttached(destinations[pos]))
+            {
+                memcpy(destinations[pos]->data, staged[pos].data, size);
+                destinations[pos]->size = size;
+                destinations[pos]->position = 0;
+            }
+            else
+            {
+                if (destinations[pos]->data != NULL)
+                {
+                    memset(destinations[pos]->data, 0, destinations[pos]->size);
+                }
+                bb_clear(destinations[pos]);
+                *destinations[pos] = staged[pos];
+                BYTE_BUFFER_INIT(&staged[pos]);
+            }
+        }
+    }
+    for (pos = 0; pos != 4; ++pos)
+    {
+        if (staged[pos].data != NULL)
+        {
+            memset(staged[pos].data, 0, staged[pos].size);
+        }
+        bb_clear(&staged[pos]);
+    }
+    return ret;
+}
+#endif
 /**
  * @brief Executes the requested Security Setup action.
  *
@@ -1103,10 +1297,8 @@ int invoke_SecuritySetup(dlmsServerSettings *settings, gxSecuritySetup *target, 
 #endif
 
     int ret = 0;
-#ifndef DLMS_IGNORE_HIGH_GMAC
-    int pos;
-#endif /*DLMS_IGNORE_HIGH_GMAC */
 #if defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2)
+    int pos;
     gxCertificateInfo *it;
 #endif /*defined(DLMS_SECURITY_SUITE_1) || defined(DLMS_SECURITY_SUITE_2) */
     gxByteBuffer sn2;
@@ -1154,124 +1346,7 @@ int invoke_SecuritySetup(dlmsServerSettings *settings, gxSecuritySetup *target, 
 #ifdef DLMS_IGNORE_HIGH_GMAC
         ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
 #else
-#ifdef DLMS_IGNORE_MALLOC
-        if (e->parameters.vt != DLMS_DATA_TYPE_OCTET_STRING)
-        {
-            ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
-        }
-        else
-        {
-            unsigned char TMP[24];
-            gxByteBuffer tmp;
-            unsigned char BUFF[24];
-            gxByteBuffer bb;
-            unsigned char type;
-            uint16_t count;
-
-#ifdef DLMS_IGNORE_MALLOC
-            gxByteBuffer kek;
-            BB_ATTACH(kek, settings->base.kek, settings->base.cipher.suite != DLMS_SECURITY_SUITE_V2 ? 16 : 32);
-#endif /*DLMS_IGNORE_MALLOC */
-
-            BB_ATTACH(tmp, TMP, 0);
-
-            BB_ATTACH(bb, BUFF, 0);
-            count = 10;
-            if ((ret = cosem_checkArray(e->parameters.byteArr, &count)) == 0)
-            {
-                for (pos = 0; pos != count; ++pos)
-                {
-                    if ((ret = cosem_checkStructure(e->parameters.byteArr, 2)) != 0 ||
-                        (ret = cosem_getEnum(e->parameters.byteArr, &type)) != 0 ||
-                        (ret = cosem_getOctetString(e->parameters.byteArr, &tmp)) != 0 ||
-#ifdef DLMS_IGNORE_MALLOC
-                        (ret = cip_decryptKey(&kek, &tmp, &bb)) != 0)
-#else
-                        (ret = cip_decryptKey(&settings->base.kek, &tmp, &bb)) != 0)
-#endif /*DLMS_IGNORE_MALLOC */
-                    {
-                        break;
-                    }
-                    if ((target->securitySuite == DLMS_SECURITY_SUITE_V2 && bb.size != 32) ||
-                        (target->securitySuite != DLMS_SECURITY_SUITE_V2 && bb.size != 16))
-                    {
-                        e->error = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
-                        break;
-                    }
-                    switch (type)
-                    {
-                    case DLMS_GLOBAL_KEY_TYPE_UNICAST_ENCRYPTION:
-                        memcpy(target->guek, BUFF, bb.size);
-                        break;
-                    case DLMS_GLOBAL_KEY_TYPE_BROADCAST_ENCRYPTION:
-                        memcpy(target->gbek, BUFF, bb.size);
-                        break;
-                    case DLMS_GLOBAL_KEY_TYPE_AUTHENTICATION:
-                        memcpy(target->gak, BUFF, bb.size);
-                        break;
-                    case DLMS_GLOBAL_KEY_TYPE_KEK:
-                        memcpy(settings->base.kek, BUFF, bb.size);
-                        break;
-                    default:
-                        /*Invalid type */
-                        ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
-                        break;
-                    }
-                }
-            }
-        }
-#else
-        dlmsVARIANT *it, *type, *data;
-        if (e->parameters.vt != DLMS_DATA_TYPE_ARRAY)
-        {
-            ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
-        }
-        else
-        {
-            gxByteBuffer bb;
-            BYTE_BUFFER_INIT(&bb);
-            for (pos = 0; pos != e->parameters.Arr->size; ++pos)
-            {
-                bb_clear(&bb);
-                if ((ret = va_getByIndex(e->parameters.Arr, pos, &it)) != 0 ||
-                    (ret = va_getByIndex(it->Arr, 0, &type)) != 0 || (ret = va_getByIndex(it->Arr, 1, &data)) != 0 ||
-                    (ret = cip_decryptKey(&settings->base.kek, data->byteArr, &bb)) != 0)
-                {
-                    break;
-                }
-                if ((target->securitySuite == DLMS_SECURITY_SUITE_V2 && bb.size != 32) ||
-                    (target->securitySuite != DLMS_SECURITY_SUITE_V2 && bb.size != 16))
-                {
-                    e->error = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
-                    break;
-                }
-                switch (type->cVal)
-                {
-                case DLMS_GLOBAL_KEY_TYPE_UNICAST_ENCRYPTION:
-                    bb_clear(&target->guek);
-                    bb_set(&target->guek, bb.data, bb.size);
-                    break;
-                case DLMS_GLOBAL_KEY_TYPE_BROADCAST_ENCRYPTION:
-                    bb_clear(&target->gbek);
-                    bb_set(&target->gbek, bb.data, bb.size);
-                    break;
-                case DLMS_GLOBAL_KEY_TYPE_AUTHENTICATION:
-                    bb_clear(&target->gak);
-                    bb_set(&target->gak, bb.data, bb.size);
-                    break;
-                case DLMS_GLOBAL_KEY_TYPE_KEK:
-                    bb_clear(&settings->base.kek);
-                    bb_set(&settings->base.kek, bb.data, bb.size);
-                    break;
-                default:
-                    /*Invalid type */
-                    ret = DLMS_ERROR_CODE_INCONSISTENT_CLASS_OR_OBJECT;
-                    break;
-                }
-            }
-            bb_clear(&bb);
-        }
-#endif /*DLMS_IGNORE_MALLOC */
+        ret = transferGlobalKeys(settings, target, &e->parameters);
 #endif /*DLMS_IGNORE_HIGH_GMAC */
     }
     else if (e->index == 3)
@@ -2354,9 +2429,11 @@ int invoke_Clock(gxClock *object, unsigned char index, dlmsVARIANT *value)
 #ifdef DLMS_IGNORE_MALLOC
         ret = cosem_getDateFromOctetString(value->byteArr, &object->presetTime);
 #else
-        if (value->vt != DLMS_DATA_TYPE_STRUCTURE || value->Arr == NULL || value->Arr->size != 3 ||
+        if (value == NULL || value->vt != DLMS_DATA_TYPE_STRUCTURE || value->Arr == NULL ||
+            value->Arr->size != 3 || va_getCapacity(value->Arr) < 3 || value->Arr->data == NULL ||
             va_getByIndex(value->Arr, 0, &it) != 0 || it == NULL || it->vt != DLMS_DATA_TYPE_OCTET_STRING ||
-            it->byteArr == NULL || it->byteArr->data == NULL || it->byteArr->size != 12 || it->byteArr->position != 0)
+            it->byteArr == NULL || it->byteArr->data == NULL || it->byteArr->size != 12 ||
+            bb_getCapacity(it->byteArr) < 12 || it->byteArr->position != 0)
         {
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }

@@ -42,8 +42,8 @@
      * IEC 61334-4-32 LLC Setup, COSEM class 55, version 0 or 1.
      * Initialize with cosem_init2/INIT_OBJECT; maxFrameLength defaults to 134.
      * Attribute 1 is the logical name. Attribute 2 is the maximum LLC frame
-     * length in octets. Reads accept UINT8 in version 0 and UINT16 in both
-     * versions. The getter retains UINT16 for compatibility. Version 1 owns the
+     * length in octets. Version 0 uses UINT8 (26 to 242), version 1 uses
+     * UINT16. Attribute 3 returns an empty array unless version 1 owns a
      * reply status list when DLMS_IEC_61334_REPLY_STATUS_LIST is enabled. No methods.
      * Access is nonblocking and requires caller synchronization. obj_clear
      * releases common object/access state; no transport is opened or closed.

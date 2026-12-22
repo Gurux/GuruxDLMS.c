@@ -2073,7 +2073,7 @@ int cip_encrypt(
 #endif /*DLMS_DEBUG */
 #ifndef DLMS_IGNORE_MALLOC
     keySize = settings->suite == DLMS_SECURITY_SUITE_V2 ? 32 : 16;
-    if (settings->security == DLMS_SECURITY_NONE ||
+    if (security == DLMS_SECURITY_NONE ||
         bb_available(&settings->authenticationKey) != keySize)
     {
         /*Invalid system title. */

@@ -364,6 +364,7 @@ int var_clear(dlmsVARIANT *data)
         {
             bb_clear(data->strVal);
             gxfree(data->strVal);
+            data->strVal = NULL;
         }
         break;
     case DLMS_DATA_TYPE_ARRAY:
@@ -381,6 +382,7 @@ int var_clear(dlmsVARIANT *data)
         {
             ba_clear(data->bitArr);
             gxfree(data->bitArr);
+            data->bitArr = NULL;
         }
         break;
     case DLMS_DATA_TYPE_DATETIME:

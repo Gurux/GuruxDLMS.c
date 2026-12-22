@@ -68,6 +68,18 @@ extern "C"
 #endif /*DLMS_IGNORE_HDLC */
 
 #ifndef DLMS_IGNORE_PLC
+    /**
+     * Build a PLC-HDLC frame including padding and its 24-bit FCS.
+     * @param settings Initialized session, exclusively held during framing.
+     * @param frame HDLC control byte, or zero to select the next send sequence.
+     * @param creditFields PLC credit byte.
+     * @param data Borrowed payload buffer, advanced as consumed, or NULL for no payload.
+     * @param reply Empty caller-owned output buffer. Fixed storage must fit the
+     * complete frame (one to seven 36-byte subframes).
+     * @return Zero on success, otherwise a framing or buffer error. Discard
+     * partial output on failure. Input and session state may have advanced.
+     * @note Performs no transport I/O. The caller retains both buffers.
+     */
     int dlms_getMacHdlcFrame(dlmsSettings *settings, unsigned char frame, unsigned char creditFields,
                              gxByteBuffer *data, gxByteBuffer *reply);
 #endif /*DLMS_IGNORE_HDLC */
@@ -147,6 +159,17 @@ int dlms_setData2(unsigned char *buff, uint16_t length, DLMS_DATA_TYPE type, dlm
     int dlms_getGbtBlock(dlmsSettings *settings, const gxByteBuffer *payload, uint32_t offset, uint16_t number,
                          uint16_t acknowledged, gxByteBuffer *reply, uint16_t *consumed);
 
+    /** Maximum active PDU parsing levels including the outermost PDU.
+     * Override at compile time for the target stack budget (default 8, range 1..255).
+     * This limit is independent of the value decoding depth.
+     */
+#ifndef DLMS_MAX_PDU_DEPTH
+#define DLMS_MAX_PDU_DEPTH 8
+#endif
+#if (DLMS_MAX_PDU_DEPTH < 1) || (DLMS_MAX_PDU_DEPTH > 255)
+#error DLMS_MAX_PDU_DEPTH must be between 1 and 255
+#endif
+
     /** Maximum active value/compact-descriptor decoding levels. Override at
      * compile time to match the target stack budget. Default: 16; range: 1..255.
      * Deeper input returns DLMS_ERROR_CODE_INVALID_PARAMETER before descent.
@@ -203,6 +226,18 @@ int dlms_setData2(unsigned char *buff, uint16_t length, DLMS_DATA_TYPE type, dlm
     /*Return DLMS_ERROR_CODE_FALSE if LLC bytes are not included. */
     int dlms_checkLLCBytes(dlmsSettings *settings, gxByteBuffer *data);
 
+    /**
+     * Scan buffered HDLC candidates iteratively without waiting for input.
+     * @param server Nonzero for server address handling.
+     * @param settings Initialized session, updated during frame validation.
+     * @param reply Borrowed input. Preserve unread bytes when appending more data.
+     * @param data Initialized reply state. Check complete on success.
+     * @param frame Output control byte for a complete frame.
+     * @param preEstablished Nonzero to bypass frame sequence checks.
+     * @param first Nonzero for the first frame when checking the server target.
+     * @return Zero for a decoded frame or incomplete input, otherwise a DLMS error code.
+     * @note The caller must serialize access to the session and buffers.
+     */
     int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer *reply, gxReplyData *data,
                          unsigned char *frame, unsigned char preEstablished, unsigned char first);
 #endif /*DLMS_IGNORE_HDLC */
@@ -212,8 +247,24 @@ int dlms_setData2(unsigned char *buff, uint16_t length, DLMS_DATA_TYPE type, dlm
                         unsigned char *isNotify);
 #endif /*DLMS_IGNORE_WRAPPER */
 
+    /**
+     * Convert the byte array in a variant using dlms_changeType.
+     * @param value Source variant. A missing byte array is treated as empty.
+     * @param type Requested DLMS type.
+     * @param newValue Initialized destination. Release with var_clear.
+     * @return The status from dlms_changeType.
+     */
     int dlms_changeType2(dlmsVARIANT *value, DLMS_DATA_TYPE type, dlmsVARIANT *newValue);
 
+    /**
+     * Convert an untagged value from the current buffer position.
+     * @param value Caller-owned buffer. Date-time, date and time require
+     *              12, 5 and 4 available bytes respectively.
+     * @param type Requested DLMS type.
+     * @param newValue Initialized destination. Release with var_clear.
+     * @return Zero on success, DLMS_ERROR_CODE_OUTOFMEMORY for incomplete
+     *         temporal data (including empty input), or another DLMS error.
+     */
     int dlms_changeType(gxByteBuffer *value, DLMS_DATA_TYPE type, dlmsVARIANT *newValue);
 
 #ifndef DLMS_IGNORE_HIGH_GMAC
@@ -242,6 +293,8 @@ int dlms_setData2(unsigned char *buff, uint16_t length, DLMS_DATA_TYPE type, dlm
      * @return Zero for successful or incomplete parsing, otherwise a protocol,
      * security or allocation error. Server sessions reject response APDUs with
      * DLMS_ERROR_CODE_INVALID_COMMAND before decoding their payloads.
+     * Exceeding DLMS_MAX_PDU_DEPTH returns DLMS_ERROR_CODE_INVALID_PARAMETER
+     * before entering the next PDU parser level.
      * @note Performs no transport I/O or waiting. Inspect complete/moreData for
      * progress. Parsing can change session and reply state even on failure;
      * callers must serialize access to both and clear failed replies before reuse.
@@ -296,8 +349,9 @@ int dlms_setData2(unsigned char *buff, uint16_t length, DLMS_DATA_TYPE type, dlm
     * @param p
     *            DLMS SN parameters.
     * @param reply
-    *            Generated messages.
-    * @return    Status code.
+    *            Initialized list. On error, discard partial messages with mes_clear.
+    * @return    DLMS_ERROR_CODE_OUTOFMEMORY if a frame cannot be allocated or
+    *            the list cannot grow, otherwise the generation status.
     */
     int dlms_getSnMessages(gxSNParameters *p, message *reply);
 

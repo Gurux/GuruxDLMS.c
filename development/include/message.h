@@ -65,7 +65,7 @@ extern "C"
     /**
      * Initialize a heap-backed message list and allocate its initial pointer table.
      * @param mes List to initialize; clear existing owned contents before reinitializing.
-     * @note This void initializer does not report allocation failure; inspect mes->data before use.
+     * @note This void initializer does not report allocation failure; on failure data is NULL and capacity is zero.
      */
     void mes_init(message *mes);
     /*Push new message. */
@@ -74,7 +74,8 @@ extern "C"
      * @param mes Initialized list.
      * @param item Buffer pointer; an unattached list frees it and its data in mes_clear.
      * @return Zero on success or DLMS_ERROR_CODE_OUTOFMEMORY if storage cannot grow.
-     * @note An attached list retains caller ownership of its entries.
+     * @note On failure the list is unchanged and the caller retains item ownership.
+     * An attached list retains caller ownership of its entries.
      */
     int mes_push(
         message *mes,

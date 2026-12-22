@@ -80,11 +80,13 @@ unsigned char dlms_useHdlc(DLMS_INTERFACE_TYPE type)
 
 #define GET_AUTH_TAG(s) (s.broadcast ? 0x40 : 0) | DLMS_SECURITY_AUTHENTICATION | s.suite
 
-static int dlms_parsePdu(dlmsSettings *settings, gxReplyData *data, unsigned char first);
+static int dlms_parsePdu(dlmsSettings *settings, gxReplyData *data, unsigned char first, unsigned char remainingDepth);
 
 int validateLogicalName(const dlmsVARIANT *name)
 {
-    return name != NULL && name->vt == DLMS_DATA_TYPE_OCTET_STRING && bb_size(name->byteArr) == 6;
+    return name != NULL && name->vt == DLMS_DATA_TYPE_OCTET_STRING &&
+           bb_size(name->byteArr) == 6 && bb_getCapacity(name->byteArr) >= 6 &&
+           name->byteArr->data != NULL;
 }
 
 /*Makes sure that the basic settings are set. */
@@ -1503,21 +1505,15 @@ static int getFloat(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
  *
  * buff
  *            Received DLMS data.
- * info
- *            Data info.
+ * value
+ *            Output variant. The caller has checked that 4 bytes are available.
  * Returns  Parsed time.
  */
-static int getTime(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getTime(gxByteBuffer *buff, dlmsVARIANT *value)
 {
     int ret;
     unsigned char ch, hour, minute, second;
     uint16_t ms = 0xFFFF;
-    if (buff->size - buff->position < 4)
-    {
-        /* If there is not enough data available. */
-        info->complete = 0;
-        return 0;
-    }
     /* Get time. */
     if ((ret = bb_getUInt8(buff, &ch)) != 0)
     {
@@ -1579,22 +1575,16 @@ static void date_set_weekday(gxtime *value, unsigned char weekday)
  *
  * buff
  *            Received DLMS data.
- * info
- *            Data info.
+ * value
+ *            Output variant. The caller has checked that 5 bytes are available.
  * Returns  Parsed date.
  */
-static int getDate(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getDate(gxByteBuffer *buff, dlmsVARIANT *value)
 {
     int ret;
     unsigned char month, day;
     uint16_t year;
     unsigned char ch;
-    if (buff->size - buff->position < 5)
-    {
-        /* If there is not enough data available. */
-        info->complete = 0;
-        return 0;
-    }
     /* Get year. */
     if ((ret = bb_getUInt16(buff, &year)) != 0)
     {
@@ -1638,11 +1628,11 @@ static int getDate(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
  *
  * buff
  *            Received DLMS data.
- * info
- *            Data info.
+ * value
+ *            Output variant. The caller has checked that 12 bytes are available.
  * Returns  Parsed date and time.
  */
-static int getDateTime(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
+static int getDateTime(gxByteBuffer *buff, dlmsVARIANT *value)
 {
     uint16_t year;
 #ifdef DLMS_USE_EPOCH_TIME
@@ -1652,12 +1642,6 @@ static int getDateTime(gxByteBuffer *buff, gxDataInfo *info, dlmsVARIANT *value)
     int savedWeekday;
 #endif /* DLMS_USE_EPOCH_TIME */
     unsigned char ch;
-    /* If there is not enough data available. */
-    if (buff->size - buff->position < 12)
-    {
-        info->complete = 0;
-        return 0;
-    }
     /* Get year. */
     if ((ret = bb_getUInt16(buff, &year)) != 0)
     {
@@ -2672,10 +2656,15 @@ static int dlms_getDataValue(gxByteBuffer *data, gxDataInfo *info, dlmsVARIANT *
         break;
 #endif /*DLMS_IGNORE_FLOAT64 */
     case DLMS_DATA_TYPE_DATETIME:
+        if (data->size - data->position < 12)
+        {
+            info->complete = 0;
+            return 0;
+        }
 #if defined(DLMS_IGNORE_MALLOC)
         if ((value->vt & DLMS_DATA_TYPE_BYREF) != 0)
         {
-            ret = getDateTime(data, info, value);
+            ret = getDateTime(data, value);
         }
         else
         {
@@ -2688,14 +2677,19 @@ static int dlms_getDataValue(gxByteBuffer *data, gxDataInfo *info, dlmsVARIANT *
             ret = 0;
         }
 #else
-        ret = getDateTime(data, info, value);
+        ret = getDateTime(data, value);
 #endif /*DLMS_IGNORE_MALLOC */
         break;
     case DLMS_DATA_TYPE_DATE:
+        if (data->size - data->position < 5)
+        {
+            info->complete = 0;
+            return 0;
+        }
 #if defined(DLMS_IGNORE_MALLOC)
         if ((value->vt & DLMS_DATA_TYPE_BYREF) != 0)
         {
-            ret = getDate(data, info, value);
+            ret = getDate(data, value);
         }
         else
         {
@@ -2708,14 +2702,19 @@ static int dlms_getDataValue(gxByteBuffer *data, gxDataInfo *info, dlmsVARIANT *
             ret = 0;
         }
 #else
-        ret = getDate(data, info, value);
+        ret = getDate(data, value);
 #endif /*DLMS_IGNORE_MALLOC */
         break;
     case DLMS_DATA_TYPE_TIME:
+        if (data->size - data->position < 4)
+        {
+            info->complete = 0;
+            return 0;
+        }
 #if defined(DLMS_IGNORE_MALLOC)
         if ((value->vt & DLMS_DATA_TYPE_BYREF) != 0)
         {
-            ret = getTime(data, info, value);
+            ret = getTime(data, value);
         }
         else
         {
@@ -2728,7 +2727,7 @@ static int dlms_getDataValue(gxByteBuffer *data, gxDataInfo *info, dlmsVARIANT *
             ret = 0;
         }
 #else
-        ret = getTime(data, info, value);
+        ret = getTime(data, value);
 #endif /*DLMS_IGNORE_MALLOC */
         break;
     default:
@@ -2810,13 +2809,22 @@ int dlms_checkLLCBytes(dlmsSettings *settings, gxByteBuffer *data)
     return DLMS_ERROR_CODE_OK;
 }
 
+#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
+    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
+typedef uint32_t gxHdlcOffset;
+#else
+typedef uint16_t gxHdlcOffset;
+#endif
+
 static int dlms_getHDLCAddress(gxByteBuffer *buff, uint32_t *address, unsigned char checkClientAddress)
 {
     unsigned char ch;
-    uint16_t s, pos;
+    uint16_t s;
+    gxHdlcOffset pos;
     uint32_t l;
     int ret, size = 0;
-    for (pos = (uint16_t)buff->position; pos != (uint16_t)buff->size; ++pos)
+    /* A fifth octet already exceeds every supported HDLC address length. */
+    for (pos = buff->position; pos < buff->size && size < 5; ++pos)
     {
         ++size;
         if ((ret = bb_getUInt8ByIndex(buff, pos, &ch)) != 0)
@@ -2892,7 +2900,7 @@ static void dlms_getServerAddress(uint32_t address, uint32_t *logical, uint32_t 
  *            Position.
  * @return True, if client and server address match.
  */
-static int dlms_checkHdlcAddress(unsigned char server, dlmsSettings *settings, gxByteBuffer *reply, uint16_t index)
+static int dlms_checkHdlcAddress(unsigned char server, dlmsSettings *settings, gxByteBuffer *reply, gxHdlcOffset index)
 {
     unsigned char ch;
     int ret;
@@ -3263,19 +3271,19 @@ static int dlms_getPlcFrame(dlmsSettings *settings, unsigned char creditFields, 
 
 /* Reserved for internal use. */
 static const uint32_t CRCPOLY = 0xD3B6BA00;
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
-    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-static uint32_t dlms_countFCS24(unsigned char *buff, uint32_t index, uint32_t count)
-#else
-static uint32_t dlms_countFCS24(unsigned char *buff, uint16_t index, uint16_t count)
-#endif
+/* The range excludes the subframe count and the three FCS bytes. */
+static int dlms_countFCS24(gxByteBuffer *buff, gxHdlcOffset index, gxHdlcOffset end, uint32_t *crc)
 {
-    uint32_t j;
+    gxHdlcOffset j;
     unsigned char i;
     uint32_t crcreg = 0;
-    for (j = 0; j < count; ++j)
+    if (index > end || end > buff->size || end > bb_getCapacity(buff) || buff->data == NULL)
     {
-        unsigned char b = buff[index + j];
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    for (j = index; j < end; ++j)
+    {
+        unsigned char b = buff->data[j];
         for (i = 0; i < 8; ++i)
         {
             crcreg >>= 1;
@@ -3290,7 +3298,8 @@ static uint32_t dlms_countFCS24(unsigned char *buff, uint16_t index, uint16_t co
             b <<= 1;
         }
     }
-    return crcreg >> 8;
+    *crc = crcreg >> 8;
+    return 0;
 }
 
 int dlms_getMacHdlcFrame(dlmsSettings *settings, unsigned char frame, unsigned char creditFields, gxByteBuffer *data,
@@ -3304,32 +3313,39 @@ int dlms_getMacHdlcFrame(dlmsSettings *settings, unsigned char frame, unsigned c
         int ret;
         gxByteBuffer tmp;
         BYTE_BUFFER_INIT(&tmp);
-        /*Lenght is updated last. */
-        bb_setUInt16(reply, 0);
-        /*Add  Credit fields. */
-        bb_setUInt8(reply, creditFields);
-        /*Add source and target MAC addresses. */
-        bb_setUInt8(reply, (unsigned char)(settings->plcSettings.macSourceAddress >> 4));
+        /* Reserve the subframe count, then write credit and MAC addresses. */
+        if ((ret = bb_setUInt16(reply, 0)) != 0 ||
+            (ret = bb_setUInt8(reply, creditFields)) != 0 ||
+            (ret = bb_setUInt8(reply, (unsigned char)(settings->plcSettings.macSourceAddress >> 4))) != 0)
         {
-            int val = settings->plcSettings.macSourceAddress << 12;
-            val |= settings->plcSettings.macDestinationAddress & 0xFFF;
-            bb_setUInt16(reply, (uint16_t)val);
-            if ((ret = dlms_getHdlcFrame(settings, frame, data, &tmp)) == 0)
+            return ret;
+        }
+        {
+            int val;
+            uint16_t mac = (uint16_t)(((settings->plcSettings.macSourceAddress & 0xFU) << 12) |
+                                      (settings->plcSettings.macDestinationAddress & 0xFFFU));
+            if ((ret = bb_setUInt16(reply, mac)) == 0 &&
+                (ret = dlms_getHdlcFrame(settings, frame, data, &tmp)) == 0)
             {
                 unsigned char padLen = (unsigned char)((36 - ((10 + tmp.size) % 36)) % 36);
-                bb_setUInt8(reply, padLen);
-                bb_set(reply, tmp.data, tmp.size);
-                /*Add padding. */
-                while (padLen != 0)
+                if ((ret = bb_setUInt8(reply, padLen)) == 0)
                 {
-                    bb_setUInt8(reply, 0);
+                    ret = bb_set(reply, tmp.data, tmp.size);
+                }
+                while (ret == 0 && padLen != 0)
+                {
+                    ret = bb_setUInt8(reply, 0);
                     --padLen;
                 }
-                /*Checksum. */
+                if (ret == 0)
                 {
-                    uint32_t crc = dlms_countFCS24(reply->data, 2, reply->size - 2 - padLen);
-                    bb_setUInt8(reply, (unsigned char)(crc >> 16));
-                    bb_setUInt16(reply, (uint16_t)crc);
+                    uint32_t crc;
+                    if ((ret = dlms_countFCS24(reply, 2, reply->size, &crc)) != 0 ||
+                        (ret = bb_setUInt8(reply, (unsigned char)(crc >> 16))) != 0 ||
+                        (ret = bb_setUInt16(reply, (uint16_t)crc)) != 0)
+                    {
+                        goto cleanup;
+                    }
                     /*Add NC */
                     val = reply->size / 36;
                     if (reply->size % 36 != 0)
@@ -3366,11 +3382,16 @@ int dlms_getMacHdlcFrame(dlmsSettings *settings, unsigned char frame, unsigned c
                     }
                     else
                     {
-                        return DLMS_ERROR_CODE_OUTOFMEMORY;
+                        ret = DLMS_ERROR_CODE_OUTOFMEMORY;
                     }
-                    ret = bb_setUInt16ByIndex(reply, 0, (uint16_t)val);
+                    if (ret == 0)
+                    {
+                        ret = bb_setUInt16ByIndex(reply, 0, (uint16_t)val);
+                    }
                 }
             }
+        cleanup:
+            bb_clear(&tmp);
             return ret;
         }
     }
@@ -3428,20 +3449,22 @@ static int dlms_getDataFromFrame(gxByteBuffer *reply, gxReplyData *data, unsigne
 
 #ifndef DLMS_IGNORE_HDLC
 
-int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer *reply, gxReplyData *data,
-                     unsigned char *frame, unsigned char preEstablished, unsigned char first)
+typedef enum
+{
+    HDLC_DONE,
+    HDLC_RETRY,
+    HDLC_SKIP_TARGET
+} gxHdlcScan;
+
+/* Inspect one candidate. A retry leaves the cursor past its opening flag. */
+static int dlms_readHdlcCandidate(unsigned char server, dlmsSettings *settings, gxByteBuffer *reply, gxReplyData *data,
+                                  unsigned char *frame, unsigned char preEstablished, unsigned char first,
+                                  gxHdlcScan *scan)
 {
     int ret;
     unsigned char ch;
-    uint16_t eopPos;
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
-    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-    uint32_t pos, frameLen = 0;
-    uint32_t packetStartID = reply->position;
-#else
-    uint16_t pos, frameLen = 0;
-    uint16_t packetStartID = (uint16_t)reply->position;
-#endif
+    gxHdlcOffset pos, eopPos, frameLen = 0;
+    gxHdlcOffset packetStartID = reply->position;
     uint16_t crc, crcRead;
     /* If whole frame is not received yet. */
     if (reply->size - reply->position < 9)
@@ -3451,7 +3474,7 @@ int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer 
     }
     data->complete = 1;
     /* Find start of HDLC frame. */
-    for (pos = (uint16_t)reply->position; pos < reply->size; ++pos)
+    for (pos = reply->position; pos < reply->size; ++pos)
     {
         if ((ret = bb_getUInt8(reply, &ch)) != 0)
         {
@@ -3478,8 +3501,8 @@ int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer 
     if ((*frame & 0xF0) != 0xA0)
     {
         --reply->position;
-        /* If same data. */
-        return dlms_getHdlcData(server, settings, reply, data, frame, preEstablished, first);
+        *scan = HDLC_RETRY;
+        return 0;
     }
     /* Check frame length. */
     if ((*frame & 0x7) != 0)
@@ -3499,7 +3522,7 @@ int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer 
         /* Not enough data to parse; */
         return 0;
     }
-    eopPos = (uint16_t)(frameLen + packetStartID + 1);
+    eopPos = frameLen + packetStartID + 1;
     if ((ret = bb_getUInt8ByIndex(reply, eopPos, &ch)) != 0)
     {
         return ret;
@@ -3507,7 +3530,8 @@ int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer 
     if (ch != HDLC_FRAME_START_END)
     {
         reply->position -= 2;
-        return dlms_getHdlcData(server, settings, reply, data, frame, preEstablished, first);
+        *scan = HDLC_RETRY;
+        return 0;
     }
 
     /* Check addresses. */
@@ -3530,11 +3554,12 @@ int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer 
             if (ret == DLMS_ERROR_CODE_FALSE)
             {
                 /* If echo or reply to other meter. */
-                return dlms_getHdlcData(server, settings, reply, data, frame, preEstablished, first);
+                *scan = HDLC_RETRY;
+                return 0;
             }
             reply->position = packetStartID + 1;
-            ret = dlms_getHdlcData(server, settings, reply, data, frame, preEstablished, first);
-            return ret;
+            *scan = HDLC_RETRY;
+            return 0;
         }
     }
     /* Is there more data available. */
@@ -3568,7 +3593,8 @@ int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer 
         {
             if (reply->size - reply->position > 8)
             {
-                return dlms_getHdlcData(server, settings, reply, data, frame, preEstablished, first);
+                *scan = HDLC_RETRY;
+                return 0;
             }
 #ifdef DLMS_DEBUG
             svr_notifyTrace(GET_STR_FROM_EEPROM("Invalid CRC. "), -1);
@@ -3639,7 +3665,8 @@ int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer 
             {
                 return DLMS_ERROR_CODE_INVALID_FRAME_NUMBER;
             }
-            return dlms_getHdlcData(server, settings, reply, data, frame, preEstablished, first);
+            *scan = HDLC_RETRY;
+            return 0;
         }
         if (*frame != 0x13 && *frame != 0x3 && (*frame & HDLC_FRAME_TYPE_U_FRAME) == HDLC_FRAME_TYPE_U_FRAME)
         {
@@ -3723,19 +3750,8 @@ int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer 
                 settings->clientAddress = 0;
                 if (reply->size - reply->position > 8)
                 {
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
-    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-                    uint32_t pos = reply->position;
-#else
-                    uint16_t pos = reply->position;
-#endif /*!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || \
-          defined(_WIN64) || defined(__linux__)) */
-                    ret = dlms_getHdlcData(server, settings, reply, data, frame, preEstablished, first);
-                    if (settings->serverAddress != 0 && settings->clientAddress != 0)
-                    {
-                        reply->position = pos;
-                    }
-                    return ret;
+                    *scan = HDLC_SKIP_TARGET;
+                    return 0;
                 }
                 return DLMS_ERROR_CODE_INVALID_CLIENT_ADDRESS;
             }
@@ -3743,6 +3759,35 @@ int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer 
         }
         return DLMS_ERROR_CODE_OK;
     }
+}
+
+int dlms_getHdlcData(unsigned char server, dlmsSettings *settings, gxByteBuffer *reply, gxReplyData *data,
+                     unsigned char *frame, unsigned char preEstablished, unsigned char first)
+{
+    int ret;
+    gxHdlcScan scan;
+#ifndef DLMS_IGNORE_SERVER
+    gxHdlcOffset restore = 0;
+#endif
+    do
+    {
+        scan = HDLC_DONE;
+        ret = dlms_readHdlcCandidate(server, settings, reply, data, frame, preEstablished, first, &scan);
+#ifndef DLMS_IGNORE_SERVER
+        /* Preserve the first skipped target's cursor if a later target is selected. */
+        if (scan == HDLC_SKIP_TARGET && restore == 0)
+        {
+            restore = reply->position;
+        }
+#endif
+    } while (scan != HDLC_DONE);
+#ifndef DLMS_IGNORE_SERVER
+    if (restore != 0 && settings->serverAddress != 0 && settings->clientAddress != 0)
+    {
+        reply->position = restore;
+    }
+#endif
+    return ret;
 }
 #endif /*DLMS_IGNORE_HDLC */
 
@@ -4174,6 +4219,11 @@ static int dlms_getPlcData(dlmsSettings *settings, gxByteBuffer *buff, gxReplyDa
 
 static int dlms_getPlcHdlcData(dlmsSettings *settings, gxByteBuffer *buff, gxReplyData *data, unsigned char *frame)
 {
+    if (buff->position > buff->size || buff->size > bb_getCapacity(buff) ||
+        (buff->size != 0 && buff->data == NULL))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     if (bb_available(buff) < 2)
     {
         data->complete = 0;
@@ -4222,12 +4272,9 @@ static int dlms_getPlcHdlcData(dlmsSettings *settings, gxByteBuffer *buff, gxRep
             }
             else
             {
-#if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) ||                                                                            \
-    (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
-                uint32_t index = buff->position;
-#else
-                uint16_t index = buff->position;
-#endif
+                gxHdlcOffset index = buff->position;
+                /* The complete MAC frame is available, including its FCS. */
+                gxHdlcOffset crcOffset = (gxHdlcOffset)(index + (frameLen - 5));
                 /*Credit fields.  IC, CC, DC */
                 unsigned char credit;
                 if ((ret = bb_getUInt8(buff, &credit)) != 0)
@@ -4270,16 +4317,36 @@ static int dlms_getPlcHdlcData(dlmsSettings *settings, gxByteBuffer *buff, gxRep
                             {
                                 return ret;
                             }
-                            if ((ret = dlms_getHdlcData(settings->server, settings, buff, data, frame, 0, 1)) != 0)
                             {
-                                return ret;
-                            }
-                            dlms_getDataFromFrame(buff, data, dlms_useHdlc(settings->interfaceType));
-                            buff->position = buff->position + padLen;
-                            {
-                                uint32_t crcCount = dlms_countFCS24(buff->data, index, buff->position - index);
-                                uint32_t crc;
-                                if ((ret = bb_getUInt24ByIndex(buff, buff->position, &crc)) != 0)
+                                gxHdlcOffset size = buff->size;
+                                uint32_t crcCount, crc;
+                                /* Keep the HDLC scanner out of padding, FCS and subsequent frames. */
+                                if (padLen > crcOffset - buff->position)
+                                {
+                                    return DLMS_ERROR_CODE_INVALID_PARAMETER;
+                                }
+                                buff->size = (gxHdlcOffset)(crcOffset - padLen);
+                                ret = dlms_getHdlcData(settings->server, settings, buff, data, frame, 0, 1);
+                                buff->size = size;
+                                if (ret != 0)
+                                {
+                                    return ret;
+                                }
+                                if (!data->complete)
+                                {
+                                    return DLMS_ERROR_CODE_INVALID_PARAMETER;
+                                }
+                                if ((ret = dlms_getDataFromFrame(buff, data, dlms_useHdlc(settings->interfaceType))) != 0)
+                                {
+                                    return ret;
+                                }
+                                if (buff->position != crcOffset - padLen)
+                                {
+                                    return DLMS_ERROR_CODE_INVALID_PARAMETER;
+                                }
+                                buff->position = crcOffset;
+                                if ((ret = dlms_countFCS24(buff, index, crcOffset, &crcCount)) != 0 ||
+                                    (ret = bb_getUInt24ByIndex(buff, crcOffset, &crc)) != 0)
                                 {
                                     return ret;
                                 }
@@ -4580,6 +4647,14 @@ static int dlms_getValueFromData(dlmsSettings *settings, gxReplyData *reply)
     {
         var_clear(&value);
         return ret;
+    }
+    /* A partial scalar must be retried from its tag, never published as a value. */
+    if (!info.complete && (info.type == DLMS_DATA_TYPE_DATETIME ||
+        info.type == DLMS_DATA_TYPE_DATE || info.type == DLMS_DATA_TYPE_TIME))
+    {
+        reply->data.position = index;
+        var_clear(&value);
+        return reply->moreData == DLMS_DATA_REQUEST_TYPES_NONE ? DLMS_ERROR_CODE_INVALID_DATA_FORMAT : 0;
     }
     /* If new data. */
     if (value.vt != DLMS_DATA_TYPE_NONE)
@@ -5200,6 +5275,7 @@ static int dlms_handleSetResponse(dlmsSettings *settings, gxReplyData *data)
 int dlms_changeType2(dlmsVARIANT *value, DLMS_DATA_TYPE type, dlmsVARIANT *newValue)
 {
     gxByteBuffer bb;
+    BYTE_BUFFER_INIT(&bb);
     if (value->byteArr != NULL)
     {
         bb_attach(&bb, value->byteArr->data, value->byteArr->size, value->byteArr->size);
@@ -5216,7 +5292,9 @@ int dlms_changeType(gxByteBuffer *value, DLMS_DATA_TYPE type, dlmsVARIANT *newVa
 #ifndef DLMS_IGNORE_MALLOC
     var_clear(newValue);
 #endif /*DLMS_IGNORE_MALLOC */
-    if (value->size == 0)
+    /* Fixed-width temporal values must pass the completeness check even when empty. */
+    if (value->size == 0 && type != DLMS_DATA_TYPE_DATETIME &&
+        type != DLMS_DATA_TYPE_DATE && type != DLMS_DATA_TYPE_TIME)
     {
         if (type == DLMS_DATA_TYPE_STRING || type == DLMS_DATA_TYPE_STRING_UTF8)
         {
@@ -5369,7 +5447,7 @@ static int dlms_handleDataNotification(dlmsSettings *settings, gxReplyData *repl
  *            received data.
  */
 #if !defined(DLMS_IGNORE_GENERAL_BLOCK_TRANSFER)
-static int dlms_handleGbt(dlmsSettings *settings, gxReplyData *data)
+static int dlms_handleGbt(dlmsSettings *settings, gxReplyData *data, unsigned char remainingDepth)
 {
     unsigned char control;
     uint16_t number, acknowledged, length;
@@ -5465,7 +5543,8 @@ static int dlms_handleGbt(dlmsSettings *settings, gxReplyData *data)
         return DLMS_ERROR_CODE_INVALID_DECIPHERING_ERROR;
     }
 #endif
-    ret = dlms_parsePdu(settings, data, 0);
+    ret = remainingDepth <= 1 ? DLMS_ERROR_CODE_INVALID_PARAMETER :
+        dlms_parsePdu(settings, data, 0, (unsigned char)(remainingDepth - 1));
     if (ret == 0)
     {
         settings->blockIndex = number;
@@ -5625,7 +5704,7 @@ static int dlms_handleGloDedRequest(dlmsSettings *settings, gxReplyData *data)
 #endif /* !defined(DLMS_IGNORE_SERVER) */
 
 #if !defined(DLMS_IGNORE_CLIENT) && !defined(DLMS_IGNORE_HIGH_GMAC)
-static int dlms_handleGloDedResponse(dlmsSettings *settings, gxReplyData *data, uint32_t index)
+static int dlms_handleGloDedResponse(dlmsSettings *settings, gxReplyData *data, uint32_t index, unsigned char remainingDepth)
 {
     int ret = 0;
     DLMS_SECURITY_SUITE suite;
@@ -5710,7 +5789,8 @@ static int dlms_handleGloDedResponse(dlmsSettings *settings, gxReplyData *data, 
         }
 #endif /*DLMS_INVOCATION_COUNTER_VALIDATOR */
         data->command = DLMS_COMMAND_NONE;
-        ret = dlms_parsePdu(settings, data, 0);
+        ret = remainingDepth <= 1 ? DLMS_ERROR_CODE_INVALID_PARAMETER :
+            dlms_parsePdu(settings, data, 0, (unsigned char)(remainingDepth - 1));
         data->cipherIndex = (uint16_t)data->data.size;
     }
     return ret;
@@ -5718,7 +5798,7 @@ static int dlms_handleGloDedResponse(dlmsSettings *settings, gxReplyData *data, 
 #endif /* Client ciphered responses. */
 
 #if !defined(DLMS_IGNORE_GENERAL_CIPHERING) && !defined(DLMS_IGNORE_HIGH_GMAC)
-static int dlms_handleGeneralCiphering(dlmsSettings *settings, gxReplyData *data)
+static int dlms_handleGeneralCiphering(dlmsSettings *settings, gxReplyData *data, unsigned char remainingDepth)
 {
     int ret;
     DLMS_SECURITY security;
@@ -5838,7 +5918,8 @@ static int dlms_handleGeneralCiphering(dlmsSettings *settings, gxReplyData *data
 #ifdef DLMS_TRACE_PDU
     cip_tracePdu(0, &data->data);
 #endif
-    ret = dlms_parsePdu(settings, data, 0);
+    ret = remainingDepth <= 1 ? DLMS_ERROR_CODE_INVALID_PARAMETER :
+        dlms_parsePdu(settings, data, 0, (unsigned char)(remainingDepth - 1));
     data->cipherIndex = (uint16_t)data->data.size;
     return ret;
 }
@@ -5900,7 +5981,7 @@ static int dlms_handleExceptionResponse(dlmsSettings *settings, gxByteBuffer *da
 #endif /*!defined(DLMS_IGNORE_SERVER) */
 
 #ifndef DLMS_IGNORE_HIGH_GMAC
-static int dlms_handleGeneralSigning(dlmsSettings *settings, gxReplyData *data)
+static int dlms_handleGeneralSigning(dlmsSettings *settings, gxReplyData *data, unsigned char remainingDepth)
 {
     gxByteBuffer packet = data->data, content;
     const unsigned char *peer = dlms_signingPeer(settings);
@@ -5998,7 +6079,8 @@ static int dlms_handleGeneralSigning(dlmsSettings *settings, gxReplyData *data)
     data->data.size = packet.position + content.size;
     data->data.position = packet.position;
     data->command = DLMS_COMMAND_NONE;
-    ret = dlms_parsePdu(settings, data, 0);
+    ret = remainingDepth <= 1 ? DLMS_ERROR_CODE_INVALID_PARAMETER :
+        dlms_parsePdu(settings, data, 0, (unsigned char)(remainingDepth - 1));
     if (ret < 0 || ret > DLMS_ERROR_CODE_OTHER_REASON)
     {
         if (data->data.data != NULL)
@@ -6058,7 +6140,7 @@ int dlms_getPdu(dlmsSettings *settings, gxReplyData *data, unsigned char first)
         }
     }
 #endif
-    return dlms_parsePdu(settings, data, first);
+    return dlms_parsePdu(settings, data, first, DLMS_MAX_PDU_DEPTH);
 }
 
 #ifndef DLMS_IGNORE_HIGH_GMAC
@@ -6086,7 +6168,7 @@ static void dlms_finishSigningReply(dlmsSettings *settings, gxReplyData *data)
 }
 #endif
 
-static int dlms_parsePdu(dlmsSettings *settings, gxReplyData *data, unsigned char first)
+static int dlms_parsePdu(dlmsSettings *settings, gxReplyData *data, unsigned char first, unsigned char remainingDepth)
 {
     int ret = DLMS_ERROR_CODE_OK;
 #if !defined(DLMS_IGNORE_CLIENT)
@@ -6263,7 +6345,7 @@ static int dlms_parsePdu(dlmsSettings *settings, gxReplyData *data, unsigned cha
                 data->cipherIndex = (uint16_t)(data->data.position - 1);
                 return 0;
             }
-            return dlms_handleGbt(settings, data);
+            return dlms_handleGbt(settings, data, remainingDepth);
 #endif
         case DLMS_COMMAND_AARQ:
         case DLMS_COMMAND_AARE:
@@ -6317,7 +6399,7 @@ static int dlms_parsePdu(dlmsSettings *settings, gxReplyData *data, unsigned cha
         case DLMS_COMMAND_DED_EVENT_NOTIFICATION:
         case DLMS_COMMAND_DED_METHOD_RESPONSE:
             /* If all frames are read. */
-            ret = dlms_handleGloDedResponse(settings, data, index);
+            ret = dlms_handleGloDedResponse(settings, data, index, remainingDepth);
             break;
 #endif /* !defined(DLMS_IGNORE_CLIENT) */
         case DLMS_COMMAND_GENERAL_GLO_CIPHERING:
@@ -6333,16 +6415,16 @@ static int dlms_parsePdu(dlmsSettings *settings, gxReplyData *data, unsigned cha
             else
 #endif /* !defined(DLMS_IGNORE_SERVER) */
             {
-                ret = dlms_handleGloDedResponse(settings, data, index);
+                ret = dlms_handleGloDedResponse(settings, data, index, remainingDepth);
             }
 #endif /*!defined(DLMS_IGNORE_CLIENT) */
             break;
         case DLMS_COMMAND_GENERAL_SIGNING:
-            ret = dlms_handleGeneralSigning(settings, data);
+            ret = dlms_handleGeneralSigning(settings, data, remainingDepth);
             break;
 #if !defined(DLMS_IGNORE_GENERAL_CIPHERING) && !defined(DLMS_IGNORE_HIGH_GMAC)
         case DLMS_COMMAND_GENERAL_CIPHERING:
-            ret = dlms_handleGeneralCiphering(settings, data);
+            ret = dlms_handleGeneralCiphering(settings, data, remainingDepth);
             break;
 #endif /*!defined(DLMS_IGNORE_GENERAL_CIPHERING) && \
           !defined(DLMS_IGNORE_HIGH_GMAC) */
@@ -6389,7 +6471,7 @@ static int dlms_parsePdu(dlmsSettings *settings, gxReplyData *data, unsigned cha
         if (cmd == DLMS_COMMAND_GENERAL_BLOCK_TRANSFER)
         {
             data->data.position = data->cipherIndex + 1;
-            return dlms_handleGbt(settings, data);
+            return dlms_handleGbt(settings, data, remainingDepth);
         }
 #endif
         /* Get command if operating as a server. */
@@ -6411,7 +6493,8 @@ static int dlms_parsePdu(dlmsSettings *settings, gxReplyData *data, unsigned cha
             case DLMS_COMMAND_GENERAL_CIPHERING:
                 data->command = DLMS_COMMAND_NONE;
                 data->data.position = (data->cipherIndex);
-                ret = dlms_parsePdu(settings, data, 0);
+                ret = remainingDepth <= 1 ? DLMS_ERROR_CODE_INVALID_PARAMETER :
+                    dlms_parsePdu(settings, data, 0, (unsigned char)(remainingDepth - 1));
                 break;
             default:
                 break;
@@ -6440,7 +6523,8 @@ static int dlms_parsePdu(dlmsSettings *settings, gxReplyData *data, unsigned cha
             case DLMS_COMMAND_GENERAL_SIGNING:
             case DLMS_COMMAND_GENERAL_CIPHERING:
                 data->data.position = data->cipherIndex;
-                ret = dlms_parsePdu(settings, data, 0);
+                ret = remainingDepth <= 1 ? DLMS_ERROR_CODE_INVALID_PARAMETER :
+                    dlms_parsePdu(settings, data, 0, (unsigned char)(remainingDepth - 1));
                 break;
             default:
                 break;
@@ -7703,6 +7787,10 @@ int dlms_getLnMessages(gxLNParameters *p, message *messages)
                     {
                         BYTE_BUFFER_INIT(it);
                         ret = mes_push(messages, it);
+                        if (ret != 0)
+                        {
+                            gxfree(it);
+                        }
                     }
                 }
                 if (ret != 0)
@@ -7829,6 +7917,11 @@ int dlms_getSnMessages(gxSNParameters *p, message *messages)
         {
 #ifndef DLMS_IGNORE_MALLOC
             it = (gxByteBuffer *)gxmalloc(sizeof(gxByteBuffer));
+            if (it == NULL)
+            {
+                bb_clear(&data);
+                return DLMS_ERROR_CODE_OUTOFMEMORY;
+            }
 #else
             if (!(messages->size < messages->capacity))
             {
@@ -7864,6 +7957,13 @@ int dlms_getSnMessages(gxSNParameters *p, message *messages)
             }
 #ifndef DLMS_IGNORE_MALLOC
             ret = mes_push(messages, it);
+            if (ret != 0)
+            {
+                bb_clear(it);
+                gxfree(it);
+                bb_clear(&data);
+                return ret;
+            }
 #endif /*DLMS_IGNORE_MALLOC */
         }
         bb_clear(&data);

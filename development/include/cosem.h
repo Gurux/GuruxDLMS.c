@@ -69,7 +69,7 @@ extern "C"
      * Copy a six-byte logical name into an existing object.
      * @param object Non-NULL object whose logical name is updated.
      * @param value Readable six-byte source, copied without taking ownership.
-     * @return Zero.
+     * @return Zero on success or DLMS_ERROR_CODE_INVALID_PARAMETER for a NULL argument.
      */
     int cosem_setLogicalName(
         gxObject *object,
@@ -170,7 +170,16 @@ extern "C"
 
     int cosem_getString2(gxByteBuffer *bb, char *value, uint16_t capacity);
 
-    /*Get date-time value from the octet-string. */
+    /**
+     * @name Read date-time, date and time from octet strings
+     * Read 12, 5 or 4 payload bytes respectively from the caller's buffer
+     * @p bb into caller-owned @p value. The variants ending in 2 accept
+     * @p checkDataType set to zero when the tag was already consumed.
+     * Returns zero on success, DLMS_ERROR_CODE_INVALID_PARAMETER for a
+     * truncated payload, DLMS_ERROR_CODE_UNMATCH_TYPE for a wrong tag or
+     * length, or a buffer error. Use the output only on success.
+     * @{
+     */
     int cosem_getDateTimeFromOctetString(gxByteBuffer *bb, gxtime *value);
 
     /*Get date-time value from the octet-string. */

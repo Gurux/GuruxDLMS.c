@@ -660,7 +660,11 @@ int cosem_createObject2(DLMS_OBJECT_TYPE type, const char *ln,
 
 int cosem_setLogicalName(gxObject *object, const unsigned char *value)
 {
-    memcpy(object->logicalName, value, 6);
+    if (object == NULL || value == NULL)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    memmove(object->logicalName, value, 6);
     return 0;
 }
 
@@ -1702,7 +1706,12 @@ int cosem_getDateTimeFromOctetStringBase(gxByteBuffer *bb, gxtime *value,
     }
     di_init(&info);
     info.type = (DLMS_DATA_TYPE)type;
-    return dlms_getData(bb, &info, &tmp);
+    ret = dlms_getData(bb, &info, &tmp);
+    if (ret == 0 && !info.complete)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    return ret;
 }
 
 int cosem_getDateTimeFromOctetString(gxByteBuffer *bb, gxtime *value)
@@ -2578,15 +2587,27 @@ int cosem_setBoolean(gxByteBuffer *bb, unsigned char value)
 
 #ifndef DLMS_IGNORE_PROFILE_GENERIC
 
-/**
- * Get selected columns.
- *
- * @param cols
- *            selected columns.
- * @param columns
- *            Selected columns.
- */
 #ifndef DLMS_IGNORE_MALLOC
+/* Check the tag before accessing any member of the variant union. */
+static int get_column_field(variantArray *values, uint16_t index,
+                            DLMS_DATA_TYPE type, dlmsVARIANT **value)
+{
+    if (values == NULL || values->data == NULL ||
+        va_getByIndex(values, index, value) != 0 ||
+        *value == NULL || (*value)->vt != type)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    return 0;
+}
+
+/**
+ * Append borrowed capture objects matching the range selection.
+ * @param captureObjects Available capture objects.
+ * @param cols Array of four-field capture object descriptors.
+ * @param columns Initialized output. On error discard any partial selection.
+ * @return Zero on success, UNMATCH_TYPE for malformed descriptors or an array error.
+ */
 int getSelectedColumns(gxArray *captureObjects, variantArray *cols,
                        gxArray *columns)
 {
@@ -2597,33 +2618,36 @@ int getSelectedColumns(gxArray *captureObjects, variantArray *cols,
     int ret, dataIndex;
     uint16_t pos, pos2;
     unsigned char attributeIndex;
+    if (cols == NULL)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
     for (pos = 0; pos != cols->size; ++pos)
     {
-        if ((ret = va_getByIndex(cols, pos, &it)) != 0 ||
-            /* Get object type. */
-            (ret = va_getByIndex(it->Arr, 0, &it2)) != 0)
+        if (get_column_field(cols, pos, DLMS_DATA_TYPE_STRUCTURE, &it) != 0 ||
+            it->Arr == NULL || it->Arr->size != 4 ||
+            get_column_field(it->Arr, 0, DLMS_DATA_TYPE_UINT16, &it2) != 0)
         {
-            break;
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
         }
-        ot = (DLMS_OBJECT_TYPE)var_toInteger(it2);
-        /* Get logical name. */
-        if ((ret = va_getByIndex(it->Arr, 1, &it2)) != 0)
+        ot = (DLMS_OBJECT_TYPE)it2->uiVal;
+        if (get_column_field(it->Arr, 1, DLMS_DATA_TYPE_OCTET_STRING, &it2) != 0 ||
+            it2->byteArr == NULL || it2->byteArr->size != 6 ||
+            it2->byteArr->data == NULL)
         {
-            break;
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
         }
         ln = it2->byteArr->data;
-        /* Get attribute index. */
-        if ((ret = va_getByIndex(it->Arr, 2, &it2)) != 0)
+        if (get_column_field(it->Arr, 2, DLMS_DATA_TYPE_INT8, &it2) != 0)
         {
-            break;
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
         }
-        attributeIndex = (char)var_toInteger(it2);
-        /* Get data index. */
-        if ((ret = va_getByIndex(it->Arr, 3, &it2)) != 0)
+        attributeIndex = (unsigned char)it2->cVal;
+        if (get_column_field(it->Arr, 3, DLMS_DATA_TYPE_UINT16, &it2) != 0)
         {
-            break;
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
         }
-        dataIndex = var_toInteger(it2);
+        dataIndex = it2->uiVal;
         /* Find columns and update only them. */
         for (pos2 = 0; pos2 != captureObjects->size; ++pos2)
         {
@@ -2802,20 +2826,30 @@ int cosem_getColumns(gxArray *captureObjects, unsigned char selector,
         uint16_t addAllColumns = 1;
         gxKey *k;
         dlmsVARIANT *it;
+        if (selector == 1) /* Read by range */
+        {
+            if (parameters == NULL || parameters->vt != DLMS_DATA_TYPE_STRUCTURE ||
+                parameters->Arr == NULL)
+            {
+                return DLMS_ERROR_CODE_UNMATCH_TYPE;
+            }
+            if (parameters->Arr->size > 3)
+            {
+                if (get_column_field(parameters->Arr, 3, DLMS_DATA_TYPE_ARRAY, &it) != 0)
+                {
+                    return DLMS_ERROR_CODE_UNMATCH_TYPE;
+                }
+                ret = getSelectedColumns(captureObjects, it->Arr, columns);
+                if (ret != 0)
+                {
+                    arr_empty(columns);
+                }
+                return ret;
+            }
+        }
         if (parameters->vt == DLMS_DATA_TYPE_STRUCTURE)
         {
-            if (selector == 1) /* Read by range */
-            {
-                if (parameters->Arr->size > 3)
-                {
-                    if ((ret = va_getByIndex(parameters->Arr, 3, &it)) == 0)
-                    {
-                        ret = getSelectedColumns(captureObjects, it->Arr, columns);
-                    }
-                    addAllColumns = 0;
-                }
-            }
-            else if (selector == 2) /* Read by entry. */
+            if (selector == 2) /* Read by entry. */
             {
                 if (parameters->Arr->size > 2)
                 {

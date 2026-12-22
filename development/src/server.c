@@ -1292,6 +1292,11 @@ static int svr_handleSetRequest2(dlmsServerSettings *settings, gxByteBuffer *dat
         di_init(&di);
         resetBlockIndex(&settings->base);
         ret = dlms_getData(data, &di, &e->value);
+        /* A complete SET must not dispatch a partially decoded variant. */
+        if (ret == 0 && !di.complete)
+        {
+            ret = DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
     }
 #endif /*!defined(DLMS_IGNORE_MALLOC) && !defined(DLMS_COSEM_EXACT_DATA_TYPES) \
         */
@@ -1537,6 +1542,12 @@ static int svr_handleSetRequestWithList(dlmsServerSettings *settings, gxByteBuff
                 {
                     bb_setUInt8ByIndex(&status, pos, ret);
                 }
+                else if (!di.complete)
+                {
+                    /* The next item's boundary is unknown. */
+                    ret = DLMS_ERROR_CODE_UNMATCH_TYPE;
+                    break;
+                }
                 if (bb_getUInt8(&status, &ch) != 0 || ch != 0)
                 {
                     continue;
@@ -1715,8 +1726,13 @@ static int svr_hanleSetRequestWithDataBlock(dlmsServerSettings *settings, gxByte
                     {
                         return ret;
                     }
+                    if (!di.complete)
+                    {
+                        trans_clear(&settings->transaction);
+                        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+                    }
 #ifdef DLMS_COSEM_EXACT_DATA_TYPES
-                    if (!di.complete || bb_available(encoded) != 0)
+                    if (bb_available(encoded) != 0)
                     {
                         return DLMS_ERROR_CODE_INVALID_PARAMETER;
                     }
@@ -3718,6 +3734,14 @@ static int svr_handleMethodRequest(dlmsServerSettings *settings, gxByteBuffer *d
     {
         return DLMS_ERROR_CODE_INVALID_COMMAND;
     }
+    /* Only the HLS reply may precede negotiation of the ACTION service. */
+    if (!settings->info.preEstablished && (settings->base.negotiatedConformance & DLMS_CONFORMANCE_ACTION) == 0 &&
+        !(settings->base.authentication > DLMS_AUTHENTICATION_LOW &&
+          (settings->base.connected & DLMS_CONNECTION_STATE_DLMS) == 0 &&
+          ci == DLMS_OBJECT_TYPE_ASSOCIATION_LOGICAL_NAME && id == 1))
+    {
+        return DLMS_ERROR_CODE_INVALID_COMMAND;
+    }
     /* Get parameters. */
     if ((ret = bb_getUInt8(data, &ch)) != 0)
     {
@@ -4681,7 +4705,7 @@ int svr_handleAccessRequest(dlmsServerSettings *settings, gxByteBuffer *request)
     gxDataInfo info;
     uint16_t date_size, count = 0, data_count, i, start;
     uint32_t invoke = 0, data_limit;
-    unsigned char statuses[DLMS_ACCESS_MAX_ITEMS], gbt;
+    unsigned char statuses[DLMS_ACCESS_MAX_ITEMS], gbt, stopped = 0;
     int ret = svr_prepareSigning(settings, DLMS_COMMAND_ACCESS_REQUEST, request);
     if (ret != 0)
     {
@@ -4749,7 +4773,22 @@ int svr_handleAccessRequest(dlmsServerSettings *settings, gxByteBuffer *request)
         {
             return ret;
         }
-        statuses[i] = svr_access_check_operation(settings, &operation);
+        /* Attribute zero on Data returns both attributes. Check both rights
+         * before doing any work, including any response signing requirements. */
+        if (operation.kind == 1 && operation.class_id == DLMS_OBJECT_TYPE_DATA && operation.index == 0)
+        {
+            operation.index = 1;
+            statuses[i] = svr_access_check_operation(settings, &operation);
+            if (statuses[i] == 0)
+            {
+                operation.index = 2;
+                statuses[i] = svr_access_check_operation(settings, &operation);
+            }
+        }
+        else
+        {
+            statuses[i] = svr_access_check_operation(settings, &operation);
+        }
     }
     if (settings->transaction.command != DLMS_COMMAND_NONE)
     {
@@ -4803,7 +4842,23 @@ int svr_handleAccessRequest(dlmsServerSettings *settings, gxByteBuffer *request)
     settings->base.serviceClass =
         (invoke & 0x40000000UL) != 0 ? DLMS_SERVICE_CLASS_CONFIRMED : DLMS_SERVICE_CLASS_UN_CONFIRMED;
     settings->base.priority = (invoke & 0x80000000UL) != 0 ? DLMS_PRIORITY_HIGH : DLMS_PRIORITY_NORMAL;
-    if ((ret = bb_setUInt8(body, 0)) != 0 || (ret = hlp_setObjectCount(count, body)) != 0)
+    if ((invoke & 0x10000000UL) != 0)
+    {
+        if (data_limit < 2u + 11u * count)
+        {
+            return DLMS_ERROR_CODE_INVALID_COMMAND;
+        }
+        if ((ret = bb_setUInt8(body, 1)) != 0 || (ret = hlp_setObjectCount(count, body)) != 0 ||
+            (ret = bb_set(body, descriptors.data + descriptors.position, 10u * count)) != 0)
+        {
+            return ret;
+        }
+    }
+    else if ((ret = bb_setUInt8(body, 0)) != 0)
+    {
+        return ret;
+    }
+    if ((ret = hlp_setObjectCount(count, body)) != 0)
     {
         return ret;
     }
@@ -4834,10 +4889,42 @@ int svr_handleAccessRequest(dlmsServerSettings *settings, gxByteBuffer *request)
 #else
         (void)info;
 #endif
-        if (ret == 0)
+        if (ret == 0 && stopped)
+        {
+            statuses[i] = DLMS_ERROR_CODE_READ_WRITE_DENIED;
+            ret = bb_setUInt8(body, DLMS_DATA_TYPE_NONE);
+        }
+        else if (ret == 0 && statuses[i] == 0 && operation.kind == 1 &&
+                 operation.class_id == DLMS_OBJECT_TYPE_DATA && operation.index == 0)
+        {
+            uint32_t previous = body->size;
+            if (body->size + 11u + count - i > data_limit)
+            {
+                statuses[i] = DLMS_ERROR_CODE_READ_WRITE_DENIED;
+            }
+            else if ((ret = bb_setUInt8(body, DLMS_DATA_TYPE_STRUCTURE)) == 0 &&
+                     (ret = bb_setUInt8(body, 2)) == 0 &&
+                     (ret = bb_setUInt8(body, DLMS_DATA_TYPE_OCTET_STRING)) == 0 &&
+                     (ret = bb_setUInt8(body, 6)) == 0 && (ret = bb_set(body, operation.ln, 6)) == 0)
+            {
+                operation.index = 2;
+                ret = svr_access_run_operation(settings, &operation, body, &statuses[i], &data_limit, count,
+                                               (uint16_t)(count - i - 1));
+            }
+            if (ret == 0 && statuses[i] != 0)
+            {
+                body->size = previous;
+                ret = bb_setUInt8(body, DLMS_DATA_TYPE_NONE);
+            }
+        }
+        else if (ret == 0)
         {
             ret = svr_access_run_operation(settings, &operation, body, &statuses[i], &data_limit, count,
                                            (uint16_t)(count - i - 1));
+        }
+        if ((invoke & 0x20000000UL) != 0 && statuses[i] != 0)
+        {
+            stopped = 1;
         }
         var_clear(&operation.input);
     }
@@ -5108,6 +5195,20 @@ static int svr_handleCommand(dlmsServerSettings *settings, DLMS_COMMAND cmd, gxB
         else
         {
             ret = svr_handleAccessRequest(settings, data);
+            if (ret == DLMS_ERROR_CODE_INVALID_PARAMETER)
+            {
+                ret = DLMS_ERROR_CODE_INVALID_COMMAND;
+            }
+            else if (ret == 0 && data->size == 0)
+            {
+#ifndef DLMS_IGNORE_HDLC
+                if (dlms_useHdlc(settings->base.interfaceType))
+                {
+                    (void)getReceiverReady(&settings->base);
+                }
+#endif
+                return 0;
+            }
         }
         break;
 #endif
@@ -5232,7 +5333,9 @@ static int svr_handleCommand(dlmsServerSettings *settings, DLMS_COMMAND cmd, gxB
         /*Connection established is checked inside of the function because of HLS.
          */
         /*If service is not negotiated. */
-        if (!settings->info.preEstablished && (settings->base.negotiatedConformance & DLMS_CONFORMANCE_ACTION) == 0)
+        if (!settings->info.preEstablished && (settings->base.negotiatedConformance & DLMS_CONFORMANCE_ACTION) == 0 &&
+            !(settings->base.authentication > DLMS_AUTHENTICATION_LOW &&
+              (settings->base.connected & DLMS_CONNECTION_STATE_DLMS) == 0))
         {
             ret = DLMS_ERROR_CODE_INVALID_COMMAND;
         }
@@ -6463,6 +6566,11 @@ int svr_handleActivityCalendar(dlmsServerSettings *settings, gxActivityCalendar 
         (DATETIME_SKIPS_YEAR | DATETIME_SKIPS_MONTH | DATETIME_SKIPS_DAY | DATETIME_SKIPS_HOUR | DATETIME_SKIPS_MINUTE |
          DATETIME_SKIPS_SECOND))
     {
+        uint32_t activation = time_getNextScheduledDate(time, &object->time);
+        if (activation > time && activation < *next)
+        {
+            *next = activation;
+        }
         if (time_compareWithDiff(&object->time, time, 0) == 0)
         {
             /*Executed time is not needed. */

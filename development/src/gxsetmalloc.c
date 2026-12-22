@@ -48,12 +48,109 @@
 #include "../include/gxget.h"
 #include "../include/server.h"
 
+static int associationArrayValid(variantArray *arr)
+{
+    return arr != NULL && arr->size <= va_getCapacity(arr) &&
+           (arr->size == 0 || arr->data != NULL);
+}
+
+/* Check the tag before reading a decoded union member. Empty strings can
+ * have no backing buffer. Fixed-size fields are checked by their caller. */
+static int setter_type(dlmsVARIANT *v, DLMS_DATA_TYPE type)
+{
+    gxByteBuffer *bytes;
+    if (v == NULL || v->vt != type)
+    {
+        return 0;
+    }
+    switch (type)
+    {
+    case DLMS_DATA_TYPE_STRUCTURE:
+    case DLMS_DATA_TYPE_ARRAY:
+    case DLMS_DATA_TYPE_COMPACT_ARRAY:
+        return associationArrayValid(v->Arr);
+    case DLMS_DATA_TYPE_OCTET_STRING:
+    case DLMS_DATA_TYPE_STRING:
+    case DLMS_DATA_TYPE_STRING_UTF8:
+        if (type == DLMS_DATA_TYPE_STRING_UTF8)
+        {
+            bytes = v->strUtfVal;
+        }
+        else
+        {
+            bytes = type == DLMS_DATA_TYPE_STRING ? v->strVal : v->byteArr;
+        }
+        return bytes == NULL || (bytes->position <= bytes->size &&
+               bytes->size <= bb_getCapacity(bytes) && (bytes->size == 0 || bytes->data != NULL));
+    case DLMS_DATA_TYPE_DATETIME:
+    case DLMS_DATA_TYPE_DATE:
+    case DLMS_DATA_TYPE_TIME:
+        return v->dateTime != NULL;
+    case DLMS_DATA_TYPE_BIT_STRING:
+        return v->bitArr != NULL && v->bitArr->size <= ba_getCapacity(v->bitArr) &&
+               (v->bitArr->size == 0 || v->bitArr->data != NULL);
+    default:
+        return 1;
+    }
+}
+
+static dlmsVARIANT *setter_item(dlmsVARIANT *v, uint16_t index)
+{
+    dlmsVARIANT *item;
+    if ((!setter_type(v, DLMS_DATA_TYPE_STRUCTURE) && !setter_type(v, DLMS_DATA_TYPE_ARRAY)) ||
+        va_getByIndex(v->Arr, index, &item) != 0)
+    {
+        return NULL;
+    }
+    return item;
+}
+
+/* Validate all fields before replacing any existing object state. */
+static int setter_structure(dlmsVARIANT *v, const unsigned char *types, uint16_t count)
+{
+    uint16_t pos;
+    if (!setter_type(v, DLMS_DATA_TYPE_STRUCTURE) || v->Arr->size != count)
+    {
+        return 0;
+    }
+    for (pos = 0; pos != count; ++pos)
+    {
+        if (!setter_type(setter_item(v, pos), (DLMS_DATA_TYPE)types[pos]))
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int setter_rows(dlmsVARIANT *v, const unsigned char *types, uint16_t count)
+{
+    uint16_t pos;
+    if (!setter_type(v, DLMS_DATA_TYPE_ARRAY))
+    {
+        return 0;
+    }
+    for (pos = 0; pos != v->Arr->size; ++pos)
+    {
+        if (!setter_structure(setter_item(v, pos), types, count))
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 #ifndef DLMS_IGNORE_DATA
 int cosem_setData(gxValueEventArg *e)
 {
     int ret;
     if (e->index == 2)
     {
+        /* Data accepts any DLMS type, including null-data. */
+        if (!setter_type(&e->value, e->value.vt))
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
         ret = var_copy(&((gxData *)e->target)->value, &e->value);
     }
     else
@@ -598,6 +695,30 @@ int cosem_setActionSchedule(dlmsSettings *settings, gxActionSchedule *object, un
     int ret = 0, pos;
     dlmsVARIANT *tmp;
     gxtime *tm;
+    static const unsigned char script[] = {DLMS_DATA_TYPE_OCTET_STRING, DLMS_DATA_TYPE_UINT16};
+    static const unsigned char times[] = {DLMS_DATA_TYPE_OCTET_STRING, DLMS_DATA_TYPE_OCTET_STRING};
+    if ((index == 2 && (!setter_structure(value, script, 2) ||
+                        !validateLogicalName(setter_item(value, 0)))) ||
+        (index == 3 && !setter_type(value, DLMS_DATA_TYPE_ENUM)))
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if (index == 4)
+    {
+        if (!setter_rows(value, times, 2))
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+        for (pos = 0; pos != value->Arr->size; ++pos)
+        {
+            tmp = setter_item(value, pos);
+            if (bb_size(setter_item(tmp, 0)->byteArr) != 4 ||
+                bb_size(setter_item(tmp, 1)->byteArr) != 5)
+            {
+                return DLMS_ERROR_CODE_UNMATCH_TYPE;
+            }
+        }
+    }
     if (index == 2)
     {
         ret = va_getByIndex(value->Arr, 0, &tmp);
@@ -730,7 +851,11 @@ int cosem_updateAttributeAccessModes(gxObject *object, variantArray *arr)
     uint16_t pos, cnt;
     dlmsVARIANT *tmp, *it, *value;
     /*If accessmodes are not returned. Some meters do not return them. */
-    if (arr->size != 2)
+    if (!associationArrayValid(arr) || (arr->size != 0 && arr->size != 2))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (arr->size == 0)
     {
         return 0;
     }
@@ -772,6 +897,10 @@ int cosem_updateAttributeAccessModes(gxObject *object, variantArray *arr)
             memset(object->access->methodAccessModes.data, 0, cnt);
         }
     }
+    if (tmp == NULL || tmp->vt != DLMS_DATA_TYPE_ARRAY || !associationArrayValid(tmp->Arr))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     for (pos = 0; pos != tmp->Arr->size; ++pos)
     {
         ret = va_getByIndex(tmp->Arr, pos, &it);
@@ -779,7 +908,8 @@ int cosem_updateAttributeAccessModes(gxObject *object, variantArray *arr)
         {
             return ret;
         }
-        if (it->vt != DLMS_DATA_TYPE_STRUCTURE || it->Arr->size != 3)
+        if (it == NULL || it->vt != DLMS_DATA_TYPE_STRUCTURE || !associationArrayValid(it->Arr) ||
+            it->Arr->size != 3)
         {
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
@@ -791,11 +921,11 @@ int cosem_updateAttributeAccessModes(gxObject *object, variantArray *arr)
             return ret;
         }
 
-        id = (unsigned char)var_toInteger(value);
-        if (id == 0)
+        if (value == NULL || value->vt != DLMS_DATA_TYPE_INT8 || value->cVal <= 0)
         {
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
+        id = (unsigned char)value->cVal;
         if (!(id > object->access->attributeAccessModes.size))
         {
             ret = va_getByIndex(it->Arr, 1, &value);
@@ -803,7 +933,10 @@ int cosem_updateAttributeAccessModes(gxObject *object, variantArray *arr)
             {
                 return ret;
             }
-            /*DLMS_ACCESS_MODE */
+            if (value == NULL || value->vt != DLMS_DATA_TYPE_ENUM)
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
             object->access->attributeAccessModes.data[id - 1] = (unsigned char)var_toInteger(value);
         }
     }
@@ -814,6 +947,10 @@ int cosem_updateAttributeAccessModes(gxObject *object, variantArray *arr)
     {
         return ret;
     }
+    if (tmp == NULL || tmp->vt != DLMS_DATA_TYPE_ARRAY || !associationArrayValid(tmp->Arr))
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
     for (pos = 0; pos != tmp->Arr->size; ++pos)
     {
         ret = va_getByIndex(tmp->Arr, pos, &it);
@@ -821,7 +958,8 @@ int cosem_updateAttributeAccessModes(gxObject *object, variantArray *arr)
         {
             return ret;
         }
-        if (it->vt != DLMS_DATA_TYPE_STRUCTURE || it->Arr->size != 2)
+        if (it == NULL || it->vt != DLMS_DATA_TYPE_STRUCTURE || !associationArrayValid(it->Arr) ||
+            it->Arr->size != 2)
         {
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
@@ -833,11 +971,11 @@ int cosem_updateAttributeAccessModes(gxObject *object, variantArray *arr)
             return ret;
         }
 
-        id = (unsigned char)var_toInteger(value);
-        if (id == 0)
+        if (value == NULL || value->vt != DLMS_DATA_TYPE_INT8 || value->cVal <= 0)
         {
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
+        id = (unsigned char)value->cVal;
         if (!(id > object->access->methodAccessModes.size))
         {
             ret = va_getByIndex(it->Arr, 1, &value);
@@ -845,7 +983,10 @@ int cosem_updateAttributeAccessModes(gxObject *object, variantArray *arr)
             {
                 return ret;
             }
-            /*DLMS_METHOD_ACCESS_MODE */
+            if (value == NULL || (value->vt != DLMS_DATA_TYPE_ENUM && value->vt != DLMS_DATA_TYPE_BOOLEAN))
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
             object->access->methodAccessModes.data[id - 1] = (unsigned char)var_toInteger(value);
         }
     }
@@ -890,7 +1031,15 @@ int cosem_parseLNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
     }
-    oa_capacity(objects, (uint16_t)count);
+    /* The high capacity bit marks caller-owned storage. */
+    if (count > 0x7FFF)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (count != 0 && (ret = oa_capacity(objects, count)) != 0)
+    {
+        return ret;
+    }
     for (pos = 0; pos != count; ++pos)
     {
         var_clear(&value);
@@ -898,14 +1047,10 @@ int cosem_parseLNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
         di_init(&info);
         if ((ret = dlms_getData(data, &info, &value)) != 0)
         {
-            /*This fixs Iskraemeco (MT-880) bug. */
-            if (ret == DLMS_ERROR_CODE_OUTOFMEMORY)
-            {
-                ret = 0;
-            }
             break;
         }
-        if (value.vt != DLMS_DATA_TYPE_STRUCTURE || value.Arr->size != 4)
+        if (!info.complete || value.vt != DLMS_DATA_TYPE_STRUCTURE ||
+            !associationArrayValid(value.Arr) || value.Arr->size != 4)
         {
             ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
             break;
@@ -915,8 +1060,10 @@ int cosem_parseLNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
         {
             break;
         }
-        if (it1->vt != DLMS_DATA_TYPE_UINT16 || it2->vt != DLMS_DATA_TYPE_UINT8 ||
-            !validateLogicalName(ln) || it3->vt != DLMS_DATA_TYPE_STRUCTURE || it3->Arr->size != 2)
+        if (it1 == NULL || it2 == NULL || it3 == NULL ||
+            it1->vt != DLMS_DATA_TYPE_UINT16 || it2->vt != DLMS_DATA_TYPE_UINT8 ||
+            !validateLogicalName(ln) || it3->vt != DLMS_DATA_TYPE_STRUCTURE || !associationArrayValid(it3->Arr) ||
+            it3->Arr->size != 2)
         {
             ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
             break;
@@ -928,14 +1075,18 @@ int cosem_parseLNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
         if (ret == 0)
         {
             object->version = version;
-            ret = cosem_updateAttributeAccessModes(object, it3->Arr);
-            if (ret != 0)
+            if ((ret = cosem_updateAttributeAccessModes(object, it3->Arr)) != 0 ||
+                (ret = cosem_setLogicalName(object, ln->byteArr->data)) != 0 ||
+                (ret = oa_push(&settings->releasedObjects, object)) != 0)
+            {
+                obj_clear(object);
+                gxfree(object);
+                break;
+            }
+            if ((ret = oa_push(objects, object)) != 0)
             {
                 break;
             }
-            cosem_setLogicalName(object, ln->byteArr->data);
-            oa_push(&settings->objects, object);
-            oa_push(&settings->releasedObjects, object);
         }
         else
         {
@@ -1002,6 +1153,43 @@ int cosem_setAssociationLogicalName(dlmsSettings *settings, gxAssociationLogical
     {
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
+    if (value == NULL)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if (index == 3)
+    {
+        static const unsigned char sap[] = {DLMS_DATA_TYPE_INT8, DLMS_DATA_TYPE_UINT16};
+        if (!setter_structure(value, sap, 2))
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+    }
+    else if (index == 4 || index == 6)
+    {
+        static const unsigned char oid[] = {
+            DLMS_DATA_TYPE_UINT8, DLMS_DATA_TYPE_UINT8, DLMS_DATA_TYPE_UINT16,
+            DLMS_DATA_TYPE_UINT8, DLMS_DATA_TYPE_UINT8, DLMS_DATA_TYPE_UINT8, DLMS_DATA_TYPE_UINT8};
+        if (!setter_structure(value, oid, 7) &&
+            (!setter_type(value, DLMS_DATA_TYPE_OCTET_STRING) || bb_size(value->byteArr) < 7))
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+    }
+    else if (index == 5)
+    {
+        static const unsigned char context[] = {
+            DLMS_DATA_TYPE_BIT_STRING, DLMS_DATA_TYPE_UINT16, DLMS_DATA_TYPE_UINT16,
+            DLMS_DATA_TYPE_UINT8, DLMS_DATA_TYPE_INT8, DLMS_DATA_TYPE_OCTET_STRING};
+        if (!setter_structure(value, context, 6) || setter_item(value, 0)->bitArr->size != 24)
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+    }
+    else if (index == 8 && value->vt != DLMS_DATA_TYPE_ENUM)
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
     ret = 0;
     pos = 0;
 
@@ -1010,6 +1198,10 @@ int cosem_setAssociationLogicalName(dlmsSettings *settings, gxAssociationLogical
         gxObject *obj = NULL;
         unsigned char version;
         DLMS_OBJECT_TYPE type;
+        if (value == NULL || value->vt != DLMS_DATA_TYPE_ARRAY || !associationArrayValid(value->Arr))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
         bb_clear(&object->clientView);
         oa_empty(&object->objectList);
         if (value->Arr != NULL)
@@ -1022,16 +1214,29 @@ int cosem_setAssociationLogicalName(dlmsSettings *settings, gxAssociationLogical
                     return ret;
                 }
 
+                if (tmp == NULL || tmp->vt != DLMS_DATA_TYPE_STRUCTURE || !associationArrayValid(tmp->Arr) ||
+                    tmp->Arr->size != 4)
+                {
+                    return DLMS_ERROR_CODE_INVALID_PARAMETER;
+                }
                 ret = va_getByIndex(tmp->Arr, 0, &tmp2);
                 if (ret != DLMS_ERROR_CODE_OK)
                 {
                     return ret;
+                }
+                if (tmp2 == NULL || tmp2->vt != DLMS_DATA_TYPE_UINT16)
+                {
+                    return DLMS_ERROR_CODE_INVALID_PARAMETER;
                 }
                 type = (DLMS_OBJECT_TYPE)var_toInteger(tmp2);
                 ret = va_getByIndex(tmp->Arr, 1, &tmp2);
                 if (ret != DLMS_ERROR_CODE_OK)
                 {
                     return ret;
+                }
+                if (tmp2 == NULL || tmp2->vt != DLMS_DATA_TYPE_UINT8)
+                {
+                    return DLMS_ERROR_CODE_INVALID_PARAMETER;
                 }
                 version = (unsigned char)var_toInteger(tmp2);
 
@@ -1082,6 +1287,10 @@ int cosem_setAssociationLogicalName(dlmsSettings *settings, gxAssociationLogical
                 }
 
                 obj->version = version;
+                if (tmp2 == NULL || tmp2->vt != DLMS_DATA_TYPE_STRUCTURE)
+                {
+                    return DLMS_ERROR_CODE_INVALID_PARAMETER;
+                }
                 ret = cosem_updateAttributeAccessModes(obj, tmp2->Arr);
                 if (ret != DLMS_ERROR_CODE_OK)
                 {
@@ -1337,7 +1546,7 @@ int cosem_setAssociationLogicalName(dlmsSettings *settings, gxAssociationLogical
         bb_clear(&object->xDLMSContextInfo.cypheringInfo);
         if (tmp->byteArr != NULL)
         {
-            bb_set2(&object->xDLMSContextInfo.cypheringInfo, tmp->byteArr, 0, tmp->byteArr->size);
+            ret = bb_set2(&object->xDLMSContextInfo.cypheringInfo, tmp->byteArr, 0, tmp->byteArr->size);
         }
     }
     else if (index == 6)
@@ -1422,11 +1631,32 @@ int cosem_setAssociationLogicalName(dlmsSettings *settings, gxAssociationLogical
     }
     else if (index == 7)
     {
-        bb_clear(&object->secret);
-        if (value->byteArr != NULL)
+        gxByteBuffer *secret;
+        if (value == NULL || value->vt != DLMS_DATA_TYPE_OCTET_STRING)
         {
-            ret = bb_set2(&object->secret, value->byteArr, 0, bb_size(value->byteArr));
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
         }
+        secret = value->byteArr;
+        /* The decoder represents an empty octet string with a NULL buffer. */
+        if (secret == NULL || secret->size == 0)
+        {
+            return bb_clear(&object->secret);
+        }
+        if (secret->data == NULL || secret->size > bb_getCapacity(secret))
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+        if (secret == &object->secret)
+        {
+            return 0;
+        }
+        /* Reserve space before replacing the current secret. */
+        if ((ret = bb_allocate(&object->secret, 0, secret->size)) != 0)
+        {
+            return ret;
+        }
+        bb_empty(&object->secret);
+        ret = bb_set2(&object->secret, secret, 0, secret->size);
     }
     else if (index == 8)
     {
@@ -1455,6 +1685,14 @@ int cosem_setAssociationLogicalName(dlmsSettings *settings, gxAssociationLogical
              value->Arr->size != 0 && value->Arr->data == NULL))
         {
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        if (value->vt == DLMS_DATA_TYPE_ARRAY && value->Arr != NULL)
+        {
+            static const unsigned char userFields[] = {DLMS_DATA_TYPE_UINT8, DLMS_DATA_TYPE_STRING};
+            if (!setter_rows(value, userFields, 2))
+            {
+                return DLMS_ERROR_CODE_INVALID_PARAMETER;
+            }
         }
         ret = obj_clearUserList(&object->userList);
         if (ret != 0 || value->vt == DLMS_DATA_TYPE_NONE || value->Arr == NULL)
@@ -1519,7 +1757,7 @@ int cosem_parseSNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
     /*Get array tag. */
     if ((ret = bb_getUInt8(data, &size)) != DLMS_ERROR_CODE_OK)
     {
-        return 0;
+        return ret;
     }
     /*Check that data is in the array */
     if (size != 0x01)
@@ -1531,7 +1769,15 @@ int cosem_parseSNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
     {
         return ret;
     }
-    oa_capacity(objects, (uint16_t)count);
+    /* The high capacity bit marks caller-owned storage. */
+    if (count > 0x7FFF)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (count != 0 && (ret = oa_capacity(objects, count)) != 0)
+    {
+        return ret;
+    }
     for (pos = 0; pos != count; ++pos)
     {
         var_clear(&value);
@@ -1541,7 +1787,8 @@ int cosem_parseSNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
         {
             break;
         }
-        if (value.vt != DLMS_DATA_TYPE_STRUCTURE || value.Arr->size != 4)
+        if (!info.complete || value.vt != DLMS_DATA_TYPE_STRUCTURE ||
+            !associationArrayValid(value.Arr) || value.Arr->size != 4)
         {
             ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
             break;
@@ -1551,7 +1798,8 @@ int cosem_parseSNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
         {
             break;
         }
-        if (it1->vt != DLMS_DATA_TYPE_INT16 || it2->vt != DLMS_DATA_TYPE_UINT16 || it3->vt != DLMS_DATA_TYPE_UINT8 ||
+        if (it1 == NULL || it2 == NULL || it3 == NULL ||
+            it1->vt != DLMS_DATA_TYPE_INT16 || it2->vt != DLMS_DATA_TYPE_UINT16 || it3->vt != DLMS_DATA_TYPE_UINT8 ||
             !validateLogicalName(ln))
         {
             ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
@@ -1567,8 +1815,16 @@ int cosem_parseSNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
             object->shortName = sn;
             object->version = version;
             cosem_setLogicalName(object, ln->byteArr->data);
-            oa_push(objects, object);
-            oa_push(&settings->releasedObjects, object);
+            if ((ret = oa_push(&settings->releasedObjects, object)) != 0)
+            {
+                obj_clear(object);
+                gxfree(object);
+                break;
+            }
+            if ((ret = oa_push(objects, object)) != 0)
+            {
+                break;
+            }
         }
         else
         {
@@ -1595,19 +1851,33 @@ int cosem_setAssociationShortName(dlmsSettings *settings, gxAssociationShortName
         short sn;
         DLMS_OBJECT_TYPE class_id;
         gxObject *obj;
+        if (value == NULL || value->vt != DLMS_DATA_TYPE_ARRAY || !associationArrayValid(value->Arr))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
         oa_empty(&object->objectList);
         if ((ret = oa_capacity(&object->objectList, value->Arr->size)) == 0)
         {
             for (pos = 0; pos != value->Arr->size; ++pos)
             {
                 obj = NULL;
-                if ((ret = va_getByIndex(value->Arr, 0, &it)) != 0 || (ret = va_getByIndex(it->Arr, 0, &it1)) != 0 ||
+                if ((ret = va_getByIndex(value->Arr, pos, &it)) != 0)
+                {
+                    break;
+                }
+                if (it == NULL || it->vt != DLMS_DATA_TYPE_STRUCTURE || !associationArrayValid(it->Arr) ||
+                    it->Arr->size != 4)
+                {
+                    return DLMS_ERROR_CODE_INVALID_PARAMETER;
+                }
+                if ((ret = va_getByIndex(it->Arr, 0, &it1)) != 0 ||
                     (ret = va_getByIndex(it->Arr, 1, &it2)) != 0 || (ret = va_getByIndex(it->Arr, 2, &it3)) != 0 ||
                     (ret = va_getByIndex(it->Arr, 3, &ln)) != 0)
                 {
                     break;
                 }
-                if (it1->vt != DLMS_DATA_TYPE_INT16 || it2->vt != DLMS_DATA_TYPE_UINT16 ||
+                if (it1 == NULL || it2 == NULL || it3 == NULL ||
+                    it1->vt != DLMS_DATA_TYPE_INT16 || it2->vt != DLMS_DATA_TYPE_UINT16 ||
                     it3->vt != DLMS_DATA_TYPE_UINT8 || !validateLogicalName(ln))
                 {
                     ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
@@ -2177,6 +2447,21 @@ int cosem_setSecuritySetup(dlmsSettings *settings, gxSecuritySetup *object, unsi
     gxCertificateInfo *it = NULL;
     int pos;
 #endif /*DLMS_IGNORE_CLIENT */
+#ifndef DLMS_IGNORE_CLIENT
+    static const unsigned char certificate[] = {
+        DLMS_DATA_TYPE_ENUM, DLMS_DATA_TYPE_ENUM, DLMS_DATA_TYPE_OCTET_STRING,
+        DLMS_DATA_TYPE_OCTET_STRING, DLMS_DATA_TYPE_OCTET_STRING, DLMS_DATA_TYPE_OCTET_STRING};
+    if (index == 6 && !setter_rows(value, certificate, 6))
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+#endif
+    if (((index == 2 || index == 3) && !setter_type(value, DLMS_DATA_TYPE_ENUM)) ||
+        ((index == 4 || index == 5) && (!setter_type(value, DLMS_DATA_TYPE_OCTET_STRING) ||
+         (bb_size(value->byteArr) != 0 && bb_available(value->byteArr) != 8))))
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
     (void)settings;
     switch (index)
     {
@@ -2217,7 +2502,7 @@ int cosem_setSecuritySetup(dlmsSettings *settings, gxSecuritySetup *object, unsi
                 {
                     break;
                 }
-                it = (gxCertificateInfo *)gxmalloc(sizeof(gxCertificateInfo));
+                it = (gxCertificateInfo *)gxcalloc(1, sizeof(gxCertificateInfo));
                 if (it == NULL)
                 {
                     ret = DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -2314,7 +2599,11 @@ int cosem_setSecuritySetup(dlmsSettings *settings, gxSecuritySetup *object, unsi
                 {
                     it->subjectAltName = NULL;
                 }
-                arr_push(&object->certificates, it);
+                if ((ret = arr_push(&object->certificates, it)) != 0)
+                {
+                    break;
+                }
+                it = NULL;
             }
             if (ret != 0 && it != NULL)
             {
@@ -2329,6 +2618,10 @@ int cosem_setSecuritySetup(dlmsSettings *settings, gxSecuritySetup *object, unsi
                 if (it->issuer != NULL)
                 {
                     gxfree(it->issuer);
+                }
+                if (it->subjectAltName != NULL)
+                {
+                    gxfree(it->subjectAltName);
                 }
                 gxfree(it);
             }
@@ -3925,6 +4218,11 @@ int cosem_setSapAssignment(gxSapAssignment *object, unsigned char index, dlmsVAR
     {
         dlmsVARIANT *tmp, *tmp2;
 
+        static const unsigned char sap[] = {DLMS_DATA_TYPE_UINT16, DLMS_DATA_TYPE_OCTET_STRING};
+        if (!setter_rows(value, sap, 2))
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
         obj_clearSapList(&object->sapAssignmentList);
         if (value->Arr != NULL)
         {
@@ -3954,8 +4252,14 @@ int cosem_setSapAssignment(gxSapAssignment *object, unsigned char index, dlmsVAR
                 {
                     break;
                 }
-                bb_set(&it->name, tmp2->byteArr->data, tmp2->byteArr->size);
-                arr_push(&object->sapAssignmentList, it);
+                if ((tmp2->byteArr != NULL &&
+                     (ret = bb_set(&it->name, tmp2->byteArr->data, tmp2->byteArr->size)) != 0) ||
+                    (ret = arr_push(&object->sapAssignmentList, it)) != 0)
+                {
+                    bb_clear(&it->name);
+                    break;
+                }
+                it = NULL;
             }
             if (ret != 0 && it != NULL)
             {
@@ -4165,6 +4469,50 @@ int cosem_setSchedule(dlmsSettings *settings, gxSchedule *object, unsigned char 
 #endif /*DLMS_IGNORE_SCHEDULE */
 
 #ifndef DLMS_IGNORE_SCRIPT_TABLE
+static int valid_script_table(dlmsVARIANT *value)
+{
+    static const unsigned char script[] = {DLMS_DATA_TYPE_UINT16, DLMS_DATA_TYPE_ARRAY};
+    dlmsVARIANT *actions, *action, *parameter;
+    uint16_t pos, index;
+    if (setter_type(value, DLMS_DATA_TYPE_STRUCTURE))
+    {
+        /* Legacy Xemex layout uses a nested record in place of an array. */
+        action = setter_item(value, 0);
+        actions = setter_item(action, 1);
+        return setter_type(action, DLMS_DATA_TYPE_STRUCTURE) &&
+               setter_type(actions, DLMS_DATA_TYPE_STRUCTURE) &&
+               setter_type(setter_item(actions, 2), DLMS_DATA_TYPE_UINT16) &&
+               setter_type(setter_item(action, 3), DLMS_DATA_TYPE_ENUM) &&
+               setter_type(setter_item(actions, 4), DLMS_DATA_TYPE_UINT16) &&
+               validateLogicalName(setter_item(actions, 5)) &&
+               setter_type(setter_item(actions, 6), DLMS_DATA_TYPE_INT8) &&
+               setter_item(actions, 7) != NULL;
+    }
+    if (!setter_rows(value, script, 2))
+    {
+        return 0;
+    }
+    for (pos = 0; pos != value->Arr->size; ++pos)
+    {
+        actions = setter_item(setter_item(value, pos), 1);
+        for (index = 0; index != actions->Arr->size; ++index)
+        {
+            action = setter_item(actions, index);
+            parameter = setter_item(action, 4);
+            if (!setter_type(action, DLMS_DATA_TYPE_STRUCTURE) || action->Arr->size != 5 ||
+                !setter_type(setter_item(action, 0), DLMS_DATA_TYPE_ENUM) ||
+                !setter_type(setter_item(action, 1), DLMS_DATA_TYPE_UINT16) ||
+                !validateLogicalName(setter_item(action, 2)) ||
+                !setter_type(setter_item(action, 3), DLMS_DATA_TYPE_INT8) ||
+                parameter == NULL || !setter_type(parameter, parameter->vt))
+            {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
 int cosem_setScriptTable(dlmsSettings *settings, gxScriptTable *object, unsigned char index, dlmsVARIANT *value)
 {
     int ret = 0, pos, pos2;
@@ -4177,6 +4525,10 @@ int cosem_setScriptTable(dlmsSettings *settings, gxScriptTable *object, unsigned
 #endif
         dlmsVARIANT *tmp, *tmp2, *tmp3;
 
+        if (!valid_script_table(value))
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
         obj_clearScriptTable(&object->scripts);
 #ifndef DLMS_IGNORE_OBJECT_POINTERS
 #endif /*DLMS_IGNORE_OBJECT_POINTERS */
@@ -5945,6 +6297,67 @@ static int store_capture_options(gxByteBuffer *storage, dlmsVARIANT *value,
 #endif
 
 #ifndef DLMS_IGNORE_PUSH_SETUP
+#if DLMS_PUSH_SETUP_VERSION >= 1
+static int valid_push_protection(dlmsVARIANT *value)
+{
+    static const unsigned char entry[] = {DLMS_DATA_TYPE_ENUM, DLMS_DATA_TYPE_STRUCTURE};
+    static const unsigned char options[] = {
+        DLMS_DATA_TYPE_OCTET_STRING, DLMS_DATA_TYPE_OCTET_STRING, DLMS_DATA_TYPE_OCTET_STRING,
+        DLMS_DATA_TYPE_OCTET_STRING, DLMS_DATA_TYPE_STRUCTURE};
+    static const unsigned char identified[] = {DLMS_DATA_TYPE_ENUM};
+    static const unsigned char wrapped[] = {DLMS_DATA_TYPE_ENUM, DLMS_DATA_TYPE_OCTET_STRING};
+    static const unsigned char agreed[] = {DLMS_DATA_TYPE_OCTET_STRING, DLMS_DATA_TYPE_OCTET_STRING};
+    uint16_t pos;
+    dlmsVARIANT *fields, *key, *data;
+    if (!setter_rows(value, entry, 2))
+    {
+        return 0;
+    }
+    for (pos = 0; pos != value->Arr->size; ++pos)
+    {
+        fields = setter_item(setter_item(value, pos), 1);
+        key = setter_item(fields, 4);
+        if (!setter_structure(fields, options, 5) ||
+            bb_size(setter_item(fields, 1)->byteArr) != 8 ||
+            bb_size(setter_item(fields, 2)->byteArr) != 8 ||
+            !setter_structure(key, entry, 2))
+        {
+            return 0;
+        }
+        data = setter_item(key, 1);
+        switch (setter_item(key, 0)->bVal)
+        {
+        case DLMS_DATA_PROTECTION_KEY_TYPE_IDENTIFIED:
+            if (!setter_structure(data, identified, 1))
+            {
+                return 0;
+            }
+            break;
+        case DLMS_DATA_PROTECTION_KEY_TYPE_WRAPPED:
+            if (!setter_structure(data, wrapped, 2))
+            {
+                return 0;
+            }
+            break;
+        case DLMS_DATA_PROTECTION_KEY_TYPE_AGREED:
+            if (!setter_structure(data, agreed, 2))
+            {
+                return 0;
+            }
+            break;
+        default:
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int copy_push_octets(gxByteBuffer *target, dlmsVARIANT *field)
+{
+    return field->byteArr == NULL ? 0 : bb_set(target, field->byteArr->data, field->byteArr->size);
+}
+#endif
+
 int cosem_setPushSetup(dlmsSettings *settings, gxPushSetup *object, unsigned char index, dlmsVARIANT *value)
 {
     int ret, pos;
@@ -5955,6 +6368,13 @@ int cosem_setPushSetup(dlmsSettings *settings, gxPushSetup *object, unsigned cha
     dlmsVARIANT *options, *keyInfo, *data;
 #endif
     gxtime *s, *e;
+    static const unsigned char destination[] = {
+        DLMS_DATA_TYPE_ENUM, DLMS_DATA_TYPE_OCTET_STRING, DLMS_DATA_TYPE_ENUM};
+    static const unsigned char window[] = {DLMS_DATA_TYPE_OCTET_STRING, DLMS_DATA_TYPE_OCTET_STRING};
+#if DLMS_PUSH_SETUP_VERSION >= 2
+    static const unsigned char delay[] = {DLMS_DATA_TYPE_UINT16, DLMS_DATA_TYPE_UINT16, DLMS_DATA_TYPE_UINT16};
+    static const unsigned char confirmation[] = {DLMS_DATA_TYPE_DATETIME, DLMS_DATA_TYPE_UINT32};
+#endif
 
     if (object->base.version > DLMS_PUSH_SETUP_VERSION)
     {
@@ -5964,16 +6384,51 @@ int cosem_setPushSetup(dlmsSettings *settings, gxPushSetup *object, unsigned cha
     {
         return DLMS_ERROR_CODE_INVALID_PARAMETER;
     }
+    if (value == NULL || (index == 2 && !setter_type(value, DLMS_DATA_TYPE_ARRAY)) ||
+        (index == 3 && !setter_structure(value, destination, 3)) ||
+        (index == 5 && value->vt != DLMS_DATA_TYPE_UINT16) ||
+        (index == 6 && value->vt != DLMS_DATA_TYPE_UINT8))
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    if (index == 4)
+    {
+        if (!setter_rows(value, window, 2))
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+        for (pos = 0; pos != value->Arr->size; ++pos)
+        {
+            tmp = setter_item(value, pos);
+            if (bb_size(setter_item(tmp, 0)->byteArr) != 12 ||
+                bb_size(setter_item(tmp, 1)->byteArr) != 12)
+            {
+                return DLMS_ERROR_CODE_UNMATCH_TYPE;
+            }
+        }
+    }
+#if DLMS_PUSH_SETUP_VERSION >= 1
+    if ((index == 9 && value->vt != DLMS_DATA_TYPE_INT8) ||
+        (index == 10 && !valid_push_protection(value)))
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+#endif
+#if DLMS_PUSH_SETUP_VERSION >= 2
+    if ((index == 7 && object->base.version >= 2 && !setter_structure(value, delay, 3)) ||
+        (index == 11 && value->vt != DLMS_DATA_TYPE_ENUM) ||
+        (index == 12 && !setter_structure(value, confirmation, 2)) ||
+        (index == 13 && !setter_type(value, DLMS_DATA_TYPE_DATETIME)))
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+#endif
     ret = DLMS_ERROR_CODE_OK;
 
     if (index == 2)
     {
         DLMS_OBJECT_TYPE type = DLMS_OBJECT_TYPE_NONE;
         /* Validate descriptors before replacing the current capture list. */
-        if (value->vt != DLMS_DATA_TYPE_ARRAY || value->Arr == NULL)
-        {
-            return DLMS_ERROR_CODE_INVALID_PARAMETER;
-        }
         for (pos = 0; pos != value->Arr->size; ++pos)
         {
             unsigned char fields = 4;
@@ -5989,12 +6444,12 @@ int cosem_setPushSetup(dlmsSettings *settings, gxPushSetup *object, unsigned cha
                 fields = 6;
             }
 #endif
-            if (va_getByIndex(value->Arr, pos, &tmp) != 0 || tmp->vt != DLMS_DATA_TYPE_STRUCTURE || tmp->Arr == NULL ||
-                tmp->Arr->size != fields || va_getByIndex(tmp->Arr, 0, &tmp3) != 0 ||
-                tmp3->vt != DLMS_DATA_TYPE_UINT16 || va_getByIndex(tmp->Arr, 1, &tmp3) != 0 ||
-                !validateLogicalName(tmp3) ||
-                va_getByIndex(tmp->Arr, 2, &tmp3) != 0 || tmp3->vt != DLMS_DATA_TYPE_INT8 ||
-                va_getByIndex(tmp->Arr, 3, &tmp3) != 0 || tmp3->vt != DLMS_DATA_TYPE_UINT16)
+            tmp = setter_item(value, pos);
+            if (!setter_type(tmp, DLMS_DATA_TYPE_STRUCTURE) || tmp->Arr->size != fields ||
+                !setter_type(setter_item(tmp, 0), DLMS_DATA_TYPE_UINT16) ||
+                !validateLogicalName(setter_item(tmp, 1)) ||
+                !setter_type(setter_item(tmp, 2), DLMS_DATA_TYPE_INT8) ||
+                !setter_type(setter_item(tmp, 3), DLMS_DATA_TYPE_UINT16))
             {
                 return DLMS_ERROR_CODE_INVALID_PARAMETER;
             }
@@ -6245,7 +6700,7 @@ int cosem_setPushSetup(dlmsSettings *settings, gxPushSetup *object, unsigned cha
                 p->protectionType = (DLMS_PROTECTION_TYPE)var_toInteger(tmp3);
 
                 if ((ret = va_getByIndex(options->Arr, 0, &tmp)) != 0 ||
-                    (ret = bb_set(&p->transactionId, tmp->byteArr->data, bb_size(tmp->byteArr))) != 0)
+                    (ret = copy_push_octets(&p->transactionId, tmp)) != 0)
                 {
                     obj_clearPushProtectionParameter(p);
                     gxfree(p);
@@ -6280,7 +6735,7 @@ int cosem_setPushSetup(dlmsSettings *settings, gxPushSetup *object, unsigned cha
                 }
                 memcpy(p->recipientSystemTitle, tmp->byteArr->data, bb_size(tmp->byteArr));
                 if ((ret = va_getByIndex(options->Arr, 3, &tmp)) != 0 ||
-                    (ret = bb_set(&p->otherInformation, tmp->byteArr->data, bb_size(tmp->byteArr))) != 0)
+                    (ret = copy_push_octets(&p->otherInformation, tmp)) != 0)
                 {
                     obj_clearPushProtectionParameter(p);
                     gxfree(p);
@@ -6313,7 +6768,7 @@ int cosem_setPushSetup(dlmsSettings *settings, gxPushSetup *object, unsigned cha
                     }
                     p->keyInfo.wrappedKey.keyType = (DLMS_DATA_PROTECTION_WRAPPED_KEY_TYPE)var_toInteger(tmp);
                     if ((ret = va_getByIndex(data->Arr, 1, &tmp)) != 0 ||
-                        (ret = bb_set(&p->keyInfo.wrappedKey.key, tmp->byteArr->data, bb_size(tmp->byteArr))) != 0)
+                        (ret = copy_push_octets(&p->keyInfo.wrappedKey.key, tmp)) != 0)
                     {
                         obj_clearPushProtectionParameter(p);
                         gxfree(p);
@@ -6323,7 +6778,7 @@ int cosem_setPushSetup(dlmsSettings *settings, gxPushSetup *object, unsigned cha
                 else if (p->keyInfo.dataProtectionKeyType == DLMS_DATA_PROTECTION_KEY_TYPE_AGREED)
                 {
                     if ((ret = va_getByIndex(data->Arr, 0, &tmp)) != 0 ||
-                        (ret = bb_set(&p->keyInfo.agreedKey.parameters, tmp->byteArr->data, bb_size(tmp->byteArr))) !=
+                        (ret = copy_push_octets(&p->keyInfo.agreedKey.parameters, tmp)) !=
                             0)
                     {
                         obj_clearPushProtectionParameter(p);
@@ -6331,7 +6786,7 @@ int cosem_setPushSetup(dlmsSettings *settings, gxPushSetup *object, unsigned cha
                         break;
                     }
                     if ((ret = va_getByIndex(data->Arr, 1, &tmp)) != 0 ||
-                        (ret = bb_set(&p->keyInfo.agreedKey.data, tmp->byteArr->data, bb_size(tmp->byteArr))) != 0)
+                        (ret = copy_push_octets(&p->keyInfo.agreedKey.data, tmp)) != 0)
                     {
                         obj_clearPushProtectionParameter(p);
                         gxfree(p);
@@ -7016,6 +7471,32 @@ static int set_capture_descriptors(dlmsSettings *settings, gxArray *objects, dlm
     dlmsVARIANT *tmp, *tmp2;
     gxTarget *co;
     int pos, ret;
+    static const unsigned char fields[] = {DLMS_DATA_TYPE_UINT16, DLMS_DATA_TYPE_OCTET_STRING,
+                                           DLMS_DATA_TYPE_INT8, DLMS_DATA_TYPE_UINT16};
+    if (!setter_type(value, DLMS_DATA_TYPE_ARRAY))
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
+    for (pos = 0; pos != value->Arr->size; ++pos)
+    {
+        uint16_t field;
+        tmp = setter_item(value, pos);
+        if (!setter_type(tmp, DLMS_DATA_TYPE_STRUCTURE) || tmp->Arr->size != (compact ? 5 : 4))
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+        for (field = 0; field != 4; ++field)
+        {
+            if (!setter_type(setter_item(tmp, field), (DLMS_DATA_TYPE)fields[field]))
+            {
+                return DLMS_ERROR_CODE_UNMATCH_TYPE;
+            }
+        }
+        if (!validateLogicalName(setter_item(tmp, 1)))
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
+    }
     if ((ret = obj_clearProfileGenericCaptureObjects(objects)) != DLMS_ERROR_CODE_OK)
     {
         return ret;
@@ -7134,9 +7615,43 @@ int cosem_setProfileGeneric(dlmsSettings *settings, gxProfileGeneric *object, un
     DLMS_OBJECT_TYPE type;
     dlmsVARIANT *tmp, *row, *data;
     variantArray *va;
+    static const unsigned char sort[] = {DLMS_DATA_TYPE_UINT16, DLMS_DATA_TYPE_OCTET_STRING,
+                                         DLMS_DATA_TYPE_INT8, DLMS_DATA_TYPE_UINT16};
+    if (value == NULL ||
+        ((index == 4 || index == 7 || index == 8) && value->vt != DLMS_DATA_TYPE_UINT32) ||
+        (index == 5 && value->vt != DLMS_DATA_TYPE_ENUM) ||
+        (index == 6 && value->vt != DLMS_DATA_TYPE_NONE &&
+         (!setter_structure(value, sort, 4) || !validateLogicalName(setter_item(value, 1)))))
+    {
+        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+    }
     if (index == 2)
     {
         static unsigned char UNIX_TIME[6] = {0, 0, 1, 1, 0, 255};
+        if (setter_type(value, DLMS_DATA_TYPE_ARRAY))
+        {
+            for (pos = 0; pos != value->Arr->size; ++pos)
+            {
+                row = setter_item(value, pos);
+                if (!setter_type(row, DLMS_DATA_TYPE_STRUCTURE) ||
+                    row->Arr->size != object->captureObjects.size)
+                {
+                    return DLMS_ERROR_CODE_UNMATCH_TYPE;
+                }
+                for (pos2 = 0; pos2 != row->Arr->size; ++pos2)
+                {
+                    data = setter_item(row, pos2);
+                    if (data == NULL || !setter_type(data, data->vt))
+                    {
+                        return DLMS_ERROR_CODE_UNMATCH_TYPE;
+                    }
+                }
+            }
+        }
+        else if (!setter_type(value, DLMS_DATA_TYPE_OCTET_STRING) || value->byteArr == NULL)
+        {
+            return DLMS_ERROR_CODE_UNMATCH_TYPE;
+        }
         if (object->captureObjects.size == 0)
         {
             /*Read capture objects first. */
@@ -7213,15 +7728,21 @@ int cosem_setProfileGeneric(dlmsSettings *settings, gxProfileGeneric *object, un
                         {
                             if (data->vt == DLMS_DATA_TYPE_OCTET_STRING)
                             {
-                                dlmsVARIANT tmp3;
-                                var_init(&tmp3);
-                                var_attach(&tmp3, data->byteArr);
-                                ret = dlms_changeType(tmp3.byteArr, DLMS_DATA_TYPE_DATETIME, data);
-                                var_clear(&tmp3);
-                                if (ret != 0)
+                                dlmsVARIANT converted;
+                                if (bb_size(data->byteArr) != 12 || data->byteArr->position != 0)
                                 {
-                                    return ret;
+                                    return DLMS_ERROR_CODE_UNMATCH_TYPE;
                                 }
+                                var_init(&converted);
+                                ret = dlms_changeType(data->byteArr, DLMS_DATA_TYPE_DATETIME, &converted);
+                                if (ret != 0 || !setter_type(&converted, DLMS_DATA_TYPE_DATETIME))
+                                {
+                                    var_clear(&converted);
+                                    return ret != 0 ? ret : DLMS_ERROR_CODE_UNMATCH_TYPE;
+                                }
+                                /* Transfer ownership only after the conversion succeeds. */
+                                var_clear(data);
+                                *data = converted;
                                 lastDate = *data->dateTime;
                             }
                             /*Some meters returns NULL date time to save bytes. */
@@ -7266,11 +7787,11 @@ int cosem_setProfileGeneric(dlmsSettings *settings, gxProfileGeneric *object, un
     }
     else if (index == 3)
     {
-        object->entriesInUse = 0;
-        ret = obj_clearProfileGenericBuffer(&object->buffer);
-        if (ret == DLMS_ERROR_CODE_OK)
+        ret = setCaptureObjects(settings, &object->captureObjects, value);
+        if (ret == 0)
         {
-            ret = setCaptureObjects(settings, &object->captureObjects, value);
+            object->entriesInUse = 0;
+            ret = obj_clearProfileGenericBuffer(&object->buffer);
         }
     }
     else if (index == 4)

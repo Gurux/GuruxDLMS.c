@@ -2128,7 +2128,7 @@ int cosem_setStoredAttribute(dlmsSettings *settings, gxValueEventArg *e)
             return DLMS_ERROR_CODE_INVALID_PARAMETER;
         }
         /* Blue Book 18, 5.10.2 and 4.10.7: version 0 uses unsigned,
-         * version 1 uses long-unsigned. Older Gurux peers use UINT16 for both. */
+         * version 1 uses long-unsigned. */
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
         {
             gxByteBuffer *data = e->value.byteArr;
@@ -2137,7 +2137,7 @@ int cosem_setStoredAttribute(dlmsSettings *settings, gxValueEventArg *e)
             {
                 return DLMS_ERROR_CODE_INVALID_PARAMETER;
             }
-            if (e->target->version == 0 && data->data[data->position] == DLMS_DATA_TYPE_UINT8)
+            if (e->target->version == 0)
             {
                 if ((ret = cosem_getUInt8(data, &octet)) != 0)
                 {
@@ -2151,7 +2151,7 @@ int cosem_setStoredAttribute(dlmsSettings *settings, gxValueEventArg *e)
             }
         }
 #else
-        if (e->value.vt == DLMS_DATA_TYPE_UINT16)
+        if (e->target->version == 1 && e->value.vt == DLMS_DATA_TYPE_UINT16)
         {
             length = e->value.uiVal;
         }
@@ -2164,6 +2164,10 @@ int cosem_setStoredAttribute(dlmsSettings *settings, gxValueEventArg *e)
             return DLMS_ERROR_CODE_UNMATCH_TYPE;
         }
 #endif
+        if (e->target->version == 0 && (length < 26 || length > 242))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
         ((gxIec61334432LlcSetup *)e->target)->maxFrameLength = length;
         break;
     }
@@ -2613,6 +2617,12 @@ int cosem_setValue(dlmsSettings *settings, gxValueEventArg *e)
     if (e->index == 1)
     {
 #if defined(DLMS_IGNORE_MALLOC) || defined(DLMS_COSEM_EXACT_DATA_TYPES)
+        /* cl_updateValues also passes an encoded buffer by reference. */
+        if (e->value.vt != DLMS_DATA_TYPE_OCTET_STRING &&
+            e->value.vt != (DLMS_DATA_TYPE_OCTET_STRING | DLMS_DATA_TYPE_BYREF))
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
         ret = cosem_readLogicalName(e->value.byteArr, e->target->logicalName);
 #else
         if (!validateLogicalName(&e->value) || e->value.byteArr->position != 0)

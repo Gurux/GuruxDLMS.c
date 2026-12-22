@@ -799,6 +799,17 @@ int cosem_updateAttributeAccessModes(gxObject *object, gxByteBuffer *data)
 }
 
 #ifndef DLMS_IGNORE_ASSOCIATION_LOGICAL_NAME
+static int readAssociationName(gxByteBuffer *data, unsigned char *ln)
+{
+    uint16_t size;
+    int ret = cosem_getOctetString2(data, ln, 6, &size);
+    if (ret == 0 && size != 6)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    return ret;
+}
+
 int cosem_parseLNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray *objects)
 {
 #ifdef DLMS_IGNORE_MALLOC
@@ -817,7 +828,7 @@ int cosem_parseLNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
         if ((ret = cosem_checkStructure(data, 4)) != 0 ||
             (ret = cosem_getUInt16(data, &classId)) != 0 ||
             (ret = cosem_getUInt8(data, &version)) != 0 ||
-            (ret = cosem_getOctetString2(data, ln, sizeof(ln), NULL)) != 0 ||
+            (ret = readAssociationName(data, ln)) != 0 ||
             (ret = oa_findByLN(&settings->objects, (DLMS_OBJECT_TYPE)classId, ln, &object)) != 0)
         {
             return ret;
@@ -852,7 +863,7 @@ int cosem_parseLNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
             if ((ret = cosem_checkStructure(data, 4)) != 0 ||
                 (ret = cosem_getUInt16(data, &class_id)) != 0 ||
                 (ret = cosem_getUInt8(data, &version)) != 0 ||
-                (ret = cosem_getOctetString2(data, ln, sizeof(ln), NULL)) != 0)
+                (ret = readAssociationName(data, ln)) != 0)
             {
                 break;
             }
@@ -1235,7 +1246,7 @@ int cosem_parseSNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
     /*Get array tag. */
     if ((ret = bb_getUInt8(data, &size)) != DLMS_ERROR_CODE_OK)
     {
-        return 0;
+        return ret;
     }
     /*Check that data is in the array */
     if (size != 0x01)
@@ -1247,7 +1258,15 @@ int cosem_parseSNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
     {
         return ret;
     }
-    oa_capacity(objects, (uint16_t)count);
+    /* The high capacity bit marks caller-owned storage. */
+    if (count > 0x7FFF)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if (count != 0 && (ret = oa_capacity(objects, count)) != 0)
+    {
+        return ret;
+    }
     for (pos = 0; pos != count; ++pos)
     {
         var_clear(&value);
@@ -1257,7 +1276,8 @@ int cosem_parseSNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
         {
             break;
         }
-        if (value.vt != DLMS_DATA_TYPE_STRUCTURE || value.Arr->size != 4)
+        if (!info.complete || value.vt != DLMS_DATA_TYPE_STRUCTURE ||
+            value.Arr == NULL || value.Arr->size > va_getCapacity(value.Arr) || value.Arr->size != 4 || value.Arr->data == NULL)
         {
             ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
             break;
@@ -1269,10 +1289,11 @@ int cosem_parseSNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
         {
             break;
         }
-        if (it1->vt != DLMS_DATA_TYPE_INT16 ||
+        if (it1 == NULL || it2 == NULL || it3 == NULL ||
+            it1->vt != DLMS_DATA_TYPE_INT16 ||
             it2->vt != DLMS_DATA_TYPE_UINT16 ||
             it3->vt != DLMS_DATA_TYPE_UINT8 ||
-            ln->vt != DLMS_DATA_TYPE_OCTET_STRING)
+            !validateLogicalName(ln))
         {
             ret = DLMS_ERROR_CODE_INVALID_PARAMETER;
             break;
@@ -1287,8 +1308,16 @@ int cosem_parseSNObjects(dlmsSettings *settings, gxByteBuffer *data, objectArray
             object->shortName = sn;
             object->version = version;
             cosem_setLogicalName(object, ln->byteArr->data);
-            oa_push(objects, object);
-            oa_push(&settings->releasedObjects, object);
+            if ((ret = oa_push(&settings->releasedObjects, object)) != 0)
+            {
+                obj_clear(object);
+                gxfree(object);
+                break;
+            }
+            if ((ret = oa_push(objects, object)) != 0)
+            {
+                break;
+            }
         }
         else
         {
@@ -6994,44 +7023,62 @@ int updateSeason(gxBandDescriptor *season, variantArray *value)
     return ret;
 }
 
+/** Decode all five tariff intervals before updating the day. */
 int cosem_setIntervals(gxByteBuffer *byteArr, gxInterval *interval)
 {
     int ret;
     uint16_t pos, count = 5;
     unsigned char ch;
-    if ((ret = cosem_checkArray(byteArr, &count)) == 0)
+    gxInterval decoded[5];
+    if ((ret = cosem_checkArray(byteArr, &count)) != 0)
     {
-        if (count != 5)
-        {
-            return DLMS_ERROR_CODE_UNMATCH_TYPE;
-        }
-        for (pos = 0; pos != count; ++pos)
-        {
-            if ((ret = cosem_getUInt8(byteArr, &ch)) != 0)
-            {
-                break;
-            }
-            interval->useInterval = (ch & 0x1) != 0;
-            interval->startHour = (unsigned char)(ch >> 3);
-            interval->intervalTariff = (DLMS_DEFAULT_TARIFF_BAND)((ch >> 1) & 0x3);
-            ++interval;
-        }
+        return ret;
     }
-    return ret;
+    if (count != 5)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    for (pos = 0; pos != 5; ++pos)
+    {
+        if ((ret = cosem_getUInt8(byteArr, &ch)) != 0)
+        {
+            return ret;
+        }
+        if ((ch & 0x1F) > 23)
+        {
+            return DLMS_ERROR_CODE_INVALID_PARAMETER;
+        }
+        decoded[pos].startHour = ch & 0x1F;
+        decoded[pos].intervalTariff = (DLMS_DEFAULT_TARIFF_BAND)((ch >> 5) & 3);
+        decoded[pos].useInterval = (ch & 0x80) != 0;
+    }
+    memcpy(interval, decoded, sizeof(decoded));
+    return 0;
 }
 
+/** Commit the season only after all three days have been decoded. */
 int cosem_setSeason(gxByteBuffer *byteArr, gxBandDescriptor *season)
 {
     int ret;
-    if ((ret = cosem_checkStructure(byteArr, 5)) == 0 &&
-        (ret = cosem_getUInt8(byteArr, &season->dayOfMonth)) == 0 &&
-        (ret = cosem_getUInt8(byteArr, &season->month)) == 0 &&
-        (ret = cosem_setIntervals(byteArr, season->workingDayIntervals)) == 0 &&
-        (ret = cosem_setIntervals(byteArr, season->saturdayIntervals)) == 0 &&
-        (ret = cosem_setIntervals(byteArr, season->holidayIntervals)) == 0)
+    gxBandDescriptor decoded;
+    memset(&decoded, 0, sizeof(decoded));
+    if ((ret = cosem_checkStructure(byteArr, 5)) != 0 || (ret = cosem_getUInt8(byteArr, &decoded.dayOfMonth)) != 0 ||
+        (ret = cosem_getUInt8(byteArr, &decoded.month)) != 0)
     {
+        return ret;
     }
-    return ret;
+    if (decoded.dayOfMonth < 1 || decoded.dayOfMonth > 31 || decoded.month < 1 || decoded.month > 12)
+    {
+        return DLMS_ERROR_CODE_INVALID_PARAMETER;
+    }
+    if ((ret = cosem_setIntervals(byteArr, decoded.workingDayIntervals)) != 0 ||
+        (ret = cosem_setIntervals(byteArr, decoded.saturdayIntervals)) != 0 ||
+        (ret = cosem_setIntervals(byteArr, decoded.holidayIntervals)) != 0)
+    {
+        return ret;
+    }
+    memcpy(season, &decoded, sizeof(decoded));
+    return 0;
 }
 
 /** Read the special-day array that follows the weekly holiday mask. */

@@ -142,13 +142,19 @@ int asn1Parser_fromByteArray(
                     /*Serial number. */
                     if (cert != NULL)
                     {
+                        /* RFC 5280 section 4.1.2.2 limits the encoded serial to 20 octets. */
+                        if (length == 0 || length > 20 || length > sizeof(cert->serialNumber.buff))
+                        {
+                            return DLMS_ERROR_CODE_INVALID_CERTIFICATE;
+                        }
                         cert->serialNumber.size = length / sizeof(uint32_t);
-                        memset(cert->serialNumber.data + cert->serialNumber.size, 0, sizeof(uint32_t));
-                        memcpy(cert->serialNumber.data, data->data + data->position, length);
+                        /* Only a partial final word needs zero padding. */
                         if (length % sizeof(uint32_t) != 0)
                         {
+                            cert->serialNumber.data[cert->serialNumber.size] = 0;
                             ++cert->serialNumber.size;
                         }
+                        memcpy(cert->serialNumber.data, data->data + data->position, length);
                     }
                     else
                     {

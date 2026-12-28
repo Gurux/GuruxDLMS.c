@@ -68,6 +68,11 @@ int bi_capacity(
     /*Capacity can't change if it's attached. */
     if (!bi_isAttached(arr))
     {
+        size_t bytes = (size_t)capacity * sizeof(uint32_t);
+        if (capacity > 0x7FFF || bytes / sizeof(uint32_t) != capacity)
+        {
+            return DLMS_ERROR_CODE_OUTOFMEMORY;
+        }
         if (capacity == 0)
         {
             if (arr->data != NULL)
@@ -81,7 +86,7 @@ int bi_capacity(
         {
             if (arr->capacity == 0)
             {
-                arr->data = (uint32_t *)gxmalloc(capacity);
+                arr->data = (uint32_t *)gxmalloc(bytes);
                 if (arr->data == NULL)
                 {
                     return DLMS_ERROR_CODE_OUTOFMEMORY;
@@ -91,7 +96,7 @@ int bi_capacity(
             {
 #ifdef gxrealloc
                 /*If compiler supports realloc. */
-                uint32_t *tmp = (uint32_t *)gxrealloc(arr->data, capacity);
+                uint32_t *tmp = (uint32_t *)gxrealloc(arr->data, bytes);
                 /*If not enought memory available. */
                 if (tmp == NULL)
                 {
@@ -101,14 +106,14 @@ int bi_capacity(
 #else
                 /*If compiler doesn't support realloc. */
                 uint32_t *old = arr->data;
-                arr->data = (uint32_t *)gxmalloc(capacity);
+                arr->data = (uint32_t *)gxmalloc(bytes);
                 /*If not enought memory available. */
                 if (arr->data == NULL)
                 {
                     arr->data = old;
                     return DLMS_ERROR_CODE_OUTOFMEMORY;
                 }
-                memcpy(arr->data, old, arr->size);
+                memcpy(arr->data, old, (arr->size < capacity ? arr->size : capacity) * sizeof(uint32_t));
                 gxfree(old);
 #endif /* gxrealloc        */
             }
@@ -139,7 +144,7 @@ uint16_t bi_size(bigInteger *bb)
 
 void bi_init(bigInteger *arr)
 {
-    bi_attach(arr, arr->buff, 0, sizeof(arr->buff));
+    bi_attach(arr, arr->buff, 0, sizeof(arr->buff) / sizeof(arr->buff[0]));
     arr->isNegative = 0;
 }
 
@@ -155,14 +160,15 @@ int bi_attach(
     uint16_t count,
     uint16_t capacity)
 {
+    if (count > capacity || capacity > 0x7FFF ||
+        ((size_t)capacity * sizeof(uint32_t)) / sizeof(uint32_t) != capacity)
+    {
+        return DLMS_ERROR_CODE_OUTOFMEMORY;
+    }
     arr->data = value;
 #if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
     arr->capacity = 0x80000000 | capacity;
 #else
-    if (capacity >= 0x8000)
-    {
-        return DLMS_ERROR_CODE_OUTOFMEMORY;
-    }
     arr->capacity = (uint16_t)(0x8000 | capacity);
 #endif
     arr->size = count;
@@ -174,9 +180,14 @@ int bi_addRange(
     bigInteger *arr,
     const uint32_t *values, uint16_t count)
 {
-    if ((arr->size + count) > bi_getCapacity(arr))
+    uint16_t capacity = bi_getCapacity(arr);
+    if (arr->size > capacity || count > capacity - arr->size)
     {
         return DLMS_ERROR_CODE_OUTOFMEMORY;
+    }
+    if (count == 0)
+    {
+        return DLMS_ERROR_CODE_OK;
     }
     memcpy(arr->data + arr->size, values, sizeof(uint32_t) * count);
     arr->size += count;

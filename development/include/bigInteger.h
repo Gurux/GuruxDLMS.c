@@ -46,8 +46,8 @@ extern "C"
 
     /**
      * Signed multiprecision integer represented by least-significant-first 32-bit words.
-     * Initialize using bi_init before arithmetic. Size counts words; bi_init attaches the inline
-     * buffer using its byte length as capacity. Keep arithmetic within the actual word storage.
+     * Initialize using bi_init before arithmetic. Size and capacity count 32-bit words.
+     * bi_init attaches the inline buffer. Keep arithmetic within the actual word storage.
      * The data pointer normally refers to buff; use the API instead of accessing buff directly.
      * A raw structure copy does not rebase this pointer. Arithmetic is bounded by the configured
      * BIG_INTERER_CAPACITY and callers must synchronize mutations of a shared instance.
@@ -72,14 +72,21 @@ extern "C"
         uint32_t buff[BIG_INTERER_CAPACITY];
     } bigInteger;
 
-    /*Initialize default value.*/
+    /** Initialize @p arr as an empty integer backed by its own word array. */
     void bi_init(bigInteger *arr);
 
     /*Append value.*/
     void bi_append(bigInteger *arr,
                    uint32_t value);
 
-    /*Attach bit array. */
+    /**
+     * Attach caller-owned @p value for the lifetime of its use by @p arr.
+     * @param arr Integer to initialize.
+     * @param value Storage for capacity words.
+     * @param count Initial number of words.
+     * @param capacity Available words, at most 32767 and representable in bytes.
+     * @return Zero on success or DLMS_ERROR_CODE_OUTOFMEMORY for invalid sizes.
+     */
     int bi_attach(
         bigInteger *arr,
         uint32_t *value,
@@ -97,13 +104,15 @@ extern "C"
     /*Copy big integer. */
     int bi_copy(bigInteger *target, bigInteger *source);
 
-    /*Bit array capacity. */
+    /** @return Available storage in 32-bit words for initialized @p arr. */
     uint16_t bi_getCapacity(
         bigInteger *arr);
 
-    /*
-  * Allocate new size for the bit array.
-  */
+    /**
+     * Request @p capacity 32-bit words for @p arr. Attached storage stays fixed.
+     * For owned storage, shrinking truncates the value and zero releases it.
+     * @return Zero on success or DLMS_ERROR_CODE_OUTOFMEMORY if unavailable.
+     */
 #if defined(GX_DLMS_BYTE_BUFFER_SIZE_32) || (!defined(GX_DLMS_MICROCONTROLLER) && (defined(_WIN32) || defined(_WIN64) || defined(__linux__)))
     int bi_capacity(
         bigInteger *arr,
@@ -128,7 +137,11 @@ int bi_capacity(
     /*Modulus. */
     int bi_mod(bigInteger *arr, bigInteger *mod);
 
-    /*Push new values to the bit array. */
+    /**
+     * Append @p count words from non-overlapping @p values to initialized @p arr.
+     * A zero count reads no data. The caller retains ownership of values.
+     * @return Zero on success or DLMS_ERROR_CODE_OUTOFMEMORY without changes.
+     */
     int bi_addRange(
         bigInteger *arr,
         const uint32_t *values, uint16_t count);
@@ -143,7 +156,8 @@ int bi_capacity(
 
     void bi_sub(bigInteger *arr, bigInteger *value);
 
-#define BI_ATTACH(X, V, S) bi_attach(&X, V, S, 8 * sizeof(V) / sizeof(V[0]))
+/** Attach array V to integer X with S used words. Returns the bi_attach status. */
+#define BI_ATTACH(X, V, S) bi_attach(&(X), (V), (S), sizeof(V) / sizeof((V)[0]))
 
     unsigned char bi_isZero(bigInteger *arr);
 

@@ -10,3 +10,5 @@ Credits
     * [SEQRED S.A.](https://github.com/seqred-s-a)
   - cosem_setArrayManager it is set to NULL as default
     * [Dmitry](https://www.gurux.fi/user/184241)
+  - Security issues reported privately in December 2026.
+    * [Vivek Vardhan Arrabelli](https://github.com/VivekVardhanArrabelli)
